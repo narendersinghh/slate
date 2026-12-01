@@ -28,6 +28,15 @@ final class DesignSystem
     public const SINGLE_WEIGHT_FONTS = ['Instrument Serif', 'Bebas Neue', 'DM Serif Display'];
     public const TYPE_KEYS = ['h1' => 'Heading 1', 'h2' => 'Heading 2', 'h3' => 'Heading 3', 'h4' => 'Heading 4', 'h5' => 'Heading 5', 'h6' => 'Heading 6',
         'body' => 'Body text', 'small' => 'Small text', 'button' => 'Buttons'];
+    /** Optional role of a colour (colors[].role): what it is for. A colour whose id is a role name has that role. */
+    public const COLOR_ROLES = ['primary' => 'Brand colour: buttons, links, key accents', 'secondary' => 'Second brand colour: dark sections, secondary buttons',
+        'accent' => 'Highlights, badges, small details', 'text' => 'Body text', 'heading' => 'Headings (when not the text colour)',
+        'muted' => 'Secondary text, captions', 'background' => 'Page background', 'surface' => 'Cards and alternate sections',
+        'border' => 'Lines, dividers, input borders', 'success' => 'Success messages', 'warning' => 'Warnings', 'danger' => 'Errors and destructive actions'];
+    /** Groups of global classes (classes[].group, optional; guessed from the name when not set). */
+    public const CLASS_GROUPS = ['buttons' => 'Buttons', 'text' => 'Text', 'layout' => 'Layout', 'cards' => 'Cards', 'utilities' => 'Utilities'];
+    /** Kinds of custom variables (guessed from name and value), for grouping in the Styles screen and the plan. */
+    public const VAR_KINDS = ['spacing' => 'Spacing', 'shadow' => 'Shadows', 'color' => 'Colours and gradients', 'size' => 'Sizes', 'font' => 'Font sizes and fonts', 'other' => 'Other'];
 
     public static function defaults(): array
     {
@@ -104,6 +113,9 @@ final class DesignSystem
                 continue;
             }
             $colors[$id] = ['id' => $id, 'name' => mb_substr(strip_tags((string)($c['name'] ?? $id)), 0, 40), 'value' => $val];
+            if (isset(self::COLOR_ROLES[$role = (string)($c['role'] ?? '')])) {
+                $colors[$id]['role'] = $role;
+            }
         }
         $type = [];
         foreach (self::TYPE_KEYS as $k => $_) {
@@ -123,10 +135,17 @@ final class DesignSystem
                 continue;
             }
             $cls = ['name' => $name, 'css' => self::cleanCss((string)($c['css'] ?? ''))];
+            // Never store an earlier built-in .container rule again (it made the content narrower than layout.container).
+            if ($name === 'container' && in_array(preg_replace('/\s+/', '', $cls['css']), self::LEGACY_CONTAINER_CSS, true)) {
+                $cls['css'] = self::CONTAINER_CSS;
+            }
             foreach (['hover', 'tablet', 'mobile'] as $k) {
                 if (($x = self::cleanCss((string)($c[$k] ?? ''))) !== '') {
                     $cls[$k] = $x;
                 }
+            }
+            if (isset(self::CLASS_GROUPS[$g = (string)($c['group'] ?? '')])) {
+                $cls['group'] = $g;
             }
             $classes[$name] = $cls;
         }
@@ -169,6 +188,133 @@ final class DesignSystem
             'vars' => array_values($vars),
         ]);
         PageCache::clear();
+    }
+
+    /** The group of a global class: its own group, else guessed from the name (btn… = buttons, card… = cards, …). */
+    public static function classGroup(array $c): string
+    {
+        if (isset(self::CLASS_GROUPS[$g = (string)($c['group'] ?? '')])) {
+            return $g;
+        }
+        $n = strtolower((string)($c['name'] ?? ''));
+        return match (true) {
+            (bool)preg_match('/^(btn|button|cta)/', $n) => 'buttons',
+            (bool)preg_match('/^(eyebrow|lead|kicker|overline|title|heading|h[1-6]$|subtitle|caption|label|quote|prose|small|display|text-(xs|sm|lg|xl))/', $n) => 'text',
+            (bool)preg_match('/^(container|section|grid|row|cols?|stack|flow|flex|cluster|wrap|split|hero|band|layout|sidebar|center)/', $n) => 'layout',
+            (bool)preg_match('/^(card|box|panel|tile|icon|stat|feature|testimonial|pricing|team|media|badge|pill|tag)/', $n) => 'cards',
+            default => 'utilities',
+        };
+    }
+
+    /** The kind of a custom variable, guessed from its name and value. */
+    public static function varKind(array $v): string
+    {
+        $n = strtolower((string)($v['name'] ?? ''));
+        $val = strtolower(trim((string)($v['value'] ?? '')));
+        return match (true) {
+            (bool)preg_match('/shadow|elevation/', $n) || (bool)preg_match('/^(inset\s+)?-?\d[\w.]*\s+-?\d[\w.]*\s+.*(rgba?|hsla?|#)/', $val) => 'shadow',
+            (bool)preg_match('/^(space|spacing|gap|pad|margin|stack|section)/', $n) => 'spacing',
+            (bool)preg_match('/^(fs|font|text|type|leading|tracking)/', $n) => 'font',
+            (bool)preg_match('/gradient|^(color|colour|bg|brand|tint|shade)/', $n) || (bool)preg_match('/^(#|rgba?\(|hsla?\(|(linear|radial|conic)-gradient|var\(--color)/', $val) => 'color',
+            (bool)preg_match('/^(size|width|height|radius|icon|max|min|w-|h-)/', $n) || (bool)preg_match('/^-?[\d.]+(px|rem|em|%|vw|vh|ch)$/', $val) => 'size',
+            default => 'other',
+        };
+    }
+
+    /**
+     * Three-way merge for editors that send the whole design system (Appearance › Styles): $base is what the editor
+     * loaded, $edited what it sends back, $current what is stored now (an AI agent or another tab may have changed it
+     * meanwhile). Only what the editor actually changed is taken from $edited; everything else keeps its current value,
+     * so a save never silently reverts classes, colours, variables or layout values it did not touch.
+     * Returns [merged, conflicts] where conflicts lists the keys changed both here and elsewhere (the editor wins).
+     */
+    public static function merge(array $base, array $edited, array $current): array
+    {
+        $conflicts = [];
+        $same = static function (mixed $a, mixed $b) use (&$same): bool {
+            if (is_numeric($a) && is_numeric($b)) {
+                return (float)$a === (float)$b;
+            }
+            if (is_array($a) && is_array($b)) {
+                $a = array_filter($a, static fn($v) => $v !== '' && $v !== null);
+                $b = array_filter($b, static fn($v) => $v !== '' && $v !== null);
+                if (array_diff_key($a, $b) || array_diff_key($b, $a)) {
+                    return false;
+                }
+                foreach ($a as $k => $v) {
+                    if (!$same($v, $b[$k] ?? null)) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            if (is_string($a) && is_string($b)) {
+                return trim(str_replace("\r", '', $a)) === trim(str_replace("\r", '', $b));
+            }
+            return $a === $b;
+        };
+        $out = $current;
+        // Maps: take a key from the editor only when the editor changed it.
+        foreach (['fonts', 'layout', 'type'] as $sec) {
+            foreach ((array)($edited[$sec] ?? []) as $k => $v) {
+                $b = $base[$sec][$k] ?? null;
+                if (is_array($v) && is_array($b) && is_array($current[$sec][$k] ?? null)) {
+                    foreach ($v as $kk => $vv) {
+                        if (!$same($vv, $b[$kk] ?? null)) {
+                            if (!$same($b[$kk] ?? null, $current[$sec][$k][$kk] ?? null) && !$same($vv, $current[$sec][$k][$kk] ?? null)) {
+                                $conflicts[] = "$sec.$k.$kk";
+                            }
+                            $out[$sec][$k][$kk] = $vv;
+                        }
+                    }
+                } elseif (!$same($v, $b)) {
+                    if (!$same($b, $current[$sec][$k] ?? null) && !$same($v, $current[$sec][$k] ?? null)) {
+                        $conflicts[] = "$sec.$k";
+                    }
+                    $out[$sec][$k] = $v;
+                }
+            }
+        }
+        foreach (['apply_elements', 'responsive', 'admin_match'] as $k) {
+            if (array_key_exists($k, $edited) && !$same((bool)$edited[$k], (bool)($base[$k] ?? false))) {
+                $out[$k] = (bool)$edited[$k];
+            }
+        }
+        // Lists keyed by id/name: added, changed and removed items come from the editor, the rest stays as stored now.
+        foreach (['colors' => 'id', 'classes' => 'name', 'vars' => 'name'] as $sec => $key) {
+            $index = static function (mixed $list) use ($key): array {
+                $o = [];
+                foreach ((array)$list as $row) {
+                    if (is_array($row) && isset($row[$key]) && (string)$row[$key] !== '') {
+                        $o[(string)$row[$key]] = $row;
+                    }
+                }
+                return $o;
+            };
+            $b = $index($base[$sec] ?? []);
+            $e = $index($edited[$sec] ?? []);
+            $c = $index($current[$sec] ?? []);
+            $res = [];
+            foreach ($e as $k => $row) {
+                if (isset($b[$k]) && $same($row, $b[$k])) {
+                    if (isset($c[$k])) {
+                        $res[$k] = $c[$k]; // untouched here: keep the stored (maybe newer) version
+                    }
+                    continue; // untouched here and deleted elsewhere: stays deleted
+                }
+                if (isset($c[$k], $b[$k]) && !$same($b[$k], $c[$k]) && !$same($row, $c[$k])) {
+                    $conflicts[] = "$sec.$k";
+                }
+                $res[$k] = $row;
+            }
+            foreach ($c as $k => $row) {
+                if (!isset($res[$k]) && !isset($b[$k])) {
+                    $res[$k] = $row; // added elsewhere after the editor loaded
+                }
+            }
+            $out[$sec] = array_values($res);
+        }
+        return [$out, $conflicts];
     }
 
     public static function validColor(string $v): bool

@@ -37,6 +37,12 @@ final class Mcp
         return (bool)Options::get('mcp_enabled', false);
     }
 
+    /** Prefix of the API key of this request ('' outside an MCP request). */
+    public static function keyPrefix(): string
+    {
+        return (string)(self::$key['prefix'] ?? '');
+    }
+
     public static function endpoint(): string
     {
         return site_url('api/mcp');
@@ -180,7 +186,7 @@ final class Mcp
             . "2. Build in this order: design system (update_design_system), content model (save_post_type, save_taxonomy, save_field_group), templates (save_template), pages (write_page for designed pages, create_content for the rest), content items, menus (save_menu), SEO (set_seo_defaults, set_schema_mapping, add_redirects, update_content seo), forms when the Forms module is active.\n"
             . "3. Content: list_content / get_content / search, then create_content or update_content. New content is a DRAFT unless you pass publish:true (and the user may publish). Ask the user before publishing. Every update keeps a revision (get_revisions, restore_revision); template changes keep versions (undo_template).\n"
             . "4. Designed pages: write_page saves a complete HTML document (its own <head> with styles, and <body>) as a page that keeps exactly that design; people then edit texts, images and repeating parts by clicking on the live page (get_page_structure + edit_page do the same). Use the design-system CSS variables from get_site so the page matches the site. Write responsive CSS, real copy, alt text on images.\n"
-            . "5. Images: upload_media_from_url, then use the returned url in <img src> with alt text.\n"
+            . "5. Images: upload_media_from_url for public URLs; for a file on the user's computer create_media_upload (one-time link for curl) or upload_media (base64, up to 8 MB). Then use the returned url in <img src> with alt text.\n"
             . "6. Deleting a type, taxonomy, field group, term, template or menu needs confirm:true; ask the user first.\n"
             . "7. New features: check list_available_modules first (install_module), otherwise write a module (prompt “create_module”, get_module_guide, create_module). Call create_backup before big changes.\n"
             . "Template tags work in designs and templates: {{site.name}}, {{title}}, {{{content}}}, {{field:name}}, {{menu:primary}}, {{form:slug}}, {{#query type=\"post\" limit=\"3\"}}<a href=\"{{url}}\">{{title}}</a>{{/query}}.";
@@ -414,6 +420,7 @@ final class Mcp
                 'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['id', 'revision_id'], 'properties' => [
                     'id' => $id, 'revision_id' => ['type' => 'integer', 'minimum' => 1]]]],
         ];
+        $tools += McpUpload::tools();
         $tools += McpSite::tools();
         $tools += McpModules::tools();
         foreach (McpSite::CORE_GROUPS as $name => $group) {
@@ -1076,17 +1083,9 @@ final class Mcp
             if (isset($dl['error'])) {
                 throw new ToolError($dl['error']);
             }
-            $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp) ?: 'application/octet-stream';
-            $byMime = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp', 'image/avif' => 'avif',
-                'application/pdf' => 'pdf', 'video/mp4' => 'mp4', 'video/webm' => 'webm', 'audio/mpeg' => 'mp3', 'text/plain' => 'txt', 'text/csv' => 'csv'];
             $path = (string)parse_url($dl['url'], PHP_URL_PATH);
-            $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-            if (isset($byMime[$mime]) && !in_array($ext, $mime === 'image/jpeg' ? ['jpg', 'jpeg'] : [$byMime[$mime]], true)) {
-                $ext = $byMime[$mime];
-            }
             $name = trim((string)($a['filename'] ?? '')) ?: rawurldecode(pathinfo($path, PATHINFO_FILENAME));
-            $base = trim($name) !== '' ? slugify($name) : 'file';
-            $res = Media::upload(['name' => mb_substr($base, 0, 80) . ($ext !== '' ? ".$ext" : ''), 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => filesize($tmp)], true);
+            $res = McpUpload::store($tmp, $name, $a, basename($path) ?: null);
         } finally {
             @unlink($tmp);
         }
@@ -1094,11 +1093,6 @@ final class Mcp
             throw new ToolError((string)$res['error']);
         }
         $m = $res['media'];
-        $meta = array_filter(['alt' => $a['alt'] ?? null, 'title' => $a['title'] ?? null, 'caption' => $a['caption'] ?? null], static fn($v) => $v !== null);
-        if ($meta) {
-            Media::update((int)$m['id'], $meta);
-            $m = Media::find((int)$m['id']);
-        }
         log_activity('mcp_media_uploaded', basename((string)$m['path']));
         return ['uploaded' => true] + self::media($m) + ['source' => $dl['url']];
     }

@@ -25,7 +25,7 @@ async function login(page) {
 
 async function createKey(page, name, scope) {
   await page.goto(`${BASE}/admin/profile#api-keys`);
-  const form = page.locator('#api-keys form.inline-form');
+  const form = page.locator('#api-keys form[action$="/profile/api-keys"]');
   await form.locator('input[name=name]').fill(name);
   await form.locator('select[name=scope]').selectOption(scope);
   await form.locator('button[type=submit]').click();
@@ -69,13 +69,13 @@ async function visit(request, url) {
 
 test('setup: switch the MCP server on and create a read & write and a read-only key', async ({ page }) => {
   await login(page);
-  await page.goto(`${BASE}/admin/settings/integrations/mcp`);
-  const box = page.locator('input[type=checkbox][name="s[mcp_enabled]"]');
-  if (!(await box.isChecked())) {
-    await box.setChecked(true, { force: true });
-    await page.click('.save-bar button[type=submit]');
-    await expect(page.locator('input[type=checkbox][name="s[mcp_enabled]"]')).toBeChecked();
+  // The switch lives on AI › Connect AI apps (/admin/connect-ai redirects there).
+  await page.goto(`${BASE}/admin/connect-ai`);
+  const turnOn = page.locator('button[type=submit][name=enabled][value="1"]');
+  if (await turnOn.count()) {
+    await turnOn.click();
   }
+  await expect(page.locator('button[type=submit][name=enabled][value="0"]')).toHaveCount(1);
   keys.write = await createKey(page, `E2E MCP write ${rid}`, 'write');
   keys.read = await createKey(page, `E2E MCP read ${rid}`, 'read');
 });
@@ -323,18 +323,66 @@ test('safety: read-only key, sensitive settings, no module installs, confirm for
   const seo = await ok(request, 'get_seo_settings');
   expect(JSON.stringify(seo)).not.toMatch(/indexnow_key|private_key|client_email/);
 
-  // Modules: listing only, nothing that installs, activates or uploads code.
+  // Modules: no tool deletes or uploads module code or manages users; installing is refused in the default
+  // "review first" mode (install_module and set_module_active exist, gated by the owner's module setting).
   const names = (await rpc(request, keys.write, 'tools/list')).result.tools.map((t) => t.name);
-  expect(names.filter((n) => /install|activate|upload_module|module_upload|delete_module|update_module|user/.test(n) && n !== 'get_current_user')).toEqual([]);
+  expect(names.filter((n) => /upload_module|module_upload|delete_module|update_module|user/.test(n) && n !== 'get_current_user')).toEqual([]);
   const mods = await ok(request, 'list_modules');
   expect(Array.isArray(mods.modules)).toBe(true);
   const inst = await tool(request, 'install_module', { slug: 'x' });
-  expect(inst.error.code).toBe(-32602);
+  expect(Boolean(inst.error || inst.isError), JSON.stringify(inst)).toBe(true);
 
   // Deleting needs confirm: true.
   const del = await tool(request, 'delete_menu', { id: made.menu });
   expect(del.isError).toBe(true);
   expect(del.text).toMatch(/confirm/);
+});
+
+// A 1×1 PNG, small enough to send inline.
+const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+test('media: upload a local file through a one-time link and inline as base64', async ({ request }) => {
+  const png = { name: 'local photo.png', mimeType: 'image/png', buffer: Buffer.from(PNG_B64, 'base64') };
+
+  // One-time link: rejected file keeps the link, a good file uses it up.
+  const link = await ok(request, 'create_media_upload', { filename: `mcp-upload-${rid}`, alt: `Uploaded by link ${rid}` });
+  expect(link.upload_url).toMatch(/\/api\/mcp\/upload\/slu_[a-f0-9]{48}$/);
+  expect(link.single_use).toBe(true);
+  expect(link.max_bytes).toBeGreaterThan(0);
+  const bad = await request.post(link.upload_url, { headers: { Cookie: '' }, multipart: { file: { name: 'evil.php', mimeType: 'text/plain', buffer: Buffer.from('<?php echo 1;') } } });
+  expect(bad.status()).toBe(422);
+  const noFile = await request.post(link.upload_url, { headers: { Cookie: '' }, multipart: { other: { name: 'x.png', mimeType: 'image/png', buffer: png.buffer } } });
+  expect(noFile.status()).toBe(400);
+  const up = await request.post(link.upload_url, { headers: { Cookie: '' }, multipart: { file: png } });
+  expect(up.status(), await up.text()).toBe(201);
+  const media = await up.json();
+  expect(media.uploaded).toBe(true);
+  expect(media.filename).toMatch(new RegExp(`^mcp-upload-${rid}\\.(png|webp)$`));
+  expect(media.alt).toBe(`Uploaded by link ${rid}`);
+  expect((await request.get(media.url)).status()).toBe(200);
+  const again = await request.post(link.upload_url, { headers: { Cookie: '' }, multipart: { file: png } });
+  expect(again.status()).toBe(404);
+  expect((await request.post(`${BASE}/api/mcp/upload/slu_${'0'.repeat(48)}`, { multipart: { file: png } })).status()).toBe(404);
+  expect((await request.get(link.upload_url)).status()).toBe(405);
+
+  // Raw body upload, file name from the query string.
+  const link2 = await ok(request, 'create_media_upload', { expires_minutes: 5 });
+  const raw = await request.post(`${link2.upload_url}?filename=raw-${rid}.png`, { headers: { Cookie: '', 'Content-Type': 'application/octet-stream' }, data: png.buffer });
+  expect(raw.status(), await raw.text()).toBe(201);
+  expect((await raw.json()).filename).toMatch(new RegExp(`^raw-${rid}\\.(png|webp)$`));
+
+  // Inline base64 (also as a data: URL).
+  const inline = await ok(request, 'upload_media', { data: `data:image/png;base64,${PNG_B64}`, filename: `mcp-inline-${rid}.png`, alt: 'Inline' });
+  expect(inline.filename).toMatch(new RegExp(`^mcp-inline-${rid}\\.(png|webp)$`));
+  expect(inline.alt).toBe('Inline');
+  const listed = await ok(request, 'list_media', { search: `mcp-inline-${rid}` });
+  expect(listed.items.map((m) => m.id)).toContain(inline.id);
+  const notB64 = await tool(request, 'upload_media', { data: 'not base64 !!', filename: 'x.png' });
+  expect(notB64.isError).toBe(true);
+
+  // A read-only key cannot make links or upload.
+  expect((await tool(request, 'create_media_upload', {}, keys.read)).isError).toBe(true);
+  expect((await tool(request, 'upload_media', { data: PNG_B64, filename: 'x.png' }, keys.read)).isError).toBe(true);
 });
 
 test('clean up through MCP (and check the deletions)', async ({ request }) => {

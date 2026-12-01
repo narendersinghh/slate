@@ -28,12 +28,14 @@ final class McpSite
         'get_site' => 'Site', 'list_content' => 'Content', 'get_content' => 'Content', 'create_content' => 'Content', 'update_content' => 'Content',
         'search' => 'Content', 'get_revisions' => 'Content', 'restore_revision' => 'Content', 'write_page' => 'Designed pages',
         'list_templates' => 'Templates', 'get_template' => 'Templates', 'list_media' => 'Media', 'upload_media_from_url' => 'Media',
+        'create_media_upload' => 'Media', 'upload_media' => 'Media',
     ];
 
     /** Capabilities of the tools defined in Mcp.php (their handlers check them too). */
     public const CORE_CAPS = [
         'create_content' => 'edit_posts', 'update_content' => 'edit_posts', 'write_page' => 'edit_posts', 'restore_revision' => 'edit_posts',
         'list_templates' => 'manage_content_model', 'get_template' => 'manage_content_model', 'list_media' => 'edit_posts', 'upload_media_from_url' => 'upload_media',
+        'create_media_upload' => 'upload_media', 'upload_media' => 'upload_media',
     ];
 
     /** Settings the MCP server may read and change (tab => sections). Everything else is not exposed. */
@@ -380,7 +382,7 @@ final class McpSite
             . "real copy and alt texts. Template tags work inside it ({{#query}} lists of live items, {{form:slug}}). create_content for ordinary pages and items, with fields and terms. "
             . "Everything is a draft until publish:true; ask the user before publishing. Fine-tune with get_page_structure + edit_page. Set the homepage with update_settings "
             . "(front_page: \"page\", front_page_id: <id>).\n"
-            . "6. **Images.** upload_media_from_url with a descriptive filename and alt text; use the returned url or id (featured_media_id, image fields).\n"
+            . "6. **Images.** upload_media_from_url with a descriptive filename and alt text (a file on the user's computer: create_media_upload gives a one-time link for curl, upload_media takes base64 up to 8 MB); use the returned url or id (featured_media_id, image fields).\n"
             . "7. **Menus.** save_menu with items pointing at items (type post, object_id), terms or custom URLs, and a theme location from list_menus (primary, footer).\n"
             . "8. **SEO.** seo on create_content/update_content (title, description, schema_type), set_seo_defaults per type (title template, schema), set_schema_mapping "
             . "(e.g. Service, Product, Event properties from custom fields), add_redirects for old URLs, update_settings for site-wide SEO (seo_title_template, seo_schema_name, "

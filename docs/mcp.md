@@ -191,7 +191,22 @@ organisation schema, social) are settings keys starting with `seo_` (`update_set
 |---|---|---|---|
 | `list_media` | Media library: URL, size, alt text. | `edit_posts` | `{"kind": "image"}` |
 | `upload_media_from_url` | Import a public file into the media library (optimised like any upload), with alt text and file name. | write, `upload_media` | `{"url": "https://images.example.com/team.jpg", "filename": "team-photo", "alt": "Our team"}` |
+| `create_media_upload` | For a file on the user's computer: a one-time upload link (single use, 15 minutes by default, `expires_minutes` up to 60). Send the file with `curl -F "file=@photo.jpg" LINK`; the JSON answer has the new id and URL. | write, `upload_media` | `{"filename": "clinic-reception", "alt": "Reception lounge"}` |
+| `upload_media` | Upload a file sent inline as base64 (or a `data:` URL), up to 8 MB, for apps that cannot run curl. | write, `upload_media` | `{"data": "iVBORw0KGgo…", "filename": "clinic-reception.jpg", "alt": "Reception lounge"}` |
 | `update_media` | Alt text, title, caption, or rename the file (links in content follow). | write, `upload_media` (`manage_media` for others' files) | `{"id": 31, "alt": "Garden with a pond"}` |
+
+Every upload, whichever tool brings it in, goes through the same pipeline as the dashboard: allowed file types, the
+size limit (Settings › Content › Uploads), SEO file names, WebP conversion, resizing and a thumbnail.
+
+**Upload links** (`create_media_upload`) answer `POST` (or `PUT`) at `/api/mcp/upload/slu_…` with the file as the
+multipart field `file`, or the raw bytes as the body (name it with `?filename=photo.jpg` or an `X-Filename` header).
+Answers are JSON: `201` with the media item, `422` when the file is refused (the link stays valid until it expires, so
+send a corrected file), `404` once used or unknown, `410` when expired, `403` when the key was revoked or its user may no
+longer upload. The token is only stored as a hash (in `content/cache/mcp/uploads`), and the upload runs as the key's user.
+
+```bash
+curl -sS -F "file=@/path/to/clinic-reception.jpg" https://example.com/api/mcp/upload/slu_…
+```
 
 ### Settings
 
@@ -281,6 +296,9 @@ These are left out on purpose, whatever the key's role:
 - **Media imports**: only public http(s) addresses on standard ports; private, loopback and reserved networks are
   refused, the resolved address is pinned for the download and every redirect is checked again. File type and size
   limits of the media library apply.
+- **Upload links**: random 192-bit tokens, stored only as a SHA-256 hash, single use (claimed atomically), expire after
+  15 minutes (at most 60), and stop working when the key that made them is revoked or its user loses `upload_media`.
+  Inline uploads (`upload_media`) are capped at 8 MB.
 - **Browser protection**: requests with an `Origin` header are only accepted from the site itself or the REST API's
   allowed origins (Settings → Integrations → REST API → CORS), against DNS-rebinding attacks.
 - **Rate limit**: 120 requests per minute per key (filter `mcp_rate_limit`); failed keys count towards the sign-in

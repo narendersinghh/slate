@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased: Connect AI, restore and migrate from the dashboard, official modules out of the box
+- **Upload local files over MCP**: agents are no longer limited to public URLs. `create_media_upload` returns a
+  one-time upload link (single use, 15 minutes, `curl -F "file=@photo.jpg" LINK`, multipart or raw body) and
+  `upload_media` takes a file inline as base64 (up to 8 MB) for apps without a terminal. Both run as the key's user and
+  use the same pipeline as every upload (type and size checks, SEO name, WebP, resize, thumbnail, alt text);
+  `upload_media_from_url` now shares that code.
 - **AI**, one page for everything AI (sidebar › Tools › AI, or *Connect AI* in the top bar): *Connect AI apps* (turn on,
   pick Claude, ChatGPT, Claude Code, Cursor, VS Code or any app, follow 2-3 steps; one-click buttons for Cursor and
   VS Code; example requests; connected apps; modules awaiting review; options), *Goraiya assistant* and *Brand voice*.

@@ -80,6 +80,9 @@ final class App
             Frontend::notFound();
             return;
         }
+        if (str_starts_with($path, '/api/mcp/upload/')) {
+            McpUpload::handle(substr($path, 16)); // one-time upload links from create_media_upload
+        }
         if ($path === '/api/mcp') {
             Mcp::handle(); // AI agents (Model Context Protocol); independent of the REST API switch
         }

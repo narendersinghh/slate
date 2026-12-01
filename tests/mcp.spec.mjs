@@ -25,7 +25,7 @@ async function login(page) {
 
 async function createKey(page, name, scope) {
   await page.goto(`${BASE}/admin/profile#api-keys`);
-  const form = page.locator('#api-keys form.inline-form');
+  const form = page.locator('#api-keys form[action$="/profile/api-keys"]');
   await form.locator('input[name=name]').fill(name);
   await form.locator('select[name=scope]').selectOption(scope);
   await form.locator('button[type=submit]').click();

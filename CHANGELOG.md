@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased: restore and migrate from the dashboard, official modules out of the box
+## Unreleased: Connect AI, restore and migrate from the dashboard, official modules out of the box
+- **Connect AI** (top bar, next to Goraiya): one screen to connect Claude, ChatGPT, Cursor, VS Code or any MCP client
+  to the site, create keys with ready-made snippets, choose what agents may do with modules and disconnect apps.
+- **Sign in from AI apps (OAuth 2.1)**: Claude.ai, ChatGPT and other apps connect with just the address
+  `/api/mcp`; you sign in and approve, the app gets its own revocable key. PKCE, dynamic client registration and the
+  standard discovery documents, as the MCP spec asks.
+- **Agents extend Slate with modules**: new MCP tools `get_module_guide`, `list_available_modules`, `get_module_source`,
+  `create_module`, `install_module`, `set_module_active`, plus the prompt `create_module` and the resource
+  `slate://guide/modules`. By default modules written by agents wait as drafts for your review; you can allow
+  installing. Updates are backed up and undone automatically when they fail.
+- **Backups over MCP**: `create_backup` and `list_backups`, so agents save a restore point before big changes.
+- Fix: a module installed and activated in the same request (Install & activate) no longer reports “Module not found”.
 - **Restore any backup from the dashboard** (Settings → System → Backups & migration): database only, files only or
   both. A safety backup of the current site is made first, so every restore can be undone from the same list.
   Backups are grouped by time, can carry a label and be uploaded from your computer.

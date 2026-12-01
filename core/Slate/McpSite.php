@@ -55,10 +55,10 @@ final class McpSite
     /** What the MCP server deliberately leaves out (shown by describe_capabilities). */
     public const EXCLUDED = [
         'Users and roles (only the key\'s own user can be read with get_current_user).',
-        'Installing, uploading, activating, updating or deleting modules (it runs code). Modules can only be listed.',
+        'Deleting modules, and installing or activating them unless the site owner allows it (Settings › Integrations › AI agents: modules are drafted for review by default).',
         'Secrets of any kind: API keys, AI provider keys, update tokens, the Google service-account key, IndexNow key management.',
         'Security settings (dashboard address, IP lists, headers and CSP, two-factor, sessions), email/SMTP, REST API, webhooks and MCP settings.',
-        'Custom head/body/footer code, backups, scheduled tasks and core updates.',
+        'Custom head/body/footer code, restoring backups, scheduled tasks and core updates (making a backup is available).',
         'Deleting content items (move them to draft instead, or ask the user).',
         'Reading form entries unless the Forms module allows it (Forms settings).',
     ];
@@ -135,7 +135,7 @@ final class McpSite
             'description' => 'The user this API key acts as: name, role, capabilities and the key (name, scope). Other users are not available.',
             'inputSchema' => self::obj([])];
         $t['list_modules'] = ['group' => 'Site', 'title' => 'List modules', 'cap' => ['manage_modules', 'manage_settings'],
-            'description' => 'Installed modules: name, version, active or not, and their dashboard pages. Read-only: installing or activating modules is not possible through MCP.',
+            'description' => 'Installed modules: name, version, active or not, and their dashboard pages. To add features see list_available_modules, install_module and create_module.',
             'inputSchema' => self::obj([])];
         // -------------------------------------------------------------- content model
         $t['get_content_model'] = ['group' => 'Content model', 'title' => 'Content model', 'cap' => 'manage_content_model',
@@ -377,7 +377,7 @@ final class McpSite
             . ($forms ? "9. **Forms.** save_form (fields, messages, notification email), then place it with {{form:slug}} in a page or template, or [form slug=\"…\"] in content. list_forms shows entry counts.\n"
                 : "9. **Forms.** Activate the Forms module in the dashboard to get form tools (save_form) and {{form:slug}}.\n")
             . "\nRules: never invent ids, look them up; keep revisions (every content change keeps one, templates keep versions); deleting needs confirm:true and the user's consent; "
-            . "secrets, users, security settings and module installs are not available through MCP.";
+            . "secrets, users and security settings are not available through MCP; modules follow the site's module setting (get_module_guide).";
     }
 
     public static function prompts(): array
@@ -389,6 +389,10 @@ final class McpSite
 
     public static function getPrompt(array $params): array
     {
+        if (($params['name'] ?? '') === 'create_module') {
+            $feature = trim(mb_substr((string)(is_scalar($params['arguments']['feature'] ?? null) ? $params['arguments']['feature'] : ''), 0, 4000));
+            return ['description' => 'Extend Slate with a new module', 'messages' => [['role' => 'user', 'content' => ['type' => 'text', 'text' => McpModules::promptText($feature)]]]];
+        }
         if (($params['name'] ?? '') !== 'build_site') {
             throw new McpError(-32602, 'Unknown prompt: ' . (is_string($params['name'] ?? null) ? $params['name'] : '(none)'));
         }
@@ -405,6 +409,9 @@ final class McpSite
 
     public static function readResource(array $params): array
     {
+        if (($params['uri'] ?? '') === McpModules::GUIDE_URI && Auth::can('manage_modules')) {
+            return ['contents' => [['uri' => McpModules::GUIDE_URI, 'mimeType' => 'text/markdown', 'text' => McpModules::guide()]]];
+        }
         if (($params['uri'] ?? '') !== self::GUIDE_URI) {
             throw new McpError(-32002, 'Resource not found: ' . (is_string($params['uri'] ?? null) ? $params['uri'] : '(none)'));
         }

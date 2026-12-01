@@ -127,6 +127,20 @@ final class ModuleBuilder
         return is_array($d) ? $d : null;
     }
 
+    /** Drafts waiting for review, newest first: id => draft. */
+    public static function drafts(): array
+    {
+        $out = [];
+        foreach (DB::all("SELECT name, value FROM {{options}} WHERE name LIKE 'module!_draft!_%' ESCAPE '!'") as $row) {
+            $d = json_decode((string)$row['value'], true);
+            if (is_array($d)) {
+                $out[substr((string)$row['name'], 13)] = $d;
+            }
+        }
+        uasort($out, static fn($a, $b) => ($b['created'] ?? 0) <=> ($a['created'] ?? 0));
+        return $out;
+    }
+
     public static function dropDraft(string $id): void
     {
         if (preg_match('/^[a-f0-9]{16}$/', $id)) {

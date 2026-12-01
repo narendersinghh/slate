@@ -11,10 +11,29 @@ import images and pages, and undo changes.
 
 ## Setup
 
-1. **Settings → Integrations → AI agents (MCP)** → switch it on. The screen shows the endpoint and ready-made snippets.
-2. **Profile → API keys** → create a key. *Read only* lets an agent look around; *Read & write* lets it create drafts and
-   designs. The key acts as its user, with that user's role. For a narrower agent, create a user with the
-   Author or Editor role and make the key there.
+The quickest way: **Connect AI** in the dashboard's top bar (next to Goraiya). It switches the server on, shows the
+address, creates keys with ready-made snippets, sets what agents may do with modules and lists connected apps.
+
+### Apps: paste the address, sign in (OAuth)
+
+Claude (web, desktop, mobile), ChatGPT and other apps with custom connectors only need the address
+`https://your-site.com/api/mcp`:
+
+- **Claude**: Settings › Connectors › Add custom connector › paste the address › Connect.
+- **ChatGPT**: Settings › Apps & Connectors › Advanced › Developer mode, then Create › paste the address, authentication OAuth.
+
+The app opens Slate's sign-in page; you sign in, choose *Read & build* or *Read only* and approve. The app receives its
+own API key named `AI: <app>` (Profile › API keys, or Connect AI › Connected apps, where you can disconnect it).
+Sign-in follows the MCP authorization spec: OAuth 2.1 authorization code with PKCE (S256), dynamic client registration,
+`/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`. Switch it off with
+*Let AI apps connect by signing in* under Settings › Integrations › AI agents.
+
+### Developer tools: a key
+
+1. **Settings → Integrations → AI agents (MCP)** (or Connect AI) → switch it on.
+2. **Connect AI → Create key** (or Profile → API keys). *Read only* lets an agent look around; *Read & write* lets it
+   create drafts and designs. The key acts as its user, with that user's role. For a narrower agent, create a user with
+   the Author or Editor role and make the key there.
 3. Add the server to your client, replacing `slt_…` with the key:
 
 **Claude Code**
@@ -62,7 +81,8 @@ npx @modelcontextprotocol/inspector --cli https://your-site.com/api/mcp --transp
 Every tool lists its JSON schema with descriptions in `tools/list`. Call `get_site` first, and `describe_capabilities` to
 see which tools the key may use. Examples show the `arguments` of a `tools/call`.
 
-The server also offers the prompt **`build_site`** (`prompts/get`, optional argument `brief`) and the same text as the
+The server also offers the prompt **`create_module`** (argument `feature`) and the resource **`slate://guide/modules`**
+(the module developer guide) for extending the site with new features, and the prompt **`build_site`** (`prompts/get`, optional argument `brief`) and the same text as the
 resource **`slate://guide/build-site`** (`resources/read`): a short guide that builds a site in this order: design
 system, content model, templates, pages, images, menus, SEO, forms.
 
@@ -185,6 +205,29 @@ Exposed groups: site identity (except the admin email), homepage and reading, pe
 image optimisation, uploads (except the allowed file types), theme, SEO (titles, indexing, sitemap, robots.txt, schema,
 social), analytics IDs, site verification, page cache and HTML output, AI brand voice, maintenance mode.
 
+### Modules (extend the site)
+
+What agents may do with modules is the owner's choice, **Settings › Integrations › AI agents › Modules written by AI
+agents** (also on Connect AI): *Not allowed*, *Saved as drafts, I review and install them* (default) or *Agents may
+install, update and switch modules on/off*. Module tools need a read & write key of a user who may manage modules
+(administrators).
+
+| Tool | What it does | Needs | Example |
+|---|---|---|---|
+| `get_module_guide` | The module developer guide, the rules every module follows and the site's module mode. | `manage_modules` | `{}` |
+| `list_available_modules` | Modules in the site's registries (official Slate modules first), installed or not. | `manage_modules` | `{}` |
+| `get_module_source` | Text files of an installed module, to understand or extend it. | `manage_modules` | `{"slug": "slate-forms", "path": "module.php"}` |
+| `create_module` | Write a module from its files (syntax check + code scan). *Review* mode: saved as a draft, the result has the review link. *Install* mode: installed (and with `activate` switched on). `replace: true` updates an installed module (backed up, undone on failure). | write, `manage_modules` | `{"slug": "bookings", "name": "Bookings", "files": {"module.json": "{…}", "module.php": "<?php …"}, "activate": true}` |
+| `install_module` | Install a registry module (e.g. Forms, Comments, Shop, Multilingual) and switch it on. Install mode only. | write, `manage_modules` | `{"slug": "slate-forms"}` |
+| `set_module_active` | Switch an installed module on or off. Install mode only. | write, `manage_modules` | `{"slug": "bookings", "active": false}` |
+
+### Backups
+
+| Tool | What it does | Needs | Example |
+|---|---|---|---|
+| `list_backups` | Backups with time, label and what they contain. | `manage_updates` | `{}` |
+| `create_backup` | A restore point before big changes (database, optionally files). Restoring stays with a person (Settings › System › Backups). | write, `manage_updates` | `{"label": "Before redesign"}` |
+
 ### Forms (Forms module)
 
 Modules add their own tools. The Forms module (2.1+) adds:
@@ -214,16 +257,17 @@ are kept only for users allowed to use unfiltered HTML.
 These are left out on purpose, whatever the key's role:
 
 - **Users and roles.** Only the key's own user can be read (`get_current_user`).
-- **Installing, uploading, activating, updating or deleting modules**: it runs code on the server. Modules can only be listed.
+- **Deleting modules**, and installing or activating them unless the owner allows it (see *Modules* above; by default
+  agents only write drafts that a person reviews and installs).
 - **Secrets**: API keys, AI provider keys, update tokens, the Google service-account key, IndexNow key management, SMTP credentials.
 - **Security settings**: dashboard address, IP lists, security headers and CSP, two-factor, sessions; also email delivery,
-  REST API, webhooks and MCP settings, custom head/body/footer code, backups, scheduled tasks and core updates.
+  REST API, webhooks and MCP settings, custom head/body/footer code, restoring backups, scheduled tasks and core updates.
 - **Deleting content items** (unpublish them instead).
 - **Form entries**, unless the site allows it in the Forms settings.
 
 ## Safety model
 
-- **Keys and roles**: every call needs an API key. A read-only key can never change anything; a write key can do what
+- **Keys and roles**: every call needs an API key (pasted, or issued by OAuth sign-in after a person approves). A read-only key can never change anything; a write key can do what
   its user's role allows, nothing more. Revoke a key in the profile and the agent loses access immediately.
 - **Drafts first**: new content is a draft unless the agent passes `publish: true` *and* the user may publish
   (Contributors' content always stays a draft). The server instructions tell agents to ask before publishing.
@@ -246,7 +290,8 @@ These are left out on purpose, whatever the key's role:
   lockout like the REST API.
 - **Activity log**: every write is logged with an `mcp_` action (`mcp_content_created`, `mcp_content_updated`,
   `mcp_page_written`, `mcp_page_edited`, `mcp_media_uploaded`, `mcp_revision_restored`, `mcp_post_type_saved`,
-  `mcp_template_saved`, `mcp_design_saved`, `mcp_menu_saved`, `mcp_settings_saved`, `mcp_menu_deleted`, …).
+  `mcp_template_saved`, `mcp_design_saved`, `mcp_menu_saved`, `mcp_settings_saved`, `mcp_menu_deleted`, `mcp_module_drafted`,
+  `mcp_module_installed`, `mcp_module_updated`, `mcp_backup_created`, …); OAuth approvals as `oauth_approved`.
 
 ## For module developers
 

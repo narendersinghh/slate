@@ -190,6 +190,9 @@ window.SLATE = <?= json_encode([
         <?php if (Auth::can('use_ai') && Auth::can('edit_posts')): ?>
         <button class="btn btn-sm goraiya-btn" type="button" data-goraiya-open aria-label="Open Goraiya, your AI assistant"><?= icon('sparrow', 17) ?> <span class="hide-sm">Goraiya</span></button>
         <?php endif; ?>
+        <?php if (Auth::can('manage_settings')): ?>
+        <a class="btn btn-sm connect-ai-btn<?= \Slate\Mcp::enabled() ? ' is-on' : '' ?>" href="<?= e(admin_url('connect-ai')) ?>" title="Connect Claude, ChatGPT, Cursor or any AI to build this site (MCP)"><?= icon('plug', 16) ?> <span class="hide-sm">Connect AI</span></a>
+        <?php endif; ?>
         <a class="btn btn-ghost btn-sm hide-sm" href="<?= e(url()) ?>" target="_blank" rel="noopener"><?= icon('external', 15) ?> View site</a>
         <?php if (Auth::can('edit_posts')): ?>
         <div class="dropdown">

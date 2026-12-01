@@ -190,15 +190,17 @@ test('a loop item saved as a component is shared by repeating groups on two page
   await ok(request, 'save_component', { name: CARD, html });
   const p1 = await visit(request, made.team1.url);
   const p2 = await visit(request, made.team2.url);
-  expect((p1.match(/Team v2/g) || []).length).toBe(3);
-  expect((p2.match(/Team v2/g) || []).length).toBe(3);
+  // Count the cards' markup: the page text (with "Team v2") also feeds the meta / Open Graph descriptions in the head.
+  const badges = (h) => (h.match(/<span class="badge">Team v2<\/span>/g) || []).length;
+  expect(badges(p1)).toBe(3);
+  expect(badges(p2)).toBe(3);
   expect(p1).toContain('One person 2');
   expect(p2).toContain('Two person 3');
   expect(p2).toContain('.tcard'); // the card's CSS came along to the page without it
 
   // Items of a shared group can still be duplicated.
   await ok(request, 'edit_page', { id: made.team2.id, ops: [{ op: 'loop', id: s2.loops[0].id, action: 'duplicate', index: 0 }] });
-  expect(((await visit(request, made.team2.url)).match(/Team v2/g) || []).length).toBe(4);
+  expect(badges(await visit(request, made.team2.url))).toBe(4);
 });
 
 test('templates place components with {{component:…}}', async ({ request }) => {

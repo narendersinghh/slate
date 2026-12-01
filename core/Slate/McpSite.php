@@ -118,7 +118,9 @@ final class McpSite
             'name' => $str(40), 'value' => $str(60, 'Hex (#1a2b3c), rgb(), rgba(), hsl() or transparent.')], ['id', 'value'])];
         $classes = ['type' => 'array', 'maxItems' => 100, 'items' => self::obj(['name' => $str(60, 'Class name without the dot.'),
             'css' => $str(4000, 'CSS declarations only, e.g. "padding:1rem;border-radius:var(--radius);" (no braces or selectors).'),
-            'hover' => $str(4000, 'Declarations for :hover (optional).')], ['name'])];
+            'hover' => $str(4000, 'Declarations for :hover (optional).'),
+            'tablet' => $str(4000, 'Declarations for tablets and smaller, i.e. screens up to layout.bp_tablet px (optional), e.g. "grid-template-columns:1fr 1fr;".'),
+            'mobile' => $str(4000, 'Declarations for phones, screens up to layout.bp_mobile px (optional, printed after tablet so it wins), e.g. "grid-template-columns:1fr;".')], ['name'])];
         $vars = ['type' => 'array', 'maxItems' => 100, 'items' => self::obj(['name' => $str(60, 'Without the leading dashes, e.g. "shadow-card" for var(--shadow-card).'),
             'value' => $str(300)], ['name', 'value'])];
         $typeEntry = self::obj(['font' => ['type' => 'string', 'enum' => ['heading', 'body']], 'size' => ['type' => 'number', 'minimum' => 8, 'maximum' => 160, 'description' => 'px'],
@@ -260,20 +262,29 @@ final class McpSite
             'inputSchema' => self::obj(['id' => $str(20), 'ops' => $ops], ['id', 'ops'])];
         // -------------------------------------------------------------- design system
         $t['get_design_system'] = ['group' => 'Design system', 'title' => 'Design system', 'cap' => $siteCap,
-            'description' => 'The full design system (Appearance › Styles): colours, fonts, type scale, layout, global classes (with hover), custom CSS variables, and the font names you can choose from.',
+            'description' => 'The full design system (Appearance › Styles): colours, fonts (heading, body, optional accent), type scale, layout (site width, gutters, section spacing, tablet/mobile breakpoints), '
+                . 'global classes (with hover, tablet and mobile styles), custom CSS variables, and the font names you can choose from.',
             'inputSchema' => self::obj([])];
         $t['update_design_system'] = ['group' => 'Design system', 'title' => 'Change the design system', 'write' => true, 'cap' => $siteCap,
             'description' => 'Change the site-wide styles; send only what changes. Colours, classes and variables are added or replaced by id/name (remove_* deletes). '
-                . 'Every colour becomes var(--color-ID) with .text-ID and .bg-ID classes; fonts become var(--font-heading)/var(--font-body); type sizes var(--fs-h1)… and var(--type-h1)…; '
-                . 'layout var(--container) var(--radius) var(--radius-button) var(--section-space). Global classes are usable everywhere (.btn, .container, .section, .eyebrow are built in). Do this first when building a site.',
+                . 'Every colour becomes var(--color-ID) with .text-ID and .bg-ID classes; fonts become var(--font-heading)/var(--font-body)/var(--font-accent); type sizes var(--fs-h1)… and var(--type-h1)…; '
+                . 'layout var(--container) (site width) var(--gutter) var(--radius) var(--radius-button) var(--section-space), plus var(--gutter-mobile) var(--section-space-mobile) var(--bp-tablet) var(--bp-mobile). '
+                . 'On screens up to bp_mobile, --gutter and --section-space switch to the mobile values automatically. Classes may have tablet and mobile declarations (printed in @media (max-width:bp_tablet/bp_mobile px)). '
+                . 'Global classes are usable everywhere (.btn, .container, .section, .eyebrow are built in). Do this first when building a site.',
             'inputSchema' => self::obj([
                 'colors' => $colors, 'remove_colors' => ['type' => 'array', 'maxItems' => 40, 'items' => ['type' => 'string', 'maxLength' => 40]],
                 'fonts' => self::obj(['heading' => $str(60, 'Any Google font name (e.g. "Playfair Display") or system-ui, Georgia, ui-monospace.'), 'body' => $str(60),
+                    'accent' => $str(60, 'Optional third font for display text, e.g. "Instrument Serif"; var(--font-accent) (falls back to the heading font). "" removes it.'),
                     'google' => ['type' => 'boolean', 'description' => 'Load the fonts from Google Fonts.']]),
                 'type' => self::obj(array_fill_keys(array_keys(DesignSystem::TYPE_KEYS), $typeEntry)),
-                'layout' => self::obj(['container' => ['type' => 'integer', 'minimum' => 600, 'maximum' => 2400, 'description' => 'Max content width, px.'],
+                'layout' => self::obj(['container' => ['type' => 'integer', 'minimum' => 600, 'maximum' => 2400, 'description' => 'Site width: max content width of .container, px (default 1200).'],
+                    'gutter' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 120, 'description' => 'Side padding of .container, px (default 24).'],
+                    'gutter_mobile' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 120, 'description' => 'Side padding on phones (up to bp_mobile), px (default 16).'],
                     'radius' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 60], 'button_radius' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 60],
-                    'section_space' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 300, 'description' => 'Vertical padding of .section, px.']]),
+                    'section_space' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 300, 'description' => 'Vertical padding of .section, px.'],
+                    'section_space_mobile' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 300, 'description' => 'Vertical padding of .section on phones, px (default 56).'],
+                    'bp_tablet' => ['type' => 'integer', 'minimum' => 320, 'maximum' => 2400, 'description' => 'Tablet breakpoint: tablet styles apply up to this width, px (default 1024).'],
+                    'bp_mobile' => ['type' => 'integer', 'minimum' => 320, 'maximum' => 2400, 'description' => 'Mobile breakpoint, px (default 640); must be smaller than bp_tablet.']]),
                 'classes' => $classes, 'remove_classes' => ['type' => 'array', 'maxItems' => 100, 'items' => ['type' => 'string', 'maxLength' => 60]],
                 'vars' => $vars, 'remove_vars' => ['type' => 'array', 'maxItems' => 100, 'items' => ['type' => 'string', 'maxLength' => 60]],
                 'apply_elements' => ['type' => 'boolean', 'description' => 'Style h1-h6, body text and small globally (not only through classes).'],
@@ -359,8 +370,8 @@ final class McpSite
             . "Slate is a CMS: content lives in typed items (post types with custom fields and taxonomies), pages are rendered by templates or saved as complete designed pages, "
             . "and a global design system provides CSS variables and classes. Build in this order and check each step on the live site.\n\n"
             . "1. **Look around.** get_site (types, fields, templates, menus, design system, modules, your tools). describe_capabilities shows what this key may do.\n"
-            . "2. **Design system first.** update_design_system: brand colours (each becomes var(--color-ID), .text-ID, .bg-ID), heading and body fonts, type scale, container width, radius, "
-            . "section spacing, and global classes with hover states (e.g. .card, .btn-ghost). Everything after this uses these variables, so the site stays consistent.\n"
+            . "2. **Design system first.** update_design_system: brand colours (each becomes var(--color-ID), .text-ID, .bg-ID), heading and body fonts, type scale, container width (site width), gutters, radius, "
+            . "section spacing, tablet/mobile breakpoints, and global classes with hover, tablet and mobile styles (e.g. .card, .btn-ghost, a .grid that drops to one column on phones). Everything after this uses these variables, so the site stays consistent.\n"
             . "3. **Content model.** save_post_type for each kind of item (services, projects, team, products), save_taxonomy for groupings, save_field_group for custom fields "
             . "(text, image, repeater, relation, select…). Field names become {{field:name}} in templates.\n"
             . "4. **Templates.** save_template with kind single (one item), archive (listing of a type), term (a taxonomy archive), special 404/search. Use template tags, not PHP: "
@@ -975,7 +986,7 @@ final class McpSite
         $ds = DesignSystem::get();
         return [
             'colors' => array_map(static fn($c) => $c + ['css_variable' => "var(--color-{$c['id']})"], $ds['colors']),
-            'fonts' => $ds['fonts'] + ['heading_variable' => 'var(--font-heading)', 'body_variable' => 'var(--font-body)'],
+            'fonts' => $ds['fonts'] + ['heading_variable' => 'var(--font-heading)', 'body_variable' => 'var(--font-body)', 'accent_variable' => 'var(--font-accent)'],
             'type' => $ds['type'], 'layout' => $ds['layout'], 'classes' => $ds['classes'],
             'vars' => array_map(static fn($v) => $v + ['css_variable' => "var(--{$v['name']})"], (array)($ds['vars'] ?? [])),
             'apply_elements' => !empty($ds['apply_elements']), 'responsive' => !empty($ds['responsive']),
@@ -1014,11 +1025,14 @@ final class McpSite
         }
         foreach ((array)($a['classes'] ?? []) as $c) {
             $name = ltrim((string)$c['name'], '.');
-            if (preg_match('/[{}<>]/', (string)($c['css'] ?? '') . (string)($c['hover'] ?? ''))) {
+            if (preg_match('/[{}<>]/', (string)($c['css'] ?? '') . (string)($c['hover'] ?? '') . (string)($c['tablet'] ?? '') . (string)($c['mobile'] ?? ''))) {
                 $warnings[] = "Class “{$name}”: write declarations only (no braces, selectors or tags); they were removed.";
             }
-            $classes[$name] = ['name' => $name, 'css' => (string)($c['css'] ?? ($classes[$name]['css'] ?? '')),
-                'hover' => (string)($c['hover'] ?? ($classes[$name]['hover'] ?? ''))];
+            $cls = ['name' => $name, 'css' => (string)($c['css'] ?? ($classes[$name]['css'] ?? ''))];
+            foreach (['hover', 'tablet', 'mobile'] as $k) {
+                $cls[$k] = (string)($c[$k] ?? ($classes[$name][$k] ?? ''));
+            }
+            $classes[$name] = $cls;
         }
         $vars = $byKey((array)($ds['vars'] ?? []), 'name');
         foreach ((array)($a['remove_vars'] ?? []) as $n) {
@@ -1037,21 +1051,27 @@ final class McpSite
             $type[$k] = (array)$entry + (array)($type[$k] ?? []);
         }
         $fonts = $ds['fonts'];
-        foreach (['heading', 'body'] as $f) {
+        foreach (['heading', 'body', 'accent'] as $f) {
             if (isset($a['fonts'][$f])) {
-                if (DesignSystem::validFont((string)$a['fonts'][$f])) {
+                if ($f === 'accent' && trim((string)$a['fonts'][$f]) === '') {
+                    $fonts[$f] = '';
+                } elseif (DesignSystem::validFont((string)$a['fonts'][$f])) {
                     $fonts[$f] = (string)$a['fonts'][$f];
                 } else {
-                    $warnings[] = "Font “{$a['fonts'][$f]}” is not a valid font name; kept {$ds['fonts'][$f]}.";
+                    $warnings[] = "Font “{$a['fonts'][$f]}” is not a valid font name; kept " . ($ds['fonts'][$f] !== '' ? $ds['fonts'][$f] : 'none') . '.';
                 }
             }
         }
         if (isset($a['fonts']['google'])) {
             $fonts['google'] = (bool)$a['fonts']['google'];
         }
+        $layout = (array)($a['layout'] ?? []) + $ds['layout'];
+        if ((int)$layout['bp_mobile'] >= (int)$layout['bp_tablet']) {
+            $warnings[] = 'layout.bp_mobile must be smaller than layout.bp_tablet; it was set just below it.';
+        }
         DesignSystem::save([
             'colors' => array_values($colors), 'classes' => array_values($classes), 'vars' => array_values($vars), 'type' => $type, 'fonts' => $fonts,
-            'layout' => (array)($a['layout'] ?? []) + $ds['layout'],
+            'layout' => $layout,
             'apply_elements' => $a['apply_elements'] ?? !empty($ds['apply_elements']), 'responsive' => $a['responsive'] ?? !empty($ds['responsive']),
             'admin_match' => !empty($ds['admin_match']),
         ]);

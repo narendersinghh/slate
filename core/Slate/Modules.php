@@ -429,6 +429,9 @@ final class Modules
     public static function activate(string $slug): ?string
     {
         if (!self::get($slug)) {
+            self::all(true); // installed during this request
+        }
+        if (!self::get($slug)) {
             return 'Module not found.';
         }
         $order = [];

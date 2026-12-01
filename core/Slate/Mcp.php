@@ -144,10 +144,10 @@ final class Mcp
                 'ping' => new \stdClass(),
                 'tools/list' => ['tools' => self::toolList()],
                 'tools/call' => self::callTool($params),
-                'resources/list' => ['resources' => McpSite::resources()],
+                'resources/list' => ['resources' => array_merge(McpSite::resources(), McpModules::resources())],
                 'resources/read' => McpSite::readResource($params),
                 'resources/templates/list' => ['resourceTemplates' => []],
-                'prompts/list' => ['prompts' => McpSite::prompts()],
+                'prompts/list' => ['prompts' => array_merge(McpSite::prompts(), [McpModules::prompt()])],
                 'prompts/get' => McpSite::getPrompt($params),
                 default => throw new McpError(-32601, "Method not found: $method"),
             };
@@ -182,6 +182,7 @@ final class Mcp
             . "4. Designed pages: write_page saves a complete HTML document (its own <head> with styles, and <body>) as a page that keeps exactly that design; people then edit texts, images and repeating parts by clicking on the live page (get_page_structure + edit_page do the same). Use the design-system CSS variables from get_site so the page matches the site. Write responsive CSS, real copy, alt text on images.\n"
             . "5. Images: upload_media_from_url, then use the returned url in <img src> with alt text.\n"
             . "6. Deleting a type, taxonomy, field group, term, template or menu needs confirm:true; ask the user first.\n"
+            . "7. New features: check list_available_modules first (install_module), otherwise write a module (prompt “create_module”, get_module_guide, create_module). Call create_backup before big changes.\n"
             . "Template tags work in designs and templates: {{site.name}}, {{title}}, {{{content}}}, {{field:name}}, {{menu:primary}}, {{form:slug}}, {{#query type=\"post\" limit=\"3\"}}<a href=\"{{url}}\">{{title}}</a>{{/query}}.";
     }
 
@@ -191,14 +192,14 @@ final class Mcp
     {
         $token = Api::bearerToken();
         if ($token === '') {
-            header('WWW-Authenticate: Bearer realm="Slate MCP"');
+            header('WWW-Authenticate: Bearer realm="Slate MCP"' . (OAuth::enabled() ? ', resource_metadata="' . OAuth::resourceMetadataUrl() . '"' : ''));
             self::send(401, self::error(null, -32001, 'Authentication required: send an API key as "Authorization: Bearer slt_…" (Profile › API keys).'));
         }
         $res = Api::verifyToken($token);
         if (isset($res['error'])) {
             [$status, , $message] = $res['error'];
             if ($status === 401) {
-                header('WWW-Authenticate: Bearer realm="Slate MCP", error="invalid_token"');
+                header('WWW-Authenticate: Bearer realm="Slate MCP", error="invalid_token"' . (OAuth::enabled() ? ', resource_metadata="' . OAuth::resourceMetadataUrl() . '"' : ''));
             }
             self::send($status, self::error(null, -32001, $message));
         }
@@ -414,6 +415,7 @@ final class Mcp
                     'id' => $id, 'revision_id' => ['type' => 'integer', 'minimum' => 1]]]],
         ];
         $tools += McpSite::tools();
+        $tools += McpModules::tools();
         foreach (McpSite::CORE_GROUPS as $name => $group) {
             if (isset($tools[$name])) {
                 $tools[$name]['group'] = $group;

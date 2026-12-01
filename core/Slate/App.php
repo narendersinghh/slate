@@ -48,6 +48,9 @@ final class App
             return;
         }
         AdminAccess::serveBridgeStatic($path);
+        if (str_starts_with($path, '/.well-known/oauth-') || str_starts_with($path, '/.well-known/openid-') || str_starts_with($path, '/oauth/')) {
+            OAuth::route($path); // AI apps signing in to the MCP server
+        }
         if (str_starts_with($path, Backup::TRANSFER_PATH)) {
             Backup::serveTransfer(substr($path, strlen(Backup::TRANSFER_PATH))); // migration package, server to server
         }

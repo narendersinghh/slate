@@ -227,6 +227,11 @@ final class Settings
                 'mcp' => ['label' => 'AI agents (MCP)', 'render' => 'mcp', 'fields' => [
                     ['key' => 'mcp_enabled', 'type' => 'toggle', 'label' => 'Let AI agents manage this site (MCP server at /api/mcp)', 'default' => false,
                         'help' => 'For Claude, ChatGPT, Cursor and other MCP clients. Agents sign in with an API key and act with that user\'s permissions; new content stays a draft unless publishing is asked for and allowed, and every change keeps a revision. Works even when the REST API is off.'],
+                    ['key' => 'mcp_oauth', 'type' => 'toggle', 'label' => 'Let AI apps connect by signing in (OAuth)', 'default' => true, 'show_if' => 'mcp_enabled=1',
+                        'help' => 'Claude.ai, ChatGPT and other apps only need the server address: they open a sign-in page here, you approve, and they get their own key (listed and revocable under Profile › API keys).'],
+                    ['key' => 'mcp_modules', 'type' => 'select', 'label' => 'Modules written by AI agents', 'default' => 'review', 'show_if' => 'mcp_enabled=1',
+                        'options' => ['off' => 'Not allowed', 'review' => 'Saved as drafts, I review and install them', 'install' => 'Agents may install, update and switch modules on/off'],
+                        'help' => 'Modules run code on your server. Only administrators\' keys can use module tools. Updates are backed up first and undone automatically if they fail.'],
                 ]],
             ]],
 

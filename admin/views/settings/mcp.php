@@ -18,8 +18,10 @@ $snippet = static fn(string $label, string $code) => '<div class="stack-sm"><spa
       <button type="button" class="btn btn-sm" data-copy="<?= e($endpoint) ?>"><?= icon('copy', 14) ?> Copy</button></span>
     <p class="muted small">Streamable HTTP, JSON-RPC over POST. Agents can build the whole site with the same permissions as in the dashboard: design system,
       post types, taxonomies and custom fields, templates, designed pages and drafts, menus, SEO, redirects, media and forms. They can restore
-      revisions and undo template changes; deleting needs an explicit confirmation. Users, module installs, secrets and security settings are
-      never available to agents.</p>
+      revisions and undo template changes, make backups, and extend the site with modules (as drafts for your review unless
+      you allow installing below); deleting needs an explicit confirmation. Users, secrets and security settings are never available to agents.</p>
+    <p><a class="btn btn-sm btn-primary" href="<?= e(admin_url('connect-ai')) ?>"><?= icon('plug', 14) ?> Open Connect AI</a>
+      <span class="muted small">Claude, ChatGPT and other apps only need the endpoint: they sign in here and you approve.</span></p>
   </div>
   <ol class="small stack-sm" style="padding-left:1.2em;margin:0">
     <li>Create a key under <a href="<?= e($keyUrl) ?>">your profile › API keys</a>. Choose <em>Read only</em> to let an agent look around,

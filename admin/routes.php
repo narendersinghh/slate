@@ -470,6 +470,40 @@ function admin_dispatch(string $path): void
         redirect(admin_url('profile') . '#api-keys');
     });
 
+    // ---------- Connect AI (MCP server for Claude, ChatGPT, Cursor, …) ----------
+    $r->get('/connect-ai', static function () {
+        Auth::require('manage_settings');
+        admin_view('connect-ai', ['title' => 'Connect AI', 'newKey' => Session::takeValue('connect_ai_key')]);
+    });
+    $r->post('/connect-ai', static function () {
+        Auth::require('manage_settings');
+        if (($on = input('enabled')) !== null) {
+            Options::set('mcp_enabled', (bool)$on);
+            log_activity('settings_updated', 'mcp_enabled');
+        }
+        if (in_array($mode = (string)input('modules', ''), ['off', 'review', 'install'], true) && Auth::can('manage_modules')) {
+            Options::set('mcp_modules', $mode);
+            log_activity('settings_updated', 'mcp_modules');
+        }
+        if (($oauth = input('oauth')) !== null) {
+            Options::set('mcp_oauth', (bool)$oauth);
+        }
+        Session::flash('success', 'Saved.');
+        redirect(admin_url('connect-ai'));
+    });
+    $r->post('/connect-ai/key', static function () {
+        Auth::require('manage_settings');
+        $name = trim(preg_replace('/^AI:\s*/i', '', (string)input('name', '')));
+        Session::putValue('connect_ai_key', \Slate\Api::createKey(Auth::id(), 'AI: ' . ($name ?: 'Agent'), (string)input('scope', 'write')));
+        redirect(admin_url('connect-ai') . '#key');
+    });
+    $r->post('/connect-ai/revoke/{id:\d+}', static function (string $id) {
+        Auth::require('manage_settings');
+        \Slate\Api::revokeKey((int)$id, Auth::id());
+        Session::flash('success', 'Disconnected: that app can no longer reach the site.');
+        redirect(admin_url('connect-ai') . '#connected');
+    });
+
     // ---------- Email, backups, scheduled tasks ----------
     $r->post('/system/email/test', static function () {
         admin_require_settings('general');
@@ -1087,7 +1121,7 @@ function admin_dispatch(string $path): void
     $r->post('/modules/draft/{id}/install', static function (string $id) use ($installed) {
         Auth::require('manage_modules');
         $d = ModuleBuilder::draft($id) ?? admin_404();
-        $res = ModuleInstaller::fromFiles($d['slug'], $d['files']);
+        $res = !empty($d['replace']) || Modules::get($d['slug']) ? \Slate\McpModules::installFiles($d['slug'], $d['files'], true) : ModuleInstaller::fromFiles($d['slug'], $d['files']);
         if ($res['ok']) {
             ModuleBuilder::dropDraft($id);
         }

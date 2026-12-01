@@ -1823,3 +1823,15 @@ body.tpl-all .tpl-group + .tpl-group { margin-top: 18px; }
 .bk-list li{display:block;padding:10px 12px}.bk-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}.bk-row .list-main small{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .bk-link{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}.bk-link .input{flex:1;min-width:200px}
 .bk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.bk-box{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--border);border-radius:12px}.bk-box .small-label{display:flex;align-items:center;gap:6px}.bk-box p{margin:0}
+/* Connect AI */
+.connect-ai-btn{gap:6px}.connect-ai-btn.is-on .ic{color:var(--success,#1a7f4b)}
+.cai-status .cai-status-text{display:flex;gap:12px;align-items:flex-start}.cai-status p{margin:2px 0 0}.cai-dot{width:10px;height:10px;border-radius:50%;background:var(--muted);margin-top:6px;flex-shrink:0}.cai-status.is-on .cai-dot{background:#1a9a5a;box-shadow:0 0 0 4px rgba(26,154,90,.15)}
+.cai-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;align-items:start}
+.cai-url{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cai-url code{flex:1;min-width:0;word-break:break-all;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2,transparent)}
+.cai-steps{margin:0;padding-left:1.2em;display:grid;gap:6px}
+.cai-snip{display:grid;gap:6px}.cai-snip pre{margin:0;max-height:220px;overflow:auto;font-size:12px}
+.cai-keyform{display:flex;gap:8px;flex-wrap:wrap}.cai-keyform .input{flex:1;min-width:140px}
+.cai-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.cai-mode{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--border);border-radius:12px;cursor:pointer}.cai-mode.is-active{border-color:var(--accent);background:var(--accent-soft)}.cai-mode span{display:grid;gap:3px}
+.cai-asks{list-style:none;margin:0;padding:0;display:grid;gap:8px}.cai-asks li{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:13.5px}
+form.inline{display:inline}
+@media(max-width:640px){.connect-ai-btn{display:none}}

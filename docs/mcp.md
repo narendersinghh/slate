@@ -149,6 +149,37 @@ something and only run with `"confirm": true` (and are logged).
 | `edit_template_parts` | Change those parts with the `edit_page` operations; only the changed bytes are rewritten. | write, `manage_content_model` | `{"id": "t1a2b3c4d", "ops": [{"op": "text", "id": "te1", "html": "Our services"}]}` |
 | `delete_template` | Delete a template. | write, confirm, `manage_content_model` | `{"id": "t1a2b3c4d", "confirm": true}` |
 
+### Components (reusable sections and loop items)
+
+A component is a section or card designed once (HTML + CSS) and placed on many pages; each placement keeps its own
+content. Parts that change per placement are marked with `data-slot="name"` (an `img` is an image slot, an `a` a link slot,
+`ul`/`ol` a list, a block of paragraphs rich text, anything else text; force one with `data-slot-type`). Changing the
+component updates every page that uses it; their slot content stays.
+
+| Tool | What it does | Needs | Example |
+|---|---|---|---|
+| `list_components` | Components with their slots and how many pages and templates use each. | `edit_posts` | `{}` |
+| `get_component` | HTML, CSS, slots, an example placement and where it is used. | `edit_posts` | `{"name": "cta-band"}` |
+| `save_component` | Create or change one (send only what changes). `kind`: `section` or `item` (a card for repeating groups). CSS is scoped to the component unless `scoped: false` (`&` or the outer element's class is the component itself). Each change keeps the previous version and updates the pages using it. | write, `manage_content_model` | `{"name": "cta-band", "html": "<section class=\"cta-band\"><h2 data-slot=\"title\">Ready?</h2><a class=\"btn\" data-slot=\"button\" href=\"/contact/\">Talk to us</a></section>", "css": "&{padding:var(--section-space) 0}"}` |
+| `undo_component` | Put back the previous version (up to 20 are kept). | write, `manage_content_model` | `{"name": "cta-band"}` |
+| `delete_component` | Delete a component. Pages keep its last markup but lose its CSS and stop following it. | write, confirm, `manage_content_model` | `{"name": "cta-band", "confirm": true}` |
+
+Placing a component:
+
+- **Designed pages** (`write_page`): `<div data-component="cta-band"><h2 data-slot="title">Grow with us</h2><a data-slot="button" href="/start/">Start</a></div>`.
+  Slots left out keep the component's default. `<slate-component name="cta-band">…</slate-component>` and
+  `{{component:cta-band title="…"}}` work too. The page stores the placement with the component's markup, so its slots
+  get the usual ids: `get_page_structure` lists every placement under `components` (slot name → id), and `edit_page`
+  (or a person on the live page) changes them with `text`, `attr` and `image` operations. Design changes to a placement
+  (`style`, `tag`, removing a part) are refused: change the component instead. Removing the whole placement is allowed.
+- **Templates**: `{{component:cta-band}}` (defaults; `title="…"` replaces a text slot, an image or link slot takes a
+  URL) or `{{#component name=cta-band}}<h2 data-slot="title">{{title}}</h2>{{/component}}` for live values.
+- **Repeating groups**: a component of kind `item` is the card of a group. `edit_page` with
+  `{"op": "loop_component", "id": "l1", "component": "team-card"}` turns every item into a placement (their texts, images
+  and links move into the slots in order); `"save_as": "team-card"` first saves the group's first item, with the page CSS
+  it uses, as a new item component (needs `manage_content_model`); `"component": ""` unlinks. Groups on other pages can
+  use the same card while keeping their own items, or a dynamic source (`loop_dynamic` works on top).
+
 ### Design system
 
 | Tool | What it does | Needs | Example |

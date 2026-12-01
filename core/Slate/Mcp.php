@@ -189,6 +189,7 @@ final class Mcp
             . "5. Images: upload_media_from_url for public URLs; for a file on the user's computer create_media_upload (one-time link for curl) or upload_media (base64, up to 8 MB). Then use the returned url in <img src> with alt text.\n"
             . "6. Deleting a type, taxonomy, field group, term, template or menu needs confirm:true; ask the user first.\n"
             . "7. New features: check list_available_modules first (install_module), otherwise write a module (prompt “create_module”, get_module_guide, create_module). Call create_backup before big changes.\n"
+            . "Repeated sections (CTA bands, stats rows, testimonial cards) are components: save_component once, then place <div data-component=\"name\"><h2 data-slot=\"title\">…</h2></div> in write_page HTML; a design change updates every page (delete_component needs confirm:true).\n"
             . "Template tags work in designs and templates: {{site.name}}, {{title}}, {{{content}}}, {{field:name}}, {{menu:primary}}, {{form:slug}}, {{#query type=\"post\" limit=\"3\"}}<a href=\"{{url}}\">{{title}}</a>{{/query}}.";
     }
 
@@ -423,6 +424,7 @@ final class Mcp
         $tools += McpUpload::tools();
         $tools += McpSite::tools();
         $tools += McpModules::tools();
+        $tools += McpComponents::tools();
         foreach (McpSite::CORE_GROUPS as $name => $group) {
             if (isset($tools[$name])) {
                 $tools[$name]['group'] = $group;

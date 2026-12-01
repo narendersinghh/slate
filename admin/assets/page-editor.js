@@ -1672,6 +1672,7 @@
         + '</span></li>').join('') + '</ol>';
     h += '<h3 class="se-sect">Goraiya</h3><button type="button" class="se-btn se-ghost se-full se-glink" data-act="g-loop">' + ico.sparrow + ' Revamp, change or delete this group</button>';
     if (MODE === 'html') h += '<details class="se-dynform"' + (n ? '' : ' open') + '><summary>Make dynamic</summary>' + dynamicForm(data) + '</details>';
+    if (MODE === 'html' && C.components) h += componentForm(data);
     openPanel('Repeating group', h);
     wireDynamic(data);
     panel.onclick = (e) => {
@@ -1689,8 +1690,39 @@
         selectSection(el);
       } else if (b.dataset.act === 'dynamic') {
         makeDynamic(data);
+      } else if (b.dataset.act === 'c-use') {
+        const v = panel.querySelector('#se-cuse').value;
+        if (v) loopAction({ op: 'loop_component', id: data.id, component: v }, 'Using the card design');
+      } else if (b.dataset.act === 'c-save') {
+        const name = panel.querySelector('#se-cname').value.trim().toLowerCase();
+        if (!/^[a-z][a-z0-9-]{1,39}$/.test(name)) { toast('Name: 2 to 40 lowercase letters, numbers or dashes, starting with a letter.', 'error'); return; }
+        loopAction({ op: 'loop_component', id: data.id, save_as: name, label: panel.querySelector('#se-clabel').value.trim() }, 'Saving the card as a component');
+      } else if (b.dataset.act === 'c-unlink') {
+        if (confirm('Stop using the shared card design here? The items keep their current look.')) loopAction({ op: 'loop_component', id: data.id, component: '' }, 'Unlinking');
       }
     };
+  }
+
+  // Reusable loop items (core/Slate/Components.php): the card of this group shared with groups on other pages.
+  function componentForm(data) {
+    const K = C.components;
+    if (data.component) {
+      const c = K.items.find((x) => x.name === data.component);
+      return '<h3 class="se-sect">Shared card</h3><p class="se-hint">Every item uses the card <strong>' + esc(c ? c.label : data.component) + '</strong>. Change its design under Design › Components; each item keeps its own texts and images.</p>'
+        + '<div class="se-row"><button type="button" class="se-btn se-ghost" data-act="c-unlink">Stop sharing</button></div>';
+    }
+    let h = '<details class="se-dynform"><summary>Shared card design</summary>';
+    if (K.items.length) {
+      h += '<label class="se-label" for="se-cuse">Use a saved card for every item</label><select id="se-cuse" class="se-input">'
+        + K.items.map((x) => '<option value="' + esc(x.name) + '">' + esc(x.label) + '</option>').join('') + '</select>'
+        + '<div class="se-row"><button type="button" class="se-btn se-primary se-full" data-act="c-use">Use this card</button></div>';
+    }
+    if (K.canSave) {
+      h += '<label class="se-label" for="se-clabel">Save the first item as a card</label><input id="se-clabel" class="se-input" placeholder="Team card">'
+        + '<input id="se-cname" class="se-input" placeholder="team-card" aria-label="Component name">'
+        + '<div class="se-row"><button type="button" class="se-btn se-full" data-act="c-save">Save as reusable card</button></div>';
+    }
+    return h + '<p class="se-hint">Texts, images and links of the items move into the card; groups on other pages can use the same card.</p></details>';
   }
 
   function dynamicForm(data) {

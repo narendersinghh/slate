@@ -16,6 +16,8 @@ final class DesignSystem
         'Playfair Display', 'Merriweather', 'Lora', 'DM Serif Display', 'Cormorant Garamond', 'Libre Baskerville', 'Fraunces', 'Space Grotesk',
         'Bebas Neue', 'Oswald', 'Archivo', 'Hind', 'Mukta', 'Noto Sans', 'Source Sans 3', 'PT Serif', 'EB Garamond', 'Syne'];
     public const SYSTEM_FONTS = ['system-ui' => 'System UI', 'Georgia' => 'Georgia (serif)', 'ui-monospace' => 'Monospace'];
+    /** Google families shipped in one weight (400 + italic): requested as ital@0;1, not with the weight axis. */
+    public const SINGLE_WEIGHT_FONTS = ['Instrument Serif', 'Bebas Neue', 'DM Serif Display'];
     public const TYPE_KEYS = ['h1' => 'Heading 1', 'h2' => 'Heading 2', 'h3' => 'Heading 3', 'h4' => 'Heading 4', 'h5' => 'Heading 5', 'h6' => 'Heading 6',
         'body' => 'Body text', 'small' => 'Small text', 'button' => 'Buttons'];
 
@@ -30,7 +32,7 @@ final class DesignSystem
                 ['id' => 'background', 'name' => 'Background', 'value' => '#FFFFFF'],
                 ['id' => 'muted', 'name' => 'Muted', 'value' => '#6B6B6B'],
             ],
-            'fonts' => ['heading' => 'Instrument Serif', 'body' => 'Inter', 'google' => true],
+            'fonts' => ['heading' => 'Instrument Serif', 'body' => 'Inter', 'accent' => '', 'google' => true],
             'type' => [
                 'h1' => ['font' => 'heading', 'size' => 56, 'weight' => 400, 'line' => 1.1, 'tracking' => -0.01],
                 'h2' => ['font' => 'heading', 'size' => 40, 'weight' => 400, 'line' => 1.15, 'tracking' => -0.01],
@@ -42,7 +44,9 @@ final class DesignSystem
                 'small' => ['font' => 'body', 'size' => 14, 'weight' => 400, 'line' => 1.5, 'tracking' => 0],
                 'button' => ['font' => 'body', 'size' => 15, 'weight' => 600, 'line' => 1, 'tracking' => 0],
             ],
-            'layout' => ['container' => 1200, 'radius' => 12, 'button_radius' => 10, 'section_space' => 80],
+            // container = site width; gutter = side padding of .container; bp_* = max-width breakpoints for tablet and mobile.
+            'layout' => ['container' => 1200, 'gutter' => 24, 'gutter_mobile' => 16, 'radius' => 12, 'button_radius' => 10, 'section_space' => 80,
+                'section_space_mobile' => 56, 'bp_tablet' => 1024, 'bp_mobile' => 640],
             'apply_elements' => true,
             'responsive' => true,
             'admin_match' => false,
@@ -50,7 +54,7 @@ final class DesignSystem
             'classes' => [
                 ['name' => 'btn', 'css' => "display:inline-flex;align-items:center;gap:.5em;padding:.9em 1.6em;border-radius:var(--radius-button);\nbackground:var(--color-primary);color:#fff;font:var(--type-button);text-decoration:none;transition:filter .2s;"],
                 ['name' => 'btn-outline', 'css' => "display:inline-flex;align-items:center;padding:.85em 1.5em;border-radius:var(--radius-button);\nborder:1.5px solid currentColor;color:var(--color-primary);text-decoration:none;"],
-                ['name' => 'container', 'css' => 'width:100%;max-width:var(--container);margin-inline:auto;padding-inline:24px;'],
+                ['name' => 'container', 'css' => 'width:100%;max-width:var(--container);margin-inline:auto;padding-inline:var(--gutter);'],
                 ['name' => 'section', 'css' => 'padding-block:var(--section-space);'],
                 ['name' => 'eyebrow', 'css' => 'font:600 12px/1 var(--font-body);letter-spacing:.14em;text-transform:uppercase;color:var(--color-primary);'],
             ],
@@ -66,6 +70,8 @@ final class DesignSystem
         }
         $ds += $d;
         $ds['fonts'] += $d['fonts'];
+        // Sites saved before the phone spacing existed: never make sections roomier on phones than on desktop.
+        $ds['layout'] += ['section_space_mobile' => min($d['layout']['section_space_mobile'], (int)($ds['layout']['section_space'] ?? $d['layout']['section_space']))];
         $ds['layout'] += $d['layout'];
         foreach ($d['type'] as $k => $v) {
             $ds['type'][$k] = ($ds['type'][$k] ?? []) + $v;
@@ -103,8 +109,10 @@ final class DesignSystem
                 continue;
             }
             $cls = ['name' => $name, 'css' => self::cleanCss((string)($c['css'] ?? ''))];
-            if (($hover = self::cleanCss((string)($c['hover'] ?? ''))) !== '') {
-                $cls['hover'] = $hover;
+            foreach (['hover', 'tablet', 'mobile'] as $k) {
+                if (($x = self::cleanCss((string)($c[$k] ?? ''))) !== '') {
+                    $cls[$k] = $x;
+                }
             }
             $classes[$name] = $cls;
         }
@@ -118,16 +126,27 @@ final class DesignSystem
             $vars[$name] = ['name' => $name, 'value' => mb_substr($val, 0, 300)];
         }
         $font = static fn($f, $def) => self::validFont((string)$f) ? (string)$f : $def;
+        $l = (array)($in['layout'] ?? []);
+        $px = static fn(string $k, int $min, int $max): int => max($min, min($max, (int)($l[$k] ?? $d['layout'][$k])));
+        // Breakpoints: mobile must stay below tablet (tablet wins when they cross).
+        $bpTablet = $px('bp_tablet', 320, 2400);
+        $bpMobile = min($px('bp_mobile', 320, 2400), max(320, $bpTablet - 1));
+        $bpTablet = max($bpTablet, $bpMobile + 1);
         Options::set('design_system', [
             'colors' => array_values($colors),
             'fonts' => ['heading' => $font($in['fonts']['heading'] ?? '', $d['fonts']['heading']), 'body' => $font($in['fonts']['body'] ?? '', $d['fonts']['body']),
-                'google' => !empty($in['fonts']['google'])],
+                'accent' => $font($in['fonts']['accent'] ?? '', ''), 'google' => !empty($in['fonts']['google'])],
             'type' => $type,
             'layout' => [
-                'container' => max(600, min(2400, (int)($in['layout']['container'] ?? 1200))),
-                'radius' => max(0, min(60, (int)($in['layout']['radius'] ?? 12))),
-                'button_radius' => max(0, min(60, (int)($in['layout']['button_radius'] ?? 10))),
-                'section_space' => max(0, min(300, (int)($in['layout']['section_space'] ?? 80))),
+                'container' => $px('container', 600, 2400),
+                'gutter' => $px('gutter', 0, 120),
+                'gutter_mobile' => $px('gutter_mobile', 0, 120),
+                'radius' => $px('radius', 0, 60),
+                'button_radius' => $px('button_radius', 0, 60),
+                'section_space' => $px('section_space', 0, 300),
+                'section_space_mobile' => $px('section_space_mobile', 0, 300),
+                'bp_tablet' => $bpTablet,
+                'bp_mobile' => $bpMobile,
             ],
             'apply_elements' => !empty($in['apply_elements']),
             'responsive' => !empty($in['responsive']),
@@ -176,9 +195,10 @@ final class DesignSystem
             return null;
         }
         $fams = [];
-        foreach (array_unique([$ds['fonts']['heading'], $ds['fonts']['body']]) as $f) {
+        foreach (array_unique(array_filter([$ds['fonts']['heading'], $ds['fonts']['body'], $ds['fonts']['accent'] ?? ''])) as $f) {
             if (!isset(self::SYSTEM_FONTS[$f])) {
-                $fams[] = 'family=' . str_replace(' ', '+', $f) . ($f === 'Instrument Serif' ? ':ital@0;1' : ':wght@300;400;500;600;700');
+                $fams[] = 'family=' . str_replace(' ', '+', $f)
+                    . (in_array($f, self::SINGLE_WEIGHT_FONTS, true) ? ':ital@0;1' : ':ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,700;1,800');
             }
         }
         return $fams ? 'https://fonts.googleapis.com/css2?' . implode('&', $fams) . '&display=swap' : null;
@@ -195,6 +215,8 @@ final class DesignSystem
         }
         $v[] = '--font-heading:' . self::family($ds['fonts']['heading']);
         $v[] = '--font-body:' . self::family($ds['fonts']['body']);
+        // Before the custom vars, so a saved variable named font-accent still wins.
+        $v[] = '--font-accent:' . (($ds['fonts']['accent'] ?? '') !== '' ? self::family($ds['fonts']['accent']) : 'var(--font-heading)');
         foreach (['primary' => 'heading', 'secondary' => 'heading', 'text' => 'body', 'accent' => 'body'] as $el => $f) {
             $v[] = '--e-global-typography-' . $el . '-font-family:' . self::family($ds['fonts'][$f]);
         }
@@ -203,15 +225,25 @@ final class DesignSystem
             $v[] = "--fs-$k:" . self::fluid((float)$t['size'], (bool)$ds['responsive']);
             $v[] = "--type-$k:{$t['weight']} var(--fs-$k)/{$t['line']} $fam";
         }
-        $v[] = '--container:' . $ds['layout']['container'] . 'px';
-        $v[] = '--radius:' . $ds['layout']['radius'] . 'px';
-        $v[] = '--radius-button:' . $ds['layout']['button_radius'] . 'px';
-        $v[] = '--section-space:' . $ds['layout']['section_space'] . 'px';
+        $l = $ds['layout'];
+        $v[] = '--container:' . $l['container'] . 'px';
+        $v[] = '--gutter:' . $l['gutter'] . 'px';
+        $v[] = '--gutter-mobile:' . $l['gutter_mobile'] . 'px';
+        $v[] = '--radius:' . $l['radius'] . 'px';
+        $v[] = '--radius-button:' . $l['button_radius'] . 'px';
+        $v[] = '--section-space:' . $l['section_space'] . 'px';
+        $v[] = '--section-space-mobile:' . $l['section_space_mobile'] . 'px';
+        // For reference in JS/calc(); media queries cannot read variables, so the @media rules below use the numbers.
+        $v[] = '--bp-tablet:' . $l['bp_tablet'] . 'px';
+        $v[] = '--bp-mobile:' . $l['bp_mobile'] . 'px';
         $v[] = '--accent:var(--color-primary)';
         foreach ($ds['vars'] ?? [] as $cv) {
             $v[] = '--' . $cv['name'] . ':' . $cv['value'];
         }
         $css = ':root{' . implode(';', $v) . '}';
+        $tablet = '@media (max-width:' . (int)$l['bp_tablet'] . 'px){';
+        $mobile = '@media (max-width:' . (int)$l['bp_mobile'] . 'px){';
+        $css .= $mobile . ':root{--gutter:var(--gutter-mobile);--section-space:var(--section-space-mobile)}}';
         if ($ds['apply_elements']) {
             $css .= 'body{font:var(--type-body);color:var(--color-text);letter-spacing:' . $ds['type']['body']['tracking'] . 'em}';
             foreach (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as $h) {
@@ -223,6 +255,7 @@ final class DesignSystem
             $id = $c['id'];
             $css .= ".has-$id-color,.text-$id{color:var(--color-$id)!important}.has-$id-background-color,.bg-$id{background-color:var(--color-$id)!important}";
         }
+        $resp = ['tablet' => '', 'mobile' => ''];
         foreach ($ds['classes'] as $c) {
             if ($c['css'] !== '') {
                 $css .= '.' . $c['name'] . '{' . str_replace("\n", '', $c['css']) . '}';
@@ -230,6 +263,18 @@ final class DesignSystem
             if (($c['hover'] ?? '') !== '') {
                 $css .= '.' . $c['name'] . ':hover{' . str_replace("\n", '', $c['hover']) . '}';
             }
+            foreach ($resp as $k => $_) {
+                if (($c[$k] ?? '') !== '') {
+                    $resp[$k] .= '.' . $c['name'] . '{' . str_replace("\n", '', $c[$k]) . '}';
+                }
+            }
+        }
+        // Tablet first, then mobile, so the smaller screen wins where both apply.
+        if ($resp['tablet'] !== '') {
+            $css .= $tablet . $resp['tablet'] . '}';
+        }
+        if ($resp['mobile'] !== '') {
+            $css .= $mobile . $resp['mobile'] . '}';
         }
         return Hooks::filter('design_system_css', $css, $ds);
     }

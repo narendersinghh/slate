@@ -67,6 +67,7 @@ test('styles editor: colour, variable and class with hover reach the website', a
   await page.locator('textarea[data-k="css"]').click();
   await page.click('[data-snip="1"]');
   await page.locator('textarea[data-k="hover"]').fill('opacity: .9;');
+  await page.locator('textarea[data-k="mobile"]').fill('padding: 8px;');
   // The live preview applies the class; the dashboard's own buttons keep their look.
   await expect(page.locator('[data-stage] .e2e-card')).toHaveCSS('border-top-left-radius', /px/);
   await expect(page.locator('[data-dirty]')).toBeVisible();
@@ -77,6 +78,8 @@ test('styles editor: colour, variable and class with hover reach the website', a
   expect(html).toContain('--color-e2e-mint:#3eb489');
   expect(html).toContain('--e2e-gap:18px');
   expect(html).toContain('.e2e-card:hover{opacity: .9;}');
+  expect(html).toMatch(/@media \(max-width:\d+px\)\{[^@]*\.e2e-card\{padding: 8px;\}/); // mobile styles in the mobile breakpoint
+  expect(html).toContain('--gutter:');
 
   // Clean up.
   await page.click('[data-tab="classes"]');

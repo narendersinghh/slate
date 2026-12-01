@@ -11,7 +11,7 @@ h1,h2,h3,h4{line-height:1.2;letter-spacing:-.02em;margin:0 0 .5em;font-family:va
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .skip-link{position:absolute;left:-999px;top:8px;background:var(--bg);padding:8px 14px;border-radius:8px;z-index:100}
 .skip-link:focus{left:8px}
-.wrap{max-width:var(--wrap);margin:0 auto;padding:0 24px}
+.wrap{max-width:calc(var(--wrap) + 48px);margin:0 auto;padding:0 24px}
 .narrow{max-width:var(--narrow)}
 .center{text-align:center}
 .site-header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}

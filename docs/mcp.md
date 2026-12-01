@@ -160,7 +160,7 @@ Layout and responsive options of `update_design_system` (all px; the CSS variabl
 
 | Option | Default | Range | Variable / effect |
 |---|---|---|---|
-| `layout.container` | 1200 | 600-2400 | `--container`: the site width (max width of `.container`) |
+| `layout.container` | 1200 | 600-2400 | `--container`: the content width. `.container` is exactly this wide inside, with `--gutter` added on each side |
 | `layout.gutter` | 24 | 0-120 | `--gutter`: side padding of `.container` |
 | `layout.gutter_mobile` | 16 | 0-120 | `--gutter-mobile`; `--gutter` switches to it up to `bp_mobile` |
 | `layout.section_space` | 80 | 0-300 | `--section-space`: vertical padding of `.section` |

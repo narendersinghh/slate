@@ -268,7 +268,7 @@ final class McpSite
         $t['update_design_system'] = ['group' => 'Design system', 'title' => 'Change the design system', 'write' => true, 'cap' => $siteCap,
             'description' => 'Change the site-wide styles; send only what changes. Colours, classes and variables are added or replaced by id/name (remove_* deletes). '
                 . 'Every colour becomes var(--color-ID) with .text-ID and .bg-ID classes; fonts become var(--font-heading)/var(--font-body)/var(--font-accent); type sizes var(--fs-h1)… and var(--type-h1)…; '
-                . 'layout var(--container) (site width) var(--gutter) var(--radius) var(--radius-button) var(--section-space), plus var(--gutter-mobile) var(--section-space-mobile) var(--bp-tablet) var(--bp-mobile). '
+                . 'layout var(--container) (content width; .container adds var(--gutter) outside it) var(--gutter) var(--radius) var(--radius-button) var(--section-space), plus var(--gutter-mobile) var(--section-space-mobile) var(--bp-tablet) var(--bp-mobile). '
                 . 'On screens up to bp_mobile, --gutter and --section-space switch to the mobile values automatically. Classes may have tablet and mobile declarations (printed in @media (max-width:bp_tablet/bp_mobile px)). '
                 . 'Global classes are usable everywhere (.btn, .container, .section, .eyebrow are built in). Do this first when building a site.',
             'inputSchema' => self::obj([

@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased: Connect AI, restore and migrate from the dashboard, official modules out of the box
+- **Content width is exact**: `.container` now makes the content exactly `layout.container` wide (e.g. 1200px) and adds
+  the gutter outside it. Before, the 24px side padding was taken out of the width, so content was 48px narrower than
+  the setting. Saved sites still using the built-in rule are corrected automatically; edited `.container` rules are
+  left as they are. The default theme's page width follows the same rule.
 - **Upload local files over MCP**: agents are no longer limited to public URLs. `create_media_upload` returns a
   one-time upload link (single use, 15 minutes, `curl -F "file=@photo.jpg" LINK`, multipart or raw body) and
   `upload_media` takes a file inline as base64 (up to 8 MB) for apps without a terminal. Both run as the key's user and

@@ -11,6 +11,14 @@ namespace Slate;
  */
 final class DesignSystem
 {
+    /** .container: the content is exactly layout.container wide; the gutter is added outside it, not taken from it. */
+    public const CONTAINER_CSS = 'width:100%;max-width:calc(var(--container) + var(--gutter) * 2);margin-inline:auto;padding-inline:var(--gutter);';
+    /** Earlier built-in .container rules that took the padding out of the width (content 48px narrower than the setting). */
+    private const LEGACY_CONTAINER_CSS = [
+        'width:100%;max-width:var(--container);margin-inline:auto;padding-inline:24px;',
+        'width:100%;max-width:var(--container);margin-inline:auto;padding-inline:var(--gutter);',
+    ];
+
     public const FONTS = ['Inter', 'Instrument Serif', 'Poppins', 'Montserrat', 'Roboto', 'Open Sans', 'Lato', 'Raleway', 'Nunito', 'Work Sans',
         'DM Sans', 'Manrope', 'Plus Jakarta Sans', 'Outfit', 'Sora', 'Urbanist', 'Figtree', 'Rubik', 'Mulish', 'Barlow', 'Josefin Sans', 'Kanit',
         'Playfair Display', 'Merriweather', 'Lora', 'DM Serif Display', 'Cormorant Garamond', 'Libre Baskerville', 'Fraunces', 'Space Grotesk',
@@ -44,7 +52,7 @@ final class DesignSystem
                 'small' => ['font' => 'body', 'size' => 14, 'weight' => 400, 'line' => 1.5, 'tracking' => 0],
                 'button' => ['font' => 'body', 'size' => 15, 'weight' => 600, 'line' => 1, 'tracking' => 0],
             ],
-            // container = site width; gutter = side padding of .container; bp_* = max-width breakpoints for tablet and mobile.
+            // container = content width (.container adds the gutter outside it); gutter = side padding of .container; bp_* = max-width breakpoints for tablet and mobile.
             'layout' => ['container' => 1200, 'gutter' => 24, 'gutter_mobile' => 16, 'radius' => 12, 'button_radius' => 10, 'section_space' => 80,
                 'section_space_mobile' => 56, 'bp_tablet' => 1024, 'bp_mobile' => 640],
             'apply_elements' => true,
@@ -54,7 +62,7 @@ final class DesignSystem
             'classes' => [
                 ['name' => 'btn', 'css' => "display:inline-flex;align-items:center;gap:.5em;padding:.9em 1.6em;border-radius:var(--radius-button);\nbackground:var(--color-primary);color:#fff;font:var(--type-button);text-decoration:none;transition:filter .2s;"],
                 ['name' => 'btn-outline', 'css' => "display:inline-flex;align-items:center;padding:.85em 1.5em;border-radius:var(--radius-button);\nborder:1.5px solid currentColor;color:var(--color-primary);text-decoration:none;"],
-                ['name' => 'container', 'css' => 'width:100%;max-width:var(--container);margin-inline:auto;padding-inline:var(--gutter);'],
+                ['name' => 'container', 'css' => self::CONTAINER_CSS],
                 ['name' => 'section', 'css' => 'padding-block:var(--section-space);'],
                 ['name' => 'eyebrow', 'css' => 'font:600 12px/1 var(--font-body);letter-spacing:.14em;text-transform:uppercase;color:var(--color-primary);'],
             ],
@@ -75,6 +83,12 @@ final class DesignSystem
         $ds['layout'] += $d['layout'];
         foreach ($d['type'] as $k => $v) {
             $ds['type'][$k] = ($ds['type'][$k] ?? []) + $v;
+        }
+        // A saved .container that is still an earlier built-in rule gets the corrected one; edited rules are left alone.
+        foreach ((array)($ds['classes'] ?? []) as $i => $c) {
+            if (($c['name'] ?? '') === 'container' && in_array(preg_replace('/\s+/', '', (string)($c['css'] ?? '')), self::LEGACY_CONTAINER_CSS, true)) {
+                $ds['classes'][$i]['css'] = self::CONTAINER_CSS;
+            }
         }
         return $ds;
     }

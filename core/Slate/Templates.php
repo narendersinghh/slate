@@ -17,6 +17,7 @@ namespace Slate;
  *   {{field:name}}  {{{field:name}}}  {{field:name|image}}  {{field:name|date:F j, Y}}  {{field:name|url}}  {{field:name|nl2br}}
  *   {{terms:taxonomy}} (linked list)   {{terms:taxonomy|plain}}
  *   {{form:contact}}  (a form from Content → Forms, by slug or id)
+ *   {{popup:newsletter}}  (places a popup from Marketing → Popups on the page; open it with data-popup="newsletter" or href="#popup-newsletter")
  *   {{term.name}} {{term.url}} {{{term.description}}} {{term.field:name|image}} {{#each term.field:repeater}}  (on taxonomy archives)
  *   {{item.fields.color}} (dotted paths into loop items)   filters: |slug |pad2 |host |strip |upper |number |texturize (curly quotes)
  *   Modules add their own tags and blocks (hooks "template_tag", "template_lookup", "template_block").

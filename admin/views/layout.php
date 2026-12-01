@@ -86,6 +86,7 @@ window.SLATE = <?= json_encode([
       <?php endif; ?>
       <?php if (Auth::can('manage_content_model')): ?>
         <?= $navItem(admin_url('templates'), 'code', 'Templates', $is('/templates')) ?>
+        <?= $navItem(admin_url('components'), 'layers', 'Components', $is('/components')) ?>
       <?php endif; ?>
       <?php endif; ?>
 

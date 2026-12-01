@@ -36,6 +36,7 @@ final class App
         Cron::maybeRunAfterRequest();
         Webhooks::boot();
         Indexing::boot();
+        Components::boot();
 
         Modules::boot();
         Theme::boot();

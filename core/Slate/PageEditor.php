@@ -19,6 +19,7 @@ namespace Slate;
  *   loop {id, action: duplicate|remove|move, index, to?}
  *   loop_dynamic {id, source:{kind, type|taxonomy, limit, orderby, order, term?}, map:{key: value}}
  *   loop_static {id}
+ *   loop_component {id, component: name | "", save_as?: name, label?}   items as placements of an item component (Components.php)
  */
 final class PageEditor
 {
@@ -76,6 +77,7 @@ final class PageEditor
             'css' => asset_url('admin/assets/page-editor.css'),
             'sources' => self::sources(),
             'loops' => self::loops((string)(HtmlPages::data($post)['body'] ?? '')),
+            'components' => Auth::can('manage_content_model') || Components::itemChoices() ? ['items' => Components::itemChoices(), 'canSave' => Auth::can('manage_content_model')] : null,
         ];
         $json = json_encode($cfg, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
         return "\n" . '<script type="application/json" id="se-config">' . $json . '</script>' . "\n"
@@ -137,7 +139,7 @@ final class PageEditor
                 $items[] = ['label' => self::label($it), 'thumb' => $img instanceof \DOMElement ? $img->getAttribute('src') : '', 'ids' => $ids];
             }
             $out[] = ['id' => $loop->getAttribute('data-se-loop'), 'dynamic' => is_array($dyn) ? $dyn : null, 'items' => $items,
-                'fields' => $static ? self::fields($static[0], $xp) : []];
+                'fields' => $static ? self::fields($static[0], $xp) : [], 'component' => $loop->getAttribute('data-component-item') ?: null];
         }
         return $out;
     }
@@ -216,7 +218,7 @@ final class PageEditor
         if ($data) {
             if ($domOps) {
                 [$doc, $root] = HtmlPages::fragment((string)$data['body']);
-                $state = ['next' => max(1, (int)($data['next'] ?? 1))];
+                $state = ['next' => max(1, (int)($data['next'] ?? 1)), 'head' => (string)($data['head'] ?? '')];
                 foreach ($domOps as $i => $op) {
                     if ($err = self::applyOne($doc, $root, $op, $state, $i)) {
                         return $err;
@@ -1309,6 +1311,7 @@ final class PageEditor
                 'loop' => self::opLoop($doc, $el, $op, $state),
                 'loop_dynamic' => self::opDynamic($doc, $el, $op),
                 'loop_static' => self::opStatic($el),
+                'loop_component' => Components::opLoopComponent($doc, $el, $op, $state),
                 default => 'unknown change',
             };
         }
@@ -1326,6 +1329,9 @@ final class PageEditor
                 return $sec;
             }
             $el = $sec;
+        }
+        if ($err = Components::editBlock($el, $type)) {
+            return $err;
         }
         if ($type !== 'style' || !$el->hasAttribute('data-se-loop')) {
             for ($p = $el->parentNode; $p instanceof \DOMElement; $p = $p->parentNode) {

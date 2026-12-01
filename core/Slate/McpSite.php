@@ -115,12 +115,15 @@ final class McpSite
             'children' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'object'], 'description' => 'Sub-menu items (same shape, up to 3 levels).'],
         ]];
         $colors = ['type' => 'array', 'maxItems' => 40, 'items' => self::obj(['id' => $str(40, 'e.g. "primary"; becomes var(--color-ID), .text-ID, .bg-ID.'),
-            'name' => $str(40), 'value' => $str(60, 'Hex (#1a2b3c), rgb(), rgba(), hsl() or transparent.')], ['id', 'value'])];
+            'name' => $str(40), 'value' => $str(60, 'Hex (#1a2b3c), rgb(), rgba(), hsl() or transparent.'),
+            'role' => ['type' => 'string', 'enum' => array_merge([''], array_keys(DesignSystem::COLOR_ROLES)), 'description' => 'What the colour is for (optional; a colour whose id is a role name has that role): '
+                . implode('; ', array_map(static fn($k, $v) => "$k = $v", array_keys(DesignSystem::COLOR_ROLES), DesignSystem::COLOR_ROLES)) . '.']], ['id', 'value'])];
         $classes = ['type' => 'array', 'maxItems' => 100, 'items' => self::obj(['name' => $str(60, 'Class name without the dot.'),
             'css' => $str(4000, 'CSS declarations only, e.g. "padding:1rem;border-radius:var(--radius);" (no braces or selectors).'),
             'hover' => $str(4000, 'Declarations for :hover (optional).'),
             'tablet' => $str(4000, 'Declarations for tablets and smaller, i.e. screens up to layout.bp_tablet px (optional), e.g. "grid-template-columns:1fr 1fr;".'),
-            'mobile' => $str(4000, 'Declarations for phones, screens up to layout.bp_mobile px (optional, printed after tablet so it wins), e.g. "grid-template-columns:1fr;".')], ['name'])];
+            'mobile' => $str(4000, 'Declarations for phones, screens up to layout.bp_mobile px (optional, printed after tablet so it wins), e.g. "grid-template-columns:1fr;".'),
+            'group' => ['type' => 'string', 'enum' => array_merge([''], array_keys(DesignSystem::CLASS_GROUPS)), 'description' => 'Group in the Styles screen (optional; guessed from the name: btn… buttons, card… cards, grid…/section… layout).']], ['name'])];
         $vars = ['type' => 'array', 'maxItems' => 100, 'items' => self::obj(['name' => $str(60, 'Without the leading dashes, e.g. "shadow-card" for var(--shadow-card).'),
             'value' => $str(300)], ['name', 'value'])];
         $typeEntry = self::obj(['font' => ['type' => 'string', 'enum' => ['heading', 'body']], 'size' => ['type' => 'number', 'minimum' => 8, 'maximum' => 160, 'description' => 'px'],
@@ -270,7 +273,8 @@ final class McpSite
                 . 'Every colour becomes var(--color-ID) with .text-ID and .bg-ID classes; fonts become var(--font-heading)/var(--font-body)/var(--font-accent); type sizes var(--fs-h1)… and var(--type-h1)…; '
                 . 'layout var(--container) (content width; .container adds var(--gutter) outside it) var(--gutter) var(--radius) var(--radius-button) var(--section-space), plus var(--gutter-mobile) var(--section-space-mobile) var(--bp-tablet) var(--bp-mobile). '
                 . 'On screens up to bp_mobile, --gutter and --section-space switch to the mobile values automatically. Classes may have tablet and mobile declarations (printed in @media (max-width:bp_tablet/bp_mobile px)). '
-                . 'Global classes are usable everywhere (.btn, .container, .section, .eyebrow are built in). Do this first when building a site.',
+                . 'Global classes are usable everywhere (.btn, .container, .section, .eyebrow are built in). Do this first when building a site, from the plan agreed with plan_site '
+                . '(give colours a role; define the whole type scale; add the global classes pages will reuse), then check it with audit_design_system.',
             'inputSchema' => self::obj([
                 'colors' => $colors, 'remove_colors' => ['type' => 'array', 'maxItems' => 40, 'items' => ['type' => 'string', 'maxLength' => 40]],
                 'fonts' => self::obj(['heading' => $str(60, 'Any Google font name (e.g. "Playfair Display") or system-ui, Georgia, ui-monospace.'), 'body' => $str(60),
@@ -370,25 +374,38 @@ final class McpSite
             . "Slate is a CMS: content lives in typed items (post types with custom fields and taxonomies), pages are rendered by templates or saved as complete designed pages, "
             . "and a global design system provides CSS variables and classes. Build in this order and check each step on the live site.\n\n"
             . "1. **Look around.** get_site (types, fields, templates, menus, design system, modules, your tools). describe_capabilities shows what this key may do.\n"
-            . "2. **Design system first.** update_design_system: brand colours (each becomes var(--color-ID), .text-ID, .bg-ID), heading and body fonts, type scale, container width (site width), gutters, radius, "
-            . "section spacing, tablet/mobile breakpoints, and global classes with hover, tablet and mobile styles (e.g. .card, .btn-ghost, a .grid that drops to one column on phones). Everything after this uses these variables, so the site stays consistent.\n"
-            . "3. **Content model.** save_post_type for each kind of item (services, projects, team, products), save_taxonomy for groupings, save_field_group for custom fields "
+            . "2. **Plan before building.** plan_site returns what the site already has, what is missing, the plan saved by earlier sessions and a plan template. "
+            . "Write the plan with the user and store it with save_site_plan (update its steps as you go):\n"
+            . "   - colour palette with roles (primary, secondary, accent, text, muted, background, surface, border; contrast of text on background at least 4.5:1);\n"
+            . "   - type scale for h1-h6, body, small and button (a base size and a ratio, e.g. 17px × 1.25), with weights, line heights and how big headings get on phones;\n"
+            . "   - spacing and section rhythm (section space on desktop and phones, a spacing scale such as --space-s/m/l), radius and shadows;\n"
+            . "   - container width, gutters and the tablet/mobile breakpoints;\n"
+            . "   - global classes: buttons (.btn, .btn-outline, .btn-light), text (.eyebrow, .lead), layout (.container, .section, .section-alt, .section-dark, .grid-2, .grid-3, .stack), "
+            . "cards (.card, .icon-box, .stat), utilities (.badge, .text-center);\n"
+            . "   - then the content model, templates, reusable sections and every page with its sections in order.\n"
+            . "3. **Design system first** (before any page). update_design_system: colours with their role (each becomes var(--color-ID), .text-ID, .bg-ID), heading, body and accent fonts, the whole type scale, "
+            . "container width (site width), gutters, radius, section spacing, tablet/mobile breakpoints, variables (spacing, shadows), and the global classes with hover, tablet and mobile styles "
+            . "(plan_site has ready-made CSS for the common ones). Then audit_design_system and fix its errors and warnings. Everything after this uses these classes and variables, so the site stays consistent.\n"
+            . "4. **Content model.** save_post_type for each kind of item (services, projects, team, products), save_taxonomy for groupings, save_field_group for custom fields "
             . "(text, image, repeater, relation, select…). Field names become {{field:name}} in templates.\n"
-            . "4. **Templates.** save_template with kind single (one item), archive (listing of a type), term (a taxonomy archive), special 404/search. Use template tags, not PHP: "
+            . "5. **Templates and reusable parts.** save_template with kind single (one item), archive (listing of a type), term (a taxonomy archive), special 404/search. Use template tags, not PHP: "
             . "{{title}}, {{{content}}}, {{field:price}}, {{field:photo|image}}, {{#each field:faq}}{{item:question}}{{/each}}, {{#posts}}…{{/posts}}, "
             . "{{#query type=service limit=3}}<a href=\"{{url}}\">{{title}}</a>{{/query}}, {{menu:primary}}, {{site.name}}. Set enabled:true to make it live. "
-            . "undo_template reverts a change.\n"
-            . "5. **Pages.** write_page for designed pages (home, landing pages): a complete HTML document with its CSS in <head>, responsive, using the design-system variables, "
-            . "real copy and alt texts. Template tags work inside it ({{#query}} lists of live items, {{form:slug}}). create_content for ordinary pages and items, with fields and terms. "
+            . "undo_template reverts a change. Sections that repeat across pages (call-to-action band, testimonials, footer CTA) become reusable components, and popups are made "
+            . "with their own tools, if your tool list has them (list_components/save_component, list_popups/save_popup); otherwise keep them as global classes plus template markup.\n"
+            . "6. **Pages.** write_page for designed pages (home, landing pages): a complete HTML document built from the global classes (.section, .container, .btn, .card, .grid-3 …) "
+            . "and the design-system variables; its own <style> only for one-off layout, never hard-coded brand colours, fonts or font sizes (missing a reusable style? add it to the design system). "
+            . "Responsive, real copy and alt texts. Template tags work inside it ({{#query}} lists of live items, {{form:slug}}). create_content for ordinary pages and items, with fields and terms. "
             . "Everything is a draft until publish:true; ask the user before publishing. Fine-tune with get_page_structure + edit_page. Set the homepage with update_settings "
             . "(front_page: \"page\", front_page_id: <id>).\n"
-            . "6. **Images.** upload_media_from_url with a descriptive filename and alt text (a file on the user's computer: create_media_upload gives a one-time link for curl, upload_media takes base64 up to 8 MB); use the returned url or id (featured_media_id, image fields).\n"
-            . "7. **Menus.** save_menu with items pointing at items (type post, object_id), terms or custom URLs, and a theme location from list_menus (primary, footer).\n"
-            . "8. **SEO.** seo on create_content/update_content (title, description, schema_type), set_seo_defaults per type (title template, schema), set_schema_mapping "
+            . "7. **Images.** upload_media_from_url with a descriptive filename and alt text (a file on the user's computer: create_media_upload gives a one-time link for curl, upload_media takes base64 up to 8 MB); use the returned url or id (featured_media_id, image fields).\n"
+            . "8. **Menus.** save_menu with items pointing at items (type post, object_id), terms or custom URLs, and a theme location from list_menus (primary, footer).\n"
+            . "9. **SEO.** seo on create_content/update_content (title, description, schema_type), set_seo_defaults per type (title template, schema), set_schema_mapping "
             . "(e.g. Service, Product, Event properties from custom fields), add_redirects for old URLs, update_settings for site-wide SEO (seo_title_template, seo_schema_name, "
             . "seo_sitemap_enabled…), request_indexing after publishing.\n"
-            . ($forms ? "9. **Forms.** save_form (fields, messages, notification email), then place it with {{form:slug}} in a page or template, or [form slug=\"…\"] in content. list_forms shows entry counts.\n"
-                : "9. **Forms.** Activate the Forms module in the dashboard to get form tools (save_form) and {{form:slug}}.\n")
+            . ($forms ? "10. **Forms.** save_form (fields, messages, notification email), then place it with {{form:slug}} in a page or template, or [form slug=\"…\"] in content. list_forms shows entry counts.\n"
+                : "10. **Forms.** Activate the Forms module in the dashboard to get form tools (save_form) and {{form:slug}}.\n")
+            . "11. **Check.** audit_design_system (hard-coded colours/fonts, one-off CSS repeated across pages, near-duplicate classes), fix what it finds, mark the steps done with save_site_plan.\n"
             . "\nRules: never invent ids, look them up; keep revisions (every content change keeps one, templates keep versions); deleting needs confirm:true and the user's consent; "
             . "secrets, users and security settings are not available through MCP; modules follow the site's module setting (get_module_guide).";
     }
@@ -396,7 +413,7 @@ final class McpSite
     public static function prompts(): array
     {
         return [['name' => 'build_site', 'title' => 'How to build a site with Slate',
-            'description' => 'Step by step: design system, content model, templates, pages, menus, SEO and forms, with the tools for each step.',
+            'description' => 'Step by step: plan, design system, content model, templates and reusable parts, pages, menus, SEO and forms, with the tools for each step.',
             'arguments' => [['name' => 'brief', 'description' => 'What the site is about (optional).', 'required' => false]]]];
     }
 
@@ -417,7 +434,7 @@ final class McpSite
     public static function resources(): array
     {
         return [['uri' => self::GUIDE_URI, 'name' => 'build-site-guide', 'title' => 'How to build a site with Slate', 'mimeType' => 'text/markdown',
-            'description' => 'The order to build in and the tools for each step.']];
+            'description' => 'The order to build in (plan first) and the tools for each step.']];
     }
 
     public static function readResource(array $params): array
@@ -447,7 +464,9 @@ final class McpSite
                 array_keys($locations), $locations),
             'modules' => array_values(array_map(static fn($m) => ['slug' => $m['slug'], 'name' => $m['name'] ?? $m['slug'], 'version' => (string)($m['version'] ?? '')],
                 array_filter(Modules::all(), static fn($m) => !empty($m['active'])))),
-            'guide' => 'Read the prompt "build_site" or the resource ' . self::GUIDE_URI . ' before building a whole site.',
+            'guide' => 'Read the prompt "build_site" or the resource ' . self::GUIDE_URI . ' before building a whole site, and call plan_site first.',
+            'site_plan' => ($plan = SitePlan::get()) ? ['saved' => true, 'updated_at' => $plan['updated_at'] ?? null, 'steps' => $plan['steps'] ?? new \stdClass(),
+                'note' => 'A plan agreed earlier: read it with plan_site (stored_plan) and follow it.'] : ['saved' => false, 'note' => 'No plan yet: call plan_site.'],
         ];
         if (Auth::can('manage_content_model')) {
             $out['templates'] = array_values(array_map(static fn($t) => ['id' => $t['id'], 'name' => $t['name'], 'kind' => $t['kind'], 'target' => $t['target'],
@@ -985,13 +1004,14 @@ final class McpSite
     {
         $ds = DesignSystem::get();
         return [
-            'colors' => array_map(static fn($c) => $c + ['css_variable' => "var(--color-{$c['id']})"], $ds['colors']),
+            'colors' => array_map(static fn($c) => ['role' => SitePlan::colorRole($c) ?: null] + $c + ['css_variable' => "var(--color-{$c['id']})"], $ds['colors']),
             'fonts' => $ds['fonts'] + ['heading_variable' => 'var(--font-heading)', 'body_variable' => 'var(--font-body)', 'accent_variable' => 'var(--font-accent)'],
-            'type' => $ds['type'], 'layout' => $ds['layout'], 'classes' => $ds['classes'],
+            'type' => $ds['type'], 'layout' => $ds['layout'], 'classes' => array_map(static fn($c) => $c + ['group' => DesignSystem::classGroup($c)], $ds['classes']),
             'vars' => array_map(static fn($v) => $v + ['css_variable' => "var(--{$v['name']})"], (array)($ds['vars'] ?? [])),
             'apply_elements' => !empty($ds['apply_elements']), 'responsive' => !empty($ds['responsive']),
             'suggested_fonts' => array_merge(DesignSystem::FONTS, array_keys(DesignSystem::SYSTEM_FONTS)),
             'type_keys' => DesignSystem::TYPE_KEYS,
+            'color_roles' => DesignSystem::COLOR_ROLES, 'class_groups' => DesignSystem::CLASS_GROUPS,
         ];
     }
 
@@ -1017,7 +1037,8 @@ final class McpSite
                 $warnings[] = "Colour “{$c['id']}” skipped: use an id and a hex, rgb(a), hsl(a) value.";
                 continue;
             }
-            $colors[$id] = ['id' => $id, 'name' => (string)($c['name'] ?? ($colors[$id]['name'] ?? ucfirst($id))), 'value' => trim((string)$c['value'])];
+            $colors[$id] = ['id' => $id, 'name' => (string)($c['name'] ?? ($colors[$id]['name'] ?? ucfirst($id))), 'value' => trim((string)$c['value']),
+                'role' => (string)($c['role'] ?? ($colors[$id]['role'] ?? ''))];
         }
         $classes = $byKey($ds['classes'], 'name');
         foreach ((array)($a['remove_classes'] ?? []) as $n) {
@@ -1029,7 +1050,7 @@ final class McpSite
                 $warnings[] = "Class “{$name}”: write declarations only (no braces, selectors or tags); they were removed.";
             }
             $cls = ['name' => $name, 'css' => (string)($c['css'] ?? ($classes[$name]['css'] ?? ''))];
-            foreach (['hover', 'tablet', 'mobile'] as $k) {
+            foreach (['hover', 'tablet', 'mobile', 'group'] as $k) {
                 $cls[$k] = (string)($c[$k] ?? ($classes[$name][$k] ?? ''));
             }
             $classes[$name] = $cls;

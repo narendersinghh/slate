@@ -1,6 +1,25 @@
 # Changelog
 
 ## Unreleased: Connect AI, restore and migrate from the dashboard, official modules out of the box
+- **Agents plan before they build** (MCP): new tools `plan_site` (what the site has and what is missing per step, the
+  stored plan, design-system issues, and a plan template: palette roles, a type scale from base size × ratio with phone
+  sizes, spacing and shadow scales, container and breakpoints, recommended global classes with ready-made CSS),
+  `save_site_plan` (the agreed plan is kept for later sessions; steps track progress) and `audit_design_system`
+  (colours without roles or with low contrast, broken type scale, duplicate and near-duplicate classes, hard-coded
+  colours and fonts in classes, pages and templates, page CSS repeated across pages, a `.container` that ignores the
+  Content width). The server instructions, the `build_site` prompt and `write_page` now lead in the order plan ›
+  design system › content model › templates and reusable parts › pages, with pages built from global classes and
+  variables. Colours can have a `role` and classes a `group` (optional, older data keeps working).
+- **Appearance › Styles is easier**: colour roles with contrast badges and a live preview of the palette; a type-scale
+  generator (base size + ratio fills h1–h6 and small) and Desktop / Tablet / Phone previews with the real fluid sizes;
+  classes grouped (Buttons, Text, Layout, Cards, Utilities) with group filters, search by name or property, an
+  *Add from library* list of common classes, Desktop / Tablet / Phone previews of a class (its tablet and mobile styles)
+  and a note on `.container` with *Use the built-in rule*; variables grouped by kind with spacing-scale and shadow
+  presets; a container diagram in Layout; a new **Check** tab. Previews, tabs and searches no longer mark the form as
+  changed.
+- Fix: saving Appearance › Styles from a tab opened earlier no longer reverts what was changed meanwhile elsewhere (an
+  AI agent or another tab), such as the content width or a class: only what was changed on the screen is saved and a
+  notice names settings changed in both places. An old built-in `.container` rule is never stored again.
 - **Content width is exact**: `.container` now makes the content exactly `layout.container` wide (e.g. 1200px) and adds
   the gutter outside it. Before, the 24px side padding was taken out of the width, so content was 48px narrower than
   the setting. Saved sites still using the built-in rule are corrected automatically; edited `.container` rules are

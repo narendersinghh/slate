@@ -1940,7 +1940,18 @@ function admin_save_design(): void
     // The styles editor (admin/assets/design-system.js) posts everything as one JSON document.
     $json = json_decode((string)input('ds_json', ''), true);
     if (is_array($json)) {
-        \Slate\DesignSystem::save($json + \Slate\DesignSystem::get());
+        // ds_base is the design system as the editor loaded it: only what was changed on the screen is saved, so values
+        // changed meanwhile elsewhere (an AI agent, another tab) are kept instead of being reverted to the stale copy.
+        $base = json_decode((string)input('ds_base', ''), true);
+        $current = \Slate\DesignSystem::get();
+        if (is_array($base)) {
+            [$json, $conflicts] = \Slate\DesignSystem::merge($base, $json, $current);
+            if ($conflicts) {
+                Session::flash('warn', 'The styles were also changed elsewhere while you edited them (' . implode(', ', array_slice($conflicts, 0, 8))
+                    . '). Your changes were saved; the other changes to different settings were kept.');
+            }
+        }
+        \Slate\DesignSystem::save($json + $current);
         return;
     }
     $in = (array)input('ds', []);

@@ -90,7 +90,7 @@ window.SLATE = <?= json_encode([
       <?php endif; ?>
       <?php endif; ?>
 
-      <?php if (admin_can_settings('seo')): ?>
+      <?php if (admin_can_settings('seo') || \Slate\Popups::canManage()): ?>
       <div class="nav-label">Marketing</div>
       <?php if (admin_can_settings('seo')): $ot = \Slate\Settings::tabs()['seo']; $ob = '/' . \Slate\Settings::STANDALONE['seo']; ?>
         <div class="nav-group<?= $is($ob) ? ' open' : '' ?>" data-nav-group="seo">
@@ -99,6 +99,9 @@ window.SLATE = <?= json_encode([
             <?php foreach ($ot['sections'] as $osk => $os): ?><a href="<?= e(\Slate\Settings::url('seo', $osk)) ?>" class="<?= $is($ob . '/' . $osk) ? 'active' : '' ?>"><?= e($os['label']) ?></a><?php endforeach; ?>
           </div>
         </div>
+      <?php endif; ?>
+      <?php if (\Slate\Popups::canManage()): ?>
+        <?= $navItem(admin_url('popups'), 'layers', 'Popups', $is('/popups')) ?>
       <?php endif; ?>
       <?php endif; ?>
 

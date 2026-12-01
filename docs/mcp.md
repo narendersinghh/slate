@@ -237,6 +237,23 @@ pages keep exactly their own styles.
 | `save_menu` | Create a menu or replace one by id: name, location (taken from any other menu), nested items linking to items, terms or URLs. | write, `manage_menus` or `manage_settings` | `{"name": "Main", "location": "primary", "items": [{"label": "Services", "type": "custom", "url": "/services/", "children": [{"label": "", "type": "post", "object_id": 6}]}]}` |
 | `delete_menu` | Delete a menu. | write, confirm, `manage_menus` or `manage_settings` | `{"id": "menu-1a2b3c", "confirm": true}` |
 
+### Popups
+
+Modals, corner slide-ins, top/bottom bars and full-screen overlays (Marketing › Popups). The content is designed HTML
+(design-system classes and variables, template tags such as `{{form:slug}}`) or rich text. Any element with
+`data-popup="slug"` or a link to `#popup-slug` opens a popup on any page (the popup is added to that page);
+`{{popup:slug}}` in a template or designed page (or `[popup slug="…"]` in content) places it with its automatic triggers;
+`show_on` (`all`, `types`, `paths`) shows it automatically elsewhere. Automatic triggers: `on_load` + `delay`,
+`on_scroll` + `scroll_percent`, `on_exit`; `frequency` `always`, `session` or `days` (`frequency_days`), remembered in
+the visitor's browser. Optional `starts_at`/`ends_at` dates. Saving or deleting clears the page cache.
+
+| Tool | What it does | Needs | Example |
+|---|---|---|---|
+| `list_popups` | Popups with status (active, off, scheduled, ended), layout, where they show and what opens them. | `manage_menus` or `manage_settings` | `{}` |
+| `get_popup` | One popup: content, CSS, look, triggers, frequency, display rules, schedule, `open_with` snippets, preview link. | `manage_menus` or `manage_settings` | `{"slug": "newsletter"}` |
+| `save_popup` | Create a popup or change one by id (only the fields sent change). New popups are off unless `active: true`. `<style>` in the content moves to `css`; scripts and event handlers are removed. | write, `manage_menus` or `manage_settings` | `{"name": "Newsletter", "layout": "modal", "content": "<h2>Join us</h2>{{form:newsletter}}", "on_scroll": true, "scroll_percent": 50, "frequency": "days", "frequency_days": 14, "show_on": "types", "types": ["post"]}` |
+| `delete_popup` | Delete a popup (buttons that open it then do nothing). | write, confirm, `manage_menus` or `manage_settings` | `{"id": "pp1a2b3c4d", "confirm": true}` |
+
 ### SEO
 
 Per-item SEO (title, description, focus keyword, canonical, robots, Open Graph, share image, nofollow, schema type) is
@@ -357,7 +374,7 @@ These are left out on purpose, whatever the key's role:
 - **Revisions**: every update, design and restore keeps the previous version (Settings → General → Writing decides how
   many). `restore_revision` or the dashboard's Revisions screen undoes any agent change.
 - **Capabilities**: every tool checks the same capability as the dashboard screen it stands for (see the tables).
-- **Deletions**: deleting a type, taxonomy, field group, term, template or menu needs `"confirm": true`; agents are told to
+- **Deletions**: deleting a type, taxonomy, field group, term, template, menu or popup needs `"confirm": true`; agents are told to
   ask the user first. Every deletion is logged.
 - **Revisions and versions**: content changes keep revisions; template changes keep up to 20 versions (`undo_template`).
 - **Sanitising**: users without `unfiltered_html` cannot store scripts or event handlers, in content, designed pages,
@@ -376,7 +393,7 @@ These are left out on purpose, whatever the key's role:
   lockout like the REST API.
 - **Activity log**: every write is logged with an `mcp_` action (`mcp_content_created`, `mcp_content_updated`,
   `mcp_page_written`, `mcp_page_edited`, `mcp_media_uploaded`, `mcp_revision_restored`, `mcp_post_type_saved`,
-  `mcp_template_saved`, `mcp_design_saved`, `mcp_menu_saved`, `mcp_settings_saved`, `mcp_menu_deleted`, `mcp_module_drafted`,
+  `mcp_template_saved`, `mcp_design_saved`, `mcp_menu_saved`, `mcp_settings_saved`, `mcp_menu_deleted`, `mcp_popup_saved`, `mcp_popup_deleted`, `mcp_module_drafted`,
   `mcp_module_installed`, `mcp_module_updated`, `mcp_backup_created`, …); OAuth approvals as `oauth_approved`.
 
 ## For module developers

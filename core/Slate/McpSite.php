@@ -363,6 +363,7 @@ final class McpSite
             $tool['handler'] = [self::class, 'tool' . str_replace('_', '', ucwords($name, '_'))];
         }
         unset($tool);
+        $t += McpPopups::tools(); // list_popups, get_popup, save_popup, delete_popup (own handlers)
         return $t;
     }
 
@@ -410,7 +411,10 @@ final class McpSite
             . "seo_sitemap_enabled…), request_indexing after publishing.\n"
             . ($forms ? "10. **Forms.** save_form (fields, messages, notification email), then place it with {{form:slug}} in a page or template, or [form slug=\"…\"] in content. list_forms shows entry counts.\n"
                 : "10. **Forms.** Activate the Forms module in the dashboard to get form tools (save_form) and {{form:slug}}.\n")
-            . "11. **Check.** audit_design_system (hard-coded colours/fonts, one-off CSS repeated across pages, near-duplicate classes), fix what it finds, mark the steps done with save_site_plan.\n"
+            . "11. **Popups.** save_popup for modals, slide-ins, top/bottom bars and full-screen overlays (designed HTML with the design-system classes, {{form:slug}} works inside). "
+            . "Open one from any page with <button data-popup=\"slug\"> or <a href=\"#popup-slug\">, place it with {{popup:slug}}, or show it automatically (on_load/on_scroll/on_exit) on all pages, "
+            . "some types or some addresses, with a frequency. list_popups, get_popup, delete_popup (confirm:true). New popups are off until active:true.\n"
+            . "12. **Check.** audit_design_system (hard-coded colours/fonts, one-off CSS repeated across pages, near-duplicate classes), fix what it finds, mark the steps done with save_site_plan.\n"
             . "\nRules: never invent ids, look them up; keep revisions (every content change keeps one, templates keep versions); deleting needs confirm:true and the user's consent; "
             . "secrets, users and security settings are not available through MCP; modules follow the site's module setting (get_module_guide).";
     }

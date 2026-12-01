@@ -1,0 +1,72 @@
+/* Slate popups (core/Slate/Popups.php, core/assets/popups.js). Uses the design-system variables when the page has them. */
+.slate-popup { position: fixed; inset: 0; z-index: 2147482000; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none; box-sizing: border-box; }
+.slate-popup[hidden] { display: none !important; }
+.slate-popup *, .slate-popup *::before, .slate-popup *::after { box-sizing: border-box; }
+.slate-popup__overlay { position: absolute; inset: 0; background: rgba(12, 12, 14, .58); pointer-events: auto; opacity: 0; transition: opacity .22s ease; }
+.slate-popup__dialog {
+  --slate-popup-size: 560px;
+  position: relative; pointer-events: auto; width: 100%; max-width: var(--slate-popup-width, var(--slate-popup-size));
+  max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain;
+  background: var(--color-background, #fff); color: var(--color-text, #1f1f1f); font: var(--type-body, inherit);
+  border-radius: var(--radius, 12px); box-shadow: 0 24px 70px rgba(0, 0, 0, .28), 0 2px 8px rgba(0, 0, 0, .08);
+  opacity: 0; transform: translateY(14px) scale(.985); transition: opacity .22s ease, transform .22s ease; outline: none;
+}
+.slate-popup--sm .slate-popup__dialog { --slate-popup-size: 400px; }
+.slate-popup--lg .slate-popup__dialog { --slate-popup-size: 760px; }
+.slate-popup--xl .slate-popup__dialog { --slate-popup-size: 960px; }
+.slate-popup.is-open .slate-popup__overlay { opacity: 1; }
+.slate-popup.is-open .slate-popup__dialog { opacity: 1; transform: none; }
+.slate-popup__body { padding: clamp(22px, 4vw, 40px); }
+.slate-popup__body > :first-child { margin-top: 0; }
+.slate-popup__body > :last-child { margin-bottom: 0; }
+.slate-popup__body img { max-width: 100%; height: auto; }
+.slate-popup__close {
+  position: absolute; top: 10px; right: 10px; z-index: 2; display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; opacity: .7;
+}
+.slate-popup__close:hover { opacity: 1; background: rgba(127, 127, 127, .14); }
+.slate-popup__close:focus-visible { opacity: 1; outline: 2px solid var(--color-primary, currentColor); outline-offset: 2px; }
+
+/* Slide-in: a card in a corner, the page stays usable. */
+.slate-popup--slide-in { padding: 20px; }
+.slate-popup--slide-in .slate-popup__dialog { --slate-popup-size: 380px; }
+.slate-popup--slide-in.slate-popup--sm .slate-popup__dialog { --slate-popup-size: 320px; }
+.slate-popup--slide-in.slate-popup--lg .slate-popup__dialog { --slate-popup-size: 480px; }
+.slate-popup--slide-in.slate-popup--xl .slate-popup__dialog { --slate-popup-size: 600px; }
+.slate-popup--bottom-right { align-items: flex-end; justify-content: flex-end; }
+.slate-popup--bottom-left { align-items: flex-end; justify-content: flex-start; }
+.slate-popup--top-right { align-items: flex-start; justify-content: flex-end; }
+.slate-popup--top-left { align-items: flex-start; justify-content: flex-start; }
+.slate-popup--slide-in .slate-popup__body { padding: 24px; }
+.slate-popup--bottom-right .slate-popup__dialog, .slate-popup--top-right .slate-popup__dialog { transform: translateX(24px); }
+.slate-popup--bottom-left .slate-popup__dialog, .slate-popup--top-left .slate-popup__dialog { transform: translateX(-24px); }
+
+/* Bars: fixed over the page edge (nothing moves underneath, so no layout shift). */
+.slate-popup--bar-top, .slate-popup--bar-bottom { padding: 0; inset: auto 0; }
+.slate-popup--bar-top { top: 0; align-items: flex-start; }
+.slate-popup--bar-bottom { bottom: 0; align-items: flex-end; }
+.slate-popup--bar-top .slate-popup__dialog, .slate-popup--bar-bottom .slate-popup__dialog { max-width: none; border-radius: 0; max-height: 60vh; box-shadow: 0 4px 24px rgba(0, 0, 0, .14); }
+.slate-popup--bar-top .slate-popup__dialog { transform: translateY(-100%); }
+.slate-popup--bar-bottom .slate-popup__dialog { transform: translateY(100%); }
+.slate-popup--bar-top .slate-popup__body, .slate-popup--bar-bottom .slate-popup__body { padding: 14px 56px 14px 20px; }
+.slate-popup--bar-top .slate-popup__close, .slate-popup--bar-bottom .slate-popup__close { top: 50%; margin-top: -18px; }
+
+/* Full screen. */
+.slate-popup--fullscreen { padding: 0; }
+.slate-popup--fullscreen .slate-popup__dialog { max-width: none; width: 100%; height: 100%; max-height: none; border-radius: 0; box-shadow: none; transform: none; }
+.slate-popup--fullscreen .slate-popup__close { top: 16px; right: 16px; }
+
+html.slate-popup-lock, html.slate-popup-lock body { overflow: hidden; }
+
+@media (max-width: 640px) {
+  .slate-popup--slide-in { padding: 12px; }
+  .slate-popup--slide-in .slate-popup__dialog { max-width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slate-popup__overlay, .slate-popup__dialog { transition: none !important; }
+  .slate-popup .slate-popup__dialog { transform: none !important; }
+}
+@media print { .slate-popup { display: none !important; } }
+/* Design-system button classes on <button> elements (they are usually written for links). */
+.slate-popup__body button.btn, .slate-popup__body button.btn-outline { font: var(--type-button, inherit); cursor: pointer; }
+.slate-popup__body button.btn-outline { background: transparent; }

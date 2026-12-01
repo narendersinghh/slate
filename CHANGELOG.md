@@ -27,6 +27,14 @@
   `edit_page`; `get_page_structure` lists the placements). Cards of repeating groups can be shared between pages: the
   group panel on the page (or the `loop_component` op) saves an item as a loop item component or uses a saved one.
   Scoped CSS, 20 versions with undo, a "where it is used" list and delete with confirmation.
+- **Popups** (Marketing › Popups, MCP `list_popups`, `get_popup`, `save_popup`, `delete_popup`): modals, corner
+  slide-ins, top/bottom bars and full-screen overlays, designed in HTML with the design system (template tags and
+  `{{form:slug}}` work inside) or as rich text. Open one from any page with `data-popup="slug"` or a link to
+  `#popup-slug`, place it with `{{popup:slug}}`, or show it automatically on all pages, some content types or some
+  addresses after N seconds, on scroll or on exit intent, every view, once per visit or once every N days, with optional
+  start and end dates. Accessible (dialog semantics, focus trap, Esc, focus returns, reduced motion, no layout shift);
+  the markup and a small script are only added to pages that use a popup. Preview unsaved changes, duplicate, switch
+  on/off, delete.
 - **Content width is exact**: `.container` now makes the content exactly `layout.container` wide (e.g. 1200px) and adds
   the gutter outside it. Before, the 24px side padding was taken out of the width, so content was 48px narrower than
   the setting. Saved sites still using the built-in rule are corrected automatically; edited `.container` rules are

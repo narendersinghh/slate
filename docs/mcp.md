@@ -153,8 +153,25 @@ something and only run with `"confirm": true` (and are logged).
 
 | Tool | What it does | Needs | Example |
 |---|---|---|---|
-| `get_design_system` | Colours, fonts, type scale, layout, global classes (with hover), custom CSS variables, suggested fonts. | `manage_menus` or `manage_settings` | `{}` |
+| `get_design_system` | Colours, fonts (heading, body, optional accent), type scale, layout (site width, gutters, section spacing, breakpoints), global classes (with hover, tablet and mobile styles), custom CSS variables, suggested fonts. | `manage_menus` or `manage_settings` | `{}` |
 | `update_design_system` | Change only what is sent: colours, classes and variables are added or replaced by id/name, `remove_*` deletes; fonts, type scale and layout merge. | write, `manage_menus` or `manage_settings` | `{"colors": [{"id": "brand", "value": "#2a7d4f"}], "classes": [{"name": "card", "css": "padding:24px", "hover": "box-shadow:0 8px 24px rgba(0,0,0,.15)"}]}` |
+
+Layout and responsive options of `update_design_system` (all px; the CSS variable each one becomes):
+
+| Option | Default | Range | Variable / effect |
+|---|---|---|---|
+| `layout.container` | 1200 | 600-2400 | `--container`: the site width (max width of `.container`) |
+| `layout.gutter` | 24 | 0-120 | `--gutter`: side padding of `.container` |
+| `layout.gutter_mobile` | 16 | 0-120 | `--gutter-mobile`; `--gutter` switches to it up to `bp_mobile` |
+| `layout.section_space` | 80 | 0-300 | `--section-space`: vertical padding of `.section` |
+| `layout.section_space_mobile` | 56 | 0-300 | `--section-space-mobile`; `--section-space` switches to it up to `bp_mobile` |
+| `layout.bp_tablet` | 1024 | 320-2400 | `--bp-tablet`; tablet class styles apply in `@media (max-width: bp_tablet px)` |
+| `layout.bp_mobile` | 640 | 320-2400 | `--bp-mobile`; mobile class styles apply in `@media (max-width: bp_mobile px)`; kept below `bp_tablet` |
+| `layout.radius`, `layout.button_radius` | 12, 10 | 0-60 | `--radius`, `--radius-button` |
+| `fonts.accent` | none | a font name or `""` | `--font-accent` (falls back to the heading font), loaded from Google Fonts with the others |
+
+Each item of `classes` may also have `tablet` and `mobile` declarations (like `css` and `hover`, no braces), e.g.
+`{"name": "grid-3", "css": "display:grid;grid-template-columns:repeat(3,1fr);gap:24px", "tablet": "grid-template-columns:1fr 1fr", "mobile": "grid-template-columns:1fr"}`.
 
 Designed pages written by AI (`write_page`, Goraiya) that use `var(--…)` get the design-system variables, fonts and global
 classes on the live page (not the heading and body element styles, so the page's own CSS stays in charge). Imported

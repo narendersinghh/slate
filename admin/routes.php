@@ -1792,12 +1792,23 @@ function admin_save_post(string $type): void
         is_ajax() ? json_response(['ok' => false, 'error' => $msg], 422) : Session::flash('error', $msg);
         back();
     }
-    // Designed pages (imported / AI): keep the page's own CSS or use the site's styles (HtmlPages 'design').
-    if ($existing && \Slate\HtmlPages::active($existing) && in_array($mode = (string)input('html_design', ''), array_keys(\Slate\HtmlPages::DESIGNS), true)) {
+    // Designed pages (imported / AI / written as code): the page lives in fields._html, its text in content. The edit
+    // screen offers "Edit on the page" and "Edit as code" instead of the visual editor, so there is no content to read.
+    if ($existing && \Slate\HtmlPages::active($existing)) {
         $old = (array)\Slate\HtmlPages::data($existing);
-        $new = \Slate\HtmlPages::withDesign($old, $mode, (array)input('html_parts', []));
-        if (\Slate\HtmlPages::design($new) !== \Slate\HtmlPages::design($old) || \Slate\HtmlPages::parts($new) !== \Slate\HtmlPages::parts($old)) {
-            $data['fields']['_html'] = $new;
+        $data['content'] = (string)$existing['content'];
+        $code = input('html_code');
+        if (is_string($code) && trim($code) !== '' && trim(str_replace("\r\n", "\n", $code)) !== trim(\Slate\HtmlPages::toCode($old))) {
+            $old = \Slate\HtmlPages::fromCode($old, str_replace("\r\n", "\n", $code));
+            $data['fields']['_html'] = $old;
+            $data['content'] = \Slate\HtmlPages::text((string)$old['body']);
+        }
+        // Keep the page's own CSS or use the site's styles (HtmlPages 'design').
+        if (in_array($mode = (string)input('html_design', ''), array_keys(\Slate\HtmlPages::DESIGNS), true)) {
+            $new = \Slate\HtmlPages::withDesign($old, $mode, (array)input('html_parts', []));
+            if (\Slate\HtmlPages::design($new) !== \Slate\HtmlPages::design($old) || \Slate\HtmlPages::parts($new) !== \Slate\HtmlPages::parts($old) || isset($data['fields']['_html'])) {
+                $data['fields']['_html'] = $new;
+            }
         }
     }
     if ($existing) {

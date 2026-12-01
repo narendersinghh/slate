@@ -250,6 +250,41 @@ final class HtmlPages
         PageCache::purgeContent(Posts::find($postId));
     }
 
+    /** The page as one HTML document to edit as code (without the on-page editor's element ids). */
+    public static function toCode(array $d): string
+    {
+        $body = (string)preg_replace('/\s+data-se(?:-item)?="[^"]*"/', '', (string)($d['body'] ?? ''));
+        $ha = trim((string)($d['html_attrs'] ?? ''));
+        $ba = trim((string)($d['body_attrs'] ?? ''));
+        return "<!doctype html>\n<html" . ($ha !== '' ? " $ha" : '') . ">\n<head>\n" . trim((string)($d['head'] ?? '')) . "\n</head>\n<body"
+            . ($ba !== '' ? " $ba" : '') . ">\n" . trim($body) . "\n</body>\n</html>\n";
+    }
+
+    /**
+     * Page data from code edited in the dashboard: parsed like an imported page (editable parts get their ids again),
+     * keeping the chosen design and where the page came from. Scripts are removed for users without unfiltered HTML.
+     */
+    public static function fromCode(array $old, string $code): array
+    {
+        if (!preg_match('#<body\b#i', $code)) {
+            $code = '<!doctype html><html><head></head><body>' . $code . '</body></html>';
+        }
+        $data = self::fromDocument($code, null, (string)($old['source'] ?? 'code'))['data'];
+        foreach (['design', 'site_parts', 'import'] as $k) {
+            if (isset($old[$k])) {
+                $data[$k] = $old[$k];
+            }
+        }
+        if (($mode = self::design($data)) !== 'keep') {
+            $data = self::withDesign($data, $mode, self::parts($data));
+        }
+        if (!Auth::can('unfiltered_html')) {
+            $data['head'] = self::stripScripts((string)$data['head']);
+            $data['body'] = self::stripScripts((string)$data['body']);
+        }
+        return $data;
+    }
+
     /** Readable text of the body for search, excerpts and feeds. */
     public static function text(string $body): string
     {

@@ -17,6 +17,7 @@ $mainGroups = array_filter($groups, static fn($g) => ($g['position'] ?? 'main') 
 $sideGroups = array_filter($groups, static fn($g) => ($g['position'] ?? 'main') === 'side');
 $pubLocal = $p['published_at'] ? local_date($p['published_at'], 'Y-m-d\TH:i') : '';
 ?>
+<?php $designed = $post && \Slate\HtmlPages::active($post); ?>
 <form method="post" action="<?= e(admin_url("content/$slug/save")) ?>" class="editor-form" data-post-form data-type="<?= e($slug) ?>" data-ai="<?= \Slate\Ai::enabled() && Auth::can('use_ai') ? '1' : '0' ?>" novalidate>
   <?= csrf_field() ?>
   <input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
@@ -32,7 +33,7 @@ $pubLocal = $p['published_at'] ? local_date($p['published_at'], 'Y-m-d\TH:i') : 
       <span class="save-state muted" data-save-state></span>
     </div>
     <div class="page-actions">
-      <?php if (Auth::can('use_ai') && $supports('editor')): ?>
+      <?php if (Auth::can('use_ai') && $supports('editor') && !$designed): ?>
         <button type="button" class="btn btn-ghost gor-guide-btn" data-gor-guide aria-haspopup="dialog" title="Write with Goraiya"><?= icon('sparrow', 16) ?> <span class="hide-sm">Goraiya</span></button>
       <?php endif; ?>
       <?php if ($post): ?>
@@ -56,7 +57,28 @@ $pubLocal = $p['published_at'] ? local_date($p['published_at'], 'Y-m-d\TH:i') : 
       </div>
       <?php endif; ?>
 
-      <?php if ($supports('editor')): ?>
+      <?php if ($supports('editor') && $designed):
+          $onPage = \Slate\PageEditor::canEdit($post) && \Slate\Options::get('admin_bar_frontend', true);
+          $onPageUrl = Posts::permalink($post) . ($post['status'] !== 'publish' ? '?preview=' . (int)$post['id'] . '&se-edit=1' : '?se-edit=1'); ?>
+      <section class="card page-source" data-page-source>
+        <div class="card-head"><h2>Page content</h2><small class="muted">This page has its own design, so it is edited on the page or as code.</small></div>
+        <div class="card-pad">
+          <div class="source-choices">
+            <?php if ($onPage): ?>
+            <a class="source-choice" href="<?= e($onPageUrl) ?>" target="_blank" rel="noopener">
+              <span class="source-icon"><?= icon('monitor', 20) ?></span><span><strong>Edit on the page</strong><small>Click any text, image, button or section on the live page and change it.</small></span><?= icon('external', 15) ?></a>
+            <?php endif; ?>
+            <button type="button" class="source-choice" data-code-toggle aria-expanded="false" aria-controls="page-code">
+              <span class="source-icon"><?= icon('code', 20) ?></span><span><strong>Edit as code</strong><small>Change the page's HTML and CSS directly.</small></span><?= icon('chevron-down', 15) ?></button>
+          </div>
+          <div class="source-code" id="page-code" data-code-panel hidden>
+            <textarea class="input code source-textarea" name="html_code" spellcheck="false" autocomplete="off" disabled aria-label="Page HTML"><?= e(\Slate\HtmlPages::toCode((array)\Slate\HtmlPages::data($post))) ?></textarea>
+            <small class="help">The whole page: styles in <code>&lt;head&gt;</code>, content in <code>&lt;body&gt;</code>. Saved with <?= $canPublish && $p['status'] === 'publish' ? 'Update' : 'Save' ?>; the previous version is kept in Revisions.<?= Auth::can('unfiltered_html') ? '' : ' Scripts are removed for your role.' ?></small>
+          </div>
+        </div>
+      </section>
+      <script>(function(){var b=document.querySelector('[data-code-toggle]'),p=document.querySelector('[data-code-panel]'),t=p.querySelector('textarea');function fit(){t.style.height='auto';t.style.height=Math.min(Math.max(t.scrollHeight+4,320),window.innerHeight*.75)+'px'}b.addEventListener('click',function(){var o=p.hidden;p.hidden=!o;b.setAttribute('aria-expanded',o);b.classList.toggle('is-open',o);if(o){t.disabled=false;fit();t.focus()}});t.addEventListener('keydown',function(e){if(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();var s=t.selectionStart;t.setRangeText('  ',s,t.selectionEnd,'end');t.dispatchEvent(new Event('input',{bubbles:true}))}});t.addEventListener('input',fit)})();</script>
+      <?php elseif ($supports('editor')): ?>
       <div class="editor" data-editor data-main-editor>
         <textarea name="content" hidden><?= e($p['content']) ?></textarea>
       </div>

@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased: Connect AI, restore and migrate from the dashboard, official modules out of the box
+- **Designed pages** (imported, written by AI or with their own HTML) no longer show their text in the visual editor:
+  the edit screen offers *Edit on the page* (opens the live page with the on-page editor) and *Edit as code* (the whole
+  page as one HTML document; saving re-reads it, keeps the chosen design and a revision). Pages and items of any
+  content type without their own design keep the visual editor.
 - **Agents plan before they build** (MCP): new tools `plan_site` (what the site has and what is missing per step, the
   stored plan, design-system issues, and a plan template: palette roles, a type scale from base size × ratio with phone
   sizes, spacing and shadow scales, container and breakpoints, recommended global classes with ready-made CSS),

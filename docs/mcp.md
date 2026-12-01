@@ -82,8 +82,9 @@ see which tools the key may use. Examples show the `arguments` of a `tools/call`
 
 The server also offers the prompt **`create_module`** (argument `feature`) and the resource **`slate://guide/modules`**
 (the module developer guide) for extending the site with new features, and the prompt **`build_site`** (`prompts/get`, optional argument `brief`) and the same text as the
-resource **`slate://guide/build-site`** (`resources/read`): a short guide that builds a site in this order: design
-system, content model, templates, pages, images, menus, SEO, forms.
+resource **`slate://guide/build-site`** (`resources/read`): a short guide that builds a site in this order: plan
+(`plan_site`, `save_site_plan`), design system, content model, templates and reusable parts, pages, images, menus, SEO,
+forms, and a final check (`audit_design_system`). The server instructions sent on `initialize` give the same order.
 
 "Needs" names the dashboard capability. Tools marked *write* need a *Read & write* key; tools marked *confirm* delete
 something and only run with `"confirm": true` (and are logged).
@@ -96,6 +97,20 @@ something and only run with `"confirm": true` (and are logged).
 | `describe_capabilities` | Every tool by group with available yes/no and why, and what MCP does not expose. | any key | `{}` |
 | `get_current_user` | The key's user: name, role, capabilities, key name and scope. No other users. | any key | `{}` |
 | `list_modules` | Installed modules: name, version, active, dashboard pages. Read-only. | `manage_modules` or `manage_settings` | `{}` |
+
+### Planning
+
+Agents are led to plan before they build: first the design system (colour palette with roles, type scale for h1-h6,
+body, small and button with phone sizes, spacing and section rhythm, radius and shadows, container and breakpoints, a set
+of global classes), then the content model, templates, reusable sections and pages. Pages are then built from the global
+classes and `var(--…)` variables, with page CSS only for one-off layout.
+
+| Tool | What it does | Needs | Example |
+|---|---|---|---|
+| `plan_site` | Start here. The build order; a checklist of what the site has and what is missing per step (`checklist.design_system.missing`, …); the plan stored by earlier sessions (`stored_plan`); design-system issues; a `plan_template` to fill in: palette roles, a type scale from `base_size` × `ratio` (h6 = base … h1 = base × ratio⁵), spacing and shadow scales, container and breakpoints, recommended classes (with `exists`) and `starter_classes` with ready-made CSS for `update_design_system`. `optional_tools` lists component/popup tools when the site has them. | `manage_menus` or `manage_settings` | `{"brief": "Garden studio", "base_size": 17, "ratio": 1.25}` |
+| `save_site_plan` | Store the plan agreed with the user so later sessions continue from it. Sections (`brief`, `audience`, `goals`, `design_system`, `content_model`, `templates`, `components`, `pages`, `navigation`, `seo`, `notes`, `steps`) replace the stored ones, others stay; `replace: true` replaces the whole plan (`{}` deletes it). `steps` tracks progress per step (`todo`, `doing`, `done`, `skipped`). Plain data only (tags stripped, 200 KB max). Does not change the site. | write, `manage_menus` or `manage_settings` | `{"plan": {"brief": "…", "pages": [{"title": "Home", "sections": ["hero", "services", "cta"]}], "steps": {"plan": "done"}}}` |
+
+`get_site` shows whether a plan exists (`site_plan`). The plan is stored in the option `site_plan`.
 
 ### Content
 
@@ -154,7 +169,13 @@ something and only run with `"confirm": true` (and are logged).
 | Tool | What it does | Needs | Example |
 |---|---|---|---|
 | `get_design_system` | Colours, fonts (heading, body, optional accent), type scale, layout (site width, gutters, section spacing, breakpoints), global classes (with hover, tablet and mobile styles), custom CSS variables, suggested fonts. | `manage_menus` or `manage_settings` | `{}` |
-| `update_design_system` | Change only what is sent: colours, classes and variables are added or replaced by id/name, `remove_*` deletes; fonts, type scale and layout merge. | write, `manage_menus` or `manage_settings` | `{"colors": [{"id": "brand", "value": "#2a7d4f"}], "classes": [{"name": "card", "css": "padding:24px", "hover": "box-shadow:0 8px 24px rgba(0,0,0,.15)"}]}` |
+| `update_design_system` | Change only what is sent: colours, classes and variables are added or replaced by id/name, `remove_*` deletes; fonts, type scale and layout merge. Colours may have a `role`, classes a `group`. | write, `manage_menus` or `manage_settings` | `{"colors": [{"id": "brand", "value": "#2a7d4f", "role": "primary"}], "classes": [{"name": "card", "css": "padding:24px", "hover": "box-shadow:0 8px 24px rgba(0,0,0,.15)"}]}` |
+| `audit_design_system` | Read-only check, each issue with `severity` (error, warning, suggestion), `area`, `message` and `fix`: colours without roles, missing roles (primary, text, background), duplicate colours, low contrast (text on background, white on primary); missing type keys, headings that do not get smaller, body text too small or too tight; a `.container` that ignores `var(--container)`/`var(--gutter)`; missing common classes, empty, duplicate and near-duplicate classes, palette colours, `font-family` and px font sizes written into classes; variables that repeat a palette colour or replace a built-in; and (with `include_pages`, default true) designed pages and templates with hard-coded colours or fonts, large page CSS without variables, no global classes, or page classes defined again in several places. Imported pages are counted but not flagged. | `manage_menus` or `manage_settings` | `{"include_pages": true}` |
+
+Colour roles (`colors[].role`, optional; a colour whose id is a role name has that role): `primary`, `secondary`,
+`accent`, `text`, `heading`, `muted`, `background`, `surface`, `border`, `success`, `warning`, `danger`. Class groups
+(`classes[].group`, optional, otherwise guessed from the name): `buttons`, `text`, `layout`, `cards`, `utilities`.
+`get_site` and `get_design_system` return both.
 
 Layout and responsive options of `update_design_system` (all px; the CSS variable each one becomes):
 
@@ -278,8 +299,10 @@ unknown arguments, values over their size limits) as JSON-RPC error `-32602`.
 a page that keeps exactly that design (the same format as imported pages and pages made by Goraiya). Visitors get the
 page with Slate's SEO tags; editable texts, images, icons and repeating groups (card lists, sliders) are marked so people
 can change them by clicking on the live page, and lists can be connected to live content. Agents are told to put CSS in
-the head, make it responsive, use the design-system CSS variables from `get_site`, write real copy and alt texts; scripts
-are kept only for users allowed to use unfiltered HTML.
+the head, make it responsive, build the page from the global classes (`.container`, `.section`, `.btn`, `.card` …) and
+the design-system CSS variables from `get_site` (page CSS only for one-off layout, no hard-coded brand colours, fonts or
+font sizes), write real copy and alt texts; scripts are kept only for users allowed to use unfiltered HTML.
+`audit_design_system` reports pages that drift from the design system.
 
 ## Not available through MCP
 

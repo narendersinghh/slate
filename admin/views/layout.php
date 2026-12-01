@@ -145,9 +145,17 @@ window.SLATE = <?= json_encode([
       <?php endif; ?>
       <?php endif; ?>
 
-      <?php if (Auth::can('edit_posts') && Auth::can('unfiltered_html')): ?>
+      <?php $canImport = Auth::can('edit_posts') && Auth::can('unfiltered_html'); $canAi = admin_can_settings('ai'); if ($canImport || $canAi): ?>
       <div class="nav-label">Tools</div>
-        <?= $navItem(admin_url('import'), 'upload', 'Import pages', $is('/import')) ?>
+      <?php if ($canAi): $ot = \Slate\Settings::tabs()['ai']; $ob = '/' . \Slate\Settings::STANDALONE['ai']; ?>
+        <div class="nav-group<?= $is($ob) ? ' open' : '' ?>" data-nav-group="ai">
+          <?= $navItem(\Slate\Settings::url('ai'), $ot['icon'], $ot['label'], $is($ob), '<button type="button" class="nav-toggle" data-nav-toggle aria-label="Show AI menu">' . icon('chevron-down', 14) . '</button>') ?>
+          <div class="nav-sub">
+            <?php foreach ($ot['sections'] as $osk => $os): ?><a href="<?= e(\Slate\Settings::url('ai', $osk)) ?>" class="<?= $is($ob . '/' . $osk) ? 'active' : '' ?>"><?= e($os['label']) ?></a><?php endforeach; ?>
+          </div>
+        </div>
+      <?php endif; ?>
+      <?php if ($canImport): ?><?= $navItem(admin_url('import'), 'upload', 'Import pages', $is('/import')) ?><?php endif; ?>
       <?php endif; ?>
 
       <div class="nav-label">Administration</div>
@@ -192,7 +200,7 @@ window.SLATE = <?= json_encode([
         <button class="btn btn-sm goraiya-btn" type="button" data-goraiya-open aria-label="Open Goraiya, your AI assistant"><?= icon('sparrow', 17) ?> <span class="hide-sm">Goraiya</span></button>
         <?php endif; ?>
         <?php if (Auth::can('manage_settings')): ?>
-        <a class="btn btn-sm connect-ai-btn<?= \Slate\Mcp::enabled() ? ' is-on' : '' ?>" href="<?= e(admin_url('connect-ai')) ?>" title="Connect Claude, ChatGPT, Cursor or any AI to build this site (MCP)"><?= icon('plug', 16) ?> <span class="hide-sm">Connect AI</span></a>
+        <a class="btn btn-sm connect-ai-btn<?= \Slate\Mcp::enabled() ? ' is-on' : '' ?>" href="<?= e(\Slate\Settings::url('ai', 'connect')) ?>" title="Connect Claude, ChatGPT, Cursor or any AI app to build this site"><?= icon('plug', 16) ?> <span class="hide-sm">Connect AI</span></a>
         <?php endif; ?>
         <a class="btn btn-ghost btn-sm hide-sm" href="<?= e(url()) ?>" target="_blank" rel="noopener"><?= icon('external', 15) ?> View site</a>
         <?php if (Auth::can('edit_posts')): ?>
@@ -288,7 +296,7 @@ window.SLATE = <?= json_encode([
           <input class="input" type="password" autocomplete="off" data-goraiya-key placeholder="Paste your key"></label>
         <div class="alert" data-goraiya-setup-msg hidden></div>
         <button class="btn btn-primary btn-block" type="button" data-goraiya-connect><?= icon('sparrow', 15) ?> Connect Goraiya</button>
-        <p class="muted small"><?= icon('lock', 12) ?> Stored encrypted. Change it any time under Settings › AI assistant.</p>
+        <p class="muted small"><?= icon('lock', 12) ?> Stored encrypted. Change it any time under AI › Goraiya assistant.</p>
       </div>
       <?php else: ?>
       <p class="goraiya-note">Ask an administrator to connect an AI provider.</p>

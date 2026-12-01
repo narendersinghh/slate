@@ -55,7 +55,7 @@ final class McpSite
     /** What the MCP server deliberately leaves out (shown by describe_capabilities). */
     public const EXCLUDED = [
         'Users and roles (only the key\'s own user can be read with get_current_user).',
-        'Deleting modules, and installing or activating them unless the site owner allows it (Settings › Integrations › AI agents: modules are drafted for review by default).',
+        'Deleting modules, and installing or activating them unless the site owner allows it (AI › Connect AI apps › Options: modules are drafted for review by default).',
         'Secrets of any kind: API keys, AI provider keys, update tokens, the Google service-account key, IndexNow key management.',
         'Security settings (dashboard address, IP lists, headers and CSP, two-factor, sessions), email/SMTP, REST API, webhooks and MCP settings.',
         'Custom head/body/footer code, restoring backups, scheduled tasks and core updates (making a backup is available).',

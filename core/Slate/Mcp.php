@@ -6,7 +6,7 @@ namespace Slate;
 /**
  * MCP server (Model Context Protocol) at /api/mcp, so AI agents (Claude Desktop, Claude Code, ChatGPT, any MCP client)
  * can build and manage the site. Streamable HTTP transport, stateless: JSON-RPC 2.0 over POST, single messages or
- * batches, answered with application/json. Off until enabled under Settings › Integrations › AI agents (MCP);
+ * batches, answered with application/json. Off until enabled under AI › Connect AI apps;
  * independent of the REST API switch.
  *
  * Auth: the REST API keys (Profile › API keys) as "Authorization: Bearer slt_…". A key acts as its user: read-only keys
@@ -61,7 +61,7 @@ final class Mcp
             exit;
         }
         if (!self::enabled()) {
-            self::send(404, self::error(null, -32601, 'The MCP server is not enabled on this site (Settings › Integrations › AI agents).'));
+            self::send(404, self::error(null, -32601, 'The MCP server is not enabled on this site (AI › Connect AI apps in the dashboard).'));
         }
         if ($method !== 'POST') {
             header('Allow: POST, OPTIONS');

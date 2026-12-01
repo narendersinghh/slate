@@ -1,8 +1,12 @@
 # Changelog
 
 ## Unreleased: Connect AI, restore and migrate from the dashboard, official modules out of the box
-- **Connect AI** (top bar, next to Goraiya): one screen to connect Claude, ChatGPT, Cursor, VS Code or any MCP client
-  to the site, create keys with ready-made snippets, choose what agents may do with modules and disconnect apps.
+- **AI**, one page for everything AI (sidebar › Tools › AI, or *Connect AI* in the top bar): *Connect AI apps* (turn on,
+  pick Claude, ChatGPT, Claude Code, Cursor, VS Code or any app, follow 2-3 steps; one-click buttons for Cursor and
+  VS Code; example requests; connected apps; modules awaiting review; options), *Goraiya assistant* and *Brand voice*.
+  The AI section and the MCP section are gone from Settings (old addresses redirect).
+- **Profile page**: two columns (account and API keys, security beside), no sticky card that hid the Save button while
+  scrolling, readable 2FA setup key, tidy API key list. Settings rows stack on phones again; the search box no longer wraps.
 - **Sign in from AI apps (OAuth 2.1)**: Claude.ai, ChatGPT and other apps connect with just the address
   `/api/mcp`; you sign in and approve, the app gets its own revocable key. PKCE, dynamic client registration and the
   standard discovery documents, as the MCP spec asks.

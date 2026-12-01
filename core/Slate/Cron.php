@@ -27,6 +27,7 @@ final class Cron
             'backup' => ['every' => 3600, 'label' => 'Automatic backups (Settings › System › Backups)', 'run' => [Backup::class, 'scheduled']],
             // Twice a day: refresh the module registries, then install updates safely (backup, verify, roll back on failure).
             'module_updates' => ['every' => 43200, 'label' => 'Check for module updates twice a day and install them safely (Modules › Sources)', 'run' => [ModuleUpdater::class, 'cron']],
+            'core_updates' => ['every' => Updater::CHECK_EVERY, 'label' => 'Look for Slate updates every 6 hours (shown in the dashboard, installed only when you click Update)', 'run' => [Updater::class, 'cron']],
             'cache_warm' => ['every' => 300, 'label' => 'Re-warm the page cache after changes', 'run' => static fn() => PageCache::warm()],
             'cache_sweep' => ['every' => 3600, 'label' => 'Remove outdated cached pages', 'run' => static fn() => PageCache::sweep()],
             'webhooks' => ['every' => 60, 'label' => 'Send queued webhook deliveries and retries', 'run' => [Webhooks::class, 'run']],

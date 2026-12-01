@@ -23,7 +23,7 @@ A fast, secure, SEO-first content management system, the flexibility of WordPres
 - **REST API**: headless content API with per-user API keys (off by default).
 - **Connect AI (MCP)**: built-in Model Context Protocol server, so Claude, ChatGPT, Cursor and any other agent can build the whole site with every Slate feature (design system, content model, templates, designed pages, menus, SEO, forms, media, backups) and extend it with new modules (reviewed by you first, unless you allow installing). Apps connect by pasting the address and signing in (OAuth); developer tools use a key. Off by default; *Connect AI* in the top bar sets it up. See [docs/mcp.md](docs/mcp.md).
 - **Modules** · Slate’s name for plugins. The official [slate-modules](https://github.com/narendersinghh/slate-modules) are listed on every site with one-click install & activate. Install others from a zip, GitHub or registries, create one with AI, update with rollback; crashing modules switch themselves off.
-- **Updates**: one-click core updates from GitHub Releases with automatic backup and rollback.
+- **Updates**: Slate looks for updates every 6 hours and shows a notice; nothing installs until you click *Update* (automatic backup and rollback). Two channels: *Release* (published GitHub releases) or *Beta* (every new commit). A copy installed with Git is disconnected from Git on its first update, so hosting auto-deploys never overwrite it.
 
 ## Brand
 

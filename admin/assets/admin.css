@@ -1835,3 +1835,5 @@ body.tpl-all .tpl-group + .tpl-group { margin-top: 18px; }
 .cai-asks{list-style:none;margin:0;padding:0;display:grid;gap:8px}.cai-asks li{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:13.5px}
 form.inline{display:inline}
 @media(max-width:640px){.connect-ai-btn{display:none}}
+.update-notice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px;padding:12px 14px;border:1px solid var(--o-200);border-radius:12px;background:var(--accent-soft)}.update-notice>div{flex:1;min-width:220px}.update-notice form{margin:0}[data-mode="dark"] .update-notice{border-color:var(--o-800)}
+.update-channel{display:inline-flex;align-items:center;gap:6px}.release-notes pre{white-space:pre-wrap}

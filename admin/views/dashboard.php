@@ -41,10 +41,10 @@ if (Auth::can('use_ai') && Auth::can('edit_posts') && (!$aiReady || $pageCount <
   <a class="btn btn-sm" href="<?= e(admin_url('settings/security/check')) ?>">Review</a>
 </div>
 <?php endif; ?>
-<?php if (!empty($update) && version_compare($update['latest'] ?? '0', SLATE_VERSION, '>')): ?>
+<?php if (!empty($update) && \Slate\Updater::available($update)): ?>
 <div class="banner banner-accent">
   <?= icon('download', 18) ?>
-  <div><strong>Slate <?= e($update['latest']) ?> is available.</strong> You are on <?= e(SLATE_VERSION) ?>.</div>
+  <div><strong>Slate <?= e(\Slate\Updater::label($update)) ?> is available<?= ($update['channel'] ?? '') === 'beta' ? ' (Beta)' : '' ?>.</strong> You are on <?= e(SLATE_VERSION) ?>.</div>
   <a class="btn btn-sm btn-primary" href="<?= e(admin_url('settings/system/updates')) ?>">Review update</a>
 </div>
 <?php endif; ?>

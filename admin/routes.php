@@ -190,7 +190,7 @@ function admin_dispatch(string $path): void
         if (!Options::get('gsc_verification')) {
             $seoIssues[] = ['info', 'Google Search Console is not verified yet.', admin_url('settings/integrations/verification')];
         }
-        $update = Auth::can('manage_updates') && Options::get('update_auto_check', true) ? (Options::get('update_info') ?: null) : null;
+        $update = Auth::can('manage_updates') ? \Slate\Updater::info() : null;
         $activity = DB::all('SELECT a.*, u.display_name FROM {{activity_log}} a LEFT JOIN {{users}} u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 8');
         admin_view('dashboard', compact('stats', 'recent', 'drafts', 'media', 'seoIssues', 'update', 'activity') + ['title' => 'Dashboard']);
     });
@@ -1315,14 +1315,15 @@ function admin_dispatch(string $path): void
         Auth::require('manage_updates');
         $info = Updater::check(true);
         Session::flash($info['ok'] ? 'success' : 'error', $info['ok']
-            ? (!empty($info['available']) ? "Slate {$info['latest']} is available." : 'You are running the latest version.')
+            ? (!empty($info['available']) ? 'Slate ' . Updater::label($info) . ' is available.' : 'You are running the latest ' . (Updater::channel() === 'beta' ? 'commit.' : 'version.'))
             : $info['error']);
         redirect(admin_url('settings/system/updates'));
     });
     $r->post('/system/updates/install', static function () {
         Auth::require('manage_updates');
         $res = Updater::install();
-        Session::flash($res['ok'] ? 'success' : 'error', $res['ok'] ? "Updated to Slate {$res['version']}. Backup saved as {$res['backup']}." : $res['error']);
+        Session::flash($res['ok'] ? 'success' : 'error', $res['ok'] ? "Updated to Slate {$res['version']}. Backup saved as {$res['backup']}."
+            . (!empty($res['detached']) ? ' This site is no longer connected to Git: from now on it only updates from here.' : '') : $res['error']);
         redirect(admin_url('settings/system/updates'));
     });
 

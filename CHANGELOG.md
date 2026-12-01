@@ -11,6 +11,12 @@
   `slate://guide/modules`. By default modules written by agents wait as drafts for your review; you can allow
   installing. Updates are backed up and undone automatically when they fail.
 - **Backups over MCP**: `create_backup` and `list_backups`, so agents save a restore point before big changes.
+- **Updates only when you click Update**, with a notice in the dashboard (top of every screen, sidebar and
+  dashboard) as soon as one is found (checked every 6 hours, Scheduled tasks). Choose the channel under Settings ›
+  System › Updates: *Release* (published GitHub releases) or *Beta* (every new commit on a branch, default main; notes
+  list the commits since the installed one). Sites installed with Git (e.g. a hosting panel clone) can now use the
+  updater too: the first update moves `.git` into `content/backups/`, so no host auto-deploy can overwrite the site.
+  `bin/` and the `wp-mirror` theme are now updated as well.
 - Fix: a module installed and activated in the same request (Install & activate) no longer reports “Module not found”.
 - **Restore any backup from the dashboard** (Settings → System → Backups & migration): database only, files only or
   both. A safety backup of the current site is made first, so every restore can be undone from the same list.

@@ -1,6 +1,18 @@
 # Changelog
 
 ## Unreleased: Connect AI, restore and migrate from the dashboard, official modules out of the box
+- **Responsive design system** (Appearance › Styles and `update_design_system`): the site width stays
+  `layout.container` (default 1200px); new `layout.gutter` (side padding of `.container`, default 24) and
+  `layout.gutter_mobile` (16), `layout.section_space_mobile` (56), and breakpoints `layout.bp_tablet` (1024) and
+  `layout.bp_mobile` (640, always kept below tablet). New CSS variables `--gutter`, `--gutter-mobile`,
+  `--section-space-mobile`, `--bp-tablet`, `--bp-mobile`; below the mobile breakpoint `--gutter` and `--section-space`
+  switch to the phone values. The built-in `.container` class now uses `var(--gutter)` (saved sites keep their own
+  `.container` until edited). Global classes can have **Tablet** and **Mobile** styles, printed in
+  `@media (max-width: …)` blocks after the base rules. Sites saved earlier never get more section space on phones
+  than on desktop.
+- **Accent font**: an optional third font (`fonts.accent`, e.g. Instrument Serif) as `var(--font-accent)`, falling
+  back to the heading font. Google Fonts now load weights 300-800 with italics (single-weight families such as
+  Instrument Serif, Bebas Neue and DM Serif Display load regular + italic).
 - **AI**, one page for everything AI (sidebar › Tools › AI, or *Connect AI* in the top bar): *Connect AI apps* (turn on,
   pick Claude, ChatGPT, Claude Code, Cursor, VS Code or any app, follow 2-3 steps; one-click buttons for Cursor and
   VS Code; example requests; connected apps; modules awaiting review; options), *Goraiya assistant* and *Brand voice*.

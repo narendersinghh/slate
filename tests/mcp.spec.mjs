@@ -337,6 +337,53 @@ test('safety: read-only key, sensitive settings, no module installs, confirm for
   expect(del.text).toMatch(/confirm/);
 });
 
+// A 1×1 PNG, small enough to send inline.
+const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+test('media: upload a local file through a one-time link and inline as base64', async ({ request }) => {
+  const png = { name: 'local photo.png', mimeType: 'image/png', buffer: Buffer.from(PNG_B64, 'base64') };
+
+  // One-time link: rejected file keeps the link, a good file uses it up.
+  const link = await ok(request, 'create_media_upload', { filename: `mcp-upload-${rid}`, alt: `Uploaded by link ${rid}` });
+  expect(link.upload_url).toMatch(/\/api\/mcp\/upload\/slu_[a-f0-9]{48}$/);
+  expect(link.single_use).toBe(true);
+  expect(link.max_bytes).toBeGreaterThan(0);
+  const bad = await request.post(link.upload_url, { headers: { Cookie: '' }, multipart: { file: { name: 'evil.php', mimeType: 'text/plain', buffer: Buffer.from('<?php echo 1;') } } });
+  expect(bad.status()).toBe(422);
+  const noFile = await request.post(link.upload_url, { headers: { Cookie: '' }, multipart: { other: { name: 'x.png', mimeType: 'image/png', buffer: png.buffer } } });
+  expect(noFile.status()).toBe(400);
+  const up = await request.post(link.upload_url, { headers: { Cookie: '' }, multipart: { file: png } });
+  expect(up.status(), await up.text()).toBe(201);
+  const media = await up.json();
+  expect(media.uploaded).toBe(true);
+  expect(media.filename).toMatch(new RegExp(`^mcp-upload-${rid}\\.(png|webp)$`));
+  expect(media.alt).toBe(`Uploaded by link ${rid}`);
+  expect((await request.get(media.url)).status()).toBe(200);
+  const again = await request.post(link.upload_url, { headers: { Cookie: '' }, multipart: { file: png } });
+  expect(again.status()).toBe(404);
+  expect((await request.post(`${BASE}/api/mcp/upload/slu_${'0'.repeat(48)}`, { multipart: { file: png } })).status()).toBe(404);
+  expect((await request.get(link.upload_url)).status()).toBe(405);
+
+  // Raw body upload, file name from the query string.
+  const link2 = await ok(request, 'create_media_upload', { expires_minutes: 5 });
+  const raw = await request.post(`${link2.upload_url}?filename=raw-${rid}.png`, { headers: { Cookie: '', 'Content-Type': 'application/octet-stream' }, data: png.buffer });
+  expect(raw.status(), await raw.text()).toBe(201);
+  expect((await raw.json()).filename).toMatch(new RegExp(`^raw-${rid}\\.(png|webp)$`));
+
+  // Inline base64 (also as a data: URL).
+  const inline = await ok(request, 'upload_media', { data: `data:image/png;base64,${PNG_B64}`, filename: `mcp-inline-${rid}.png`, alt: 'Inline' });
+  expect(inline.filename).toMatch(new RegExp(`^mcp-inline-${rid}\\.(png|webp)$`));
+  expect(inline.alt).toBe('Inline');
+  const listed = await ok(request, 'list_media', { search: `mcp-inline-${rid}` });
+  expect(listed.items.map((m) => m.id)).toContain(inline.id);
+  const notB64 = await tool(request, 'upload_media', { data: 'not base64 !!', filename: 'x.png' });
+  expect(notB64.isError).toBe(true);
+
+  // A read-only key cannot make links or upload.
+  expect((await tool(request, 'create_media_upload', {}, keys.read)).isError).toBe(true);
+  expect((await tool(request, 'upload_media', { data: PNG_B64, filename: 'x.png' }, keys.read)).isError).toBe(true);
+});
+
 test('clean up through MCP (and check the deletions)', async ({ request }) => {
   await ok(request, 'delete_menu', { id: made.menu, confirm: true });
   if (made.footerBefore) {

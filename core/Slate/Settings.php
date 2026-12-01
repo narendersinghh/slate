@@ -295,7 +295,7 @@ final class Settings
                 ]],
             ]],
 
-            'system' => ['label' => 'System', 'icon' => 'cpu', 'description' => 'Updates, backups, scheduled tasks and maintenance.', 'sections' => [
+            'system' => ['label' => 'System', 'icon' => 'cpu', 'description' => 'Updates, backups, restore & migration, scheduled tasks and maintenance.', 'sections' => [
                 'updates' => ['label' => 'Updates', 'render' => 'updates', 'fields' => [
                     ['key' => 'update_repo', 'type' => 'text', 'label' => 'GitHub repository', 'default' => 'narendersinghh/slate', 'pattern' => '^[\w.-]+/[\w.-]+$'],
                     ['key' => 'update_channel', 'type' => 'select', 'label' => 'Release channel', 'default' => 'stable',
@@ -303,12 +303,12 @@ final class Settings
                     ['key' => 'update_token', 'type' => 'secret', 'label' => 'GitHub token (private repos only)', 'default' => ''],
                     ['key' => 'update_auto_check', 'type' => 'toggle', 'label' => 'Check for updates automatically (every 12h)', 'default' => true],
                 ]],
-                'backups' => ['label' => 'Backups', 'render' => 'backups', 'fields' => [
+                'backups' => ['label' => 'Backups & migration', 'render' => 'backups', 'render_first' => true, 'fields' => [
                     ['key' => 'backups_schedule', 'type' => 'select', 'label' => 'Automatic backups', 'default' => 'off',
                         'options' => ['off' => 'Off', 'daily' => 'Daily', 'weekly' => 'Weekly']],
                     ['key' => 'backups_include_files', 'type' => 'toggle', 'label' => 'Include files in automatic backups', 'default' => false,
                         'help' => 'Uploads, modules, themes and config.php. Can be large; the database alone is enough to restore content.', 'show_if' => 'backups_schedule!=off'],
-                    ['key' => 'backups_keep', 'type' => 'number', 'label' => 'Backups to keep (of each kind)', 'default' => 7, 'min' => 1, 'max' => 100],
+                    ['key' => 'backups_keep', 'type' => 'number', 'label' => 'Backups to keep (of each kind; restores and migration packages included)', 'default' => 7, 'min' => 1, 'max' => 100],
                 ]],
                 'cron' => ['label' => 'Scheduled tasks', 'render' => 'cron', 'fields' => [
                     ['key' => 'cron_visitor_trigger', 'type' => 'toggle', 'label' => 'Run scheduled tasks automatically', 'default' => true,

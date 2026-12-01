@@ -479,18 +479,25 @@ function admin_dispatch(string $path): void
         Session::flash($ok ? 'success' : 'error', $ok ? "Test email sent to $to. Check the inbox (and spam folder)." : 'Sending failed: ' . \Slate\Mailer::lastError());
         redirect(admin_url('settings/email/delivery'));
     });
-    $r->post('/system/backups/create', static function () {
+    $backupsUrl = admin_url('settings/system/backups');
+    $r->post('/system/backups/create', static function () use ($backupsUrl) {
         Auth::require('manage_updates');
-        $res = \Slate\Backup::create(!empty($_GET['files']));
+        if (!empty($_GET['package'])) {
+            $res = \Slate\Backup::createPackage();
+            $res['files'] = isset($res['file']) ? [$res['file']] : [];
+        } else {
+            $res = \Slate\Backup::create(!empty($_GET['files']), trim((string)input('backup_note', '')));
+        }
         if ($res['ok']) {
             \Slate\Backup::prune();
         }
         Session::flash($res['ok'] ? 'success' : 'error', $res['ok'] ? 'Backup created: ' . implode(', ', array_map('basename', $res['files'])) : 'Backup failed: ' . $res['error']);
-        redirect(admin_url('settings/system/backups'));
+        redirect($backupsUrl);
     });
     $r->get('/system/backups/download/{name}', static function (string $name) {
         Auth::require('manage_updates');
         $file = \Slate\Backup::path($name) ?? admin_404();
+        @set_time_limit(0);
         log_activity('backup_downloaded', $name);
         while (ob_get_level() > 0) {
             ob_end_clean();
@@ -501,15 +508,65 @@ function admin_dispatch(string $path): void
         readfile($file);
         exit;
     });
-    $r->post('/system/backups/delete', static function () {
+    $r->post('/system/backups/delete', static function () use ($backupsUrl) {
         Auth::require('manage_updates');
-        $name = (string)input('backup', '');
-        $ok = \Slate\Backup::delete($name);
+        $set = (string)input('backup', '');
+        $ok = \Slate\Backup::deleteSet($set);
         if ($ok) {
-            log_activity('backup_deleted', $name);
+            log_activity('backup_deleted', $set);
         }
         Session::flash($ok ? 'success' : 'error', $ok ? 'Backup deleted.' : 'Backup not found.');
-        redirect(admin_url('settings/system/backups'));
+        redirect($backupsUrl);
+    });
+    // Restore a set (database, files or both). Signs everyone out afterwards: the users table may have changed.
+    $r->post('/system/backups/restore', static function () use ($backupsUrl) {
+        Auth::require('manage_updates');
+        $mode = (string)($_GET['mode'] ?? 'database');
+        $res = \Slate\Backup::restore((string)input('backup', ''), $mode);
+        if (!$res['ok']) {
+            Session::flash('error', 'Restore failed: ' . $res['error']);
+            redirect($backupsUrl);
+        }
+        $msg = ($res['migrated'] ? 'Site migrated' : 'Backup restored') . ($mode === 'files' ? ' (files).' : ' (' . ($mode === 'all' ? 'database and files' : 'database') . ').')
+            . " A safety backup of the previous state was saved as {$res['safety']}." . (isset($res['warning']) ? ' ' . $res['warning'] : '');
+        if ($mode === 'files') {
+            Session::flash('success', $msg);
+            redirect($backupsUrl);
+        }
+        Session::destroy();
+        Session::flash('success', $msg . ' Sign in with an account of the restored site.');
+        redirect(admin_url('login'));
+    });
+    $r->post('/system/backups/upload', static function () use ($backupsUrl) {
+        Auth::require('manage_updates');
+        $f = $_FILES['backup_file'] ?? null;
+        if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$f['tmp_name'])) {
+            $big = in_array($f['error'] ?? 0, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
+            Session::flash('error', $big ? 'That file is larger than the server accepts (' . ini_get('upload_max_filesize') . '). Use a transfer link instead, or copy it to content/backups/ by FTP.'
+                : 'Choose a backup file to upload.');
+            redirect($backupsUrl);
+        }
+        $res = \Slate\Backup::import((string)$f['tmp_name'], (string)$f['name']);
+        Session::flash($res['ok'] ? 'success' : 'error', $res['ok'] ? "Uploaded as {$res['name']}. Use Restore on it below." : $res['error']);
+        redirect($backupsUrl . ($res['ok'] ? '#backup-' . $res['stamp'] : ''));
+    });
+    $r->post('/system/backups/fetch', static function () use ($backupsUrl) {
+        Auth::require('manage_updates');
+        $res = \Slate\Backup::fetch((string)input('backup_url', ''));
+        Session::flash($res['ok'] ? 'success' : 'error', $res['ok'] ? "Downloaded as {$res['name']}. Use Restore on it below to move that site here." : $res['error']);
+        redirect($backupsUrl . ($res['ok'] ? '#backup-' . $res['stamp'] : ''));
+    });
+    $r->post('/system/backups/link', static function () use ($backupsUrl) {
+        Auth::require('manage_updates');
+        $name = (string)input('backup', '');
+        if (input('revoke')) {
+            \Slate\Backup::revokeLinks($name);
+            Session::flash('success', 'Transfer links for that package no longer work.');
+        } else {
+            $url = \Slate\Backup::transferLink($name);
+            Session::flash($url ? 'success' : 'error', $url ? 'Transfer link created. It works for 24 hours; copy it from the list below.' : 'Make a migration package first.');
+        }
+        redirect($backupsUrl);
     });
     $r->post('/system/integrity/check', static function () {
         Auth::require('manage_updates');
@@ -834,7 +891,7 @@ function admin_dispatch(string $path): void
 
     $r->get('/modules', static function () use ($moduleView) {
         Auth::require('manage_modules');
-        $moduleView('installed', ['updates' => ModuleInstaller::updates()]);
+        $moduleView('installed', ['updates' => ModuleInstaller::updates(), 'available' => ModuleInstaller::available()]);
     });
     $r->get('/modules/available', static function () use ($moduleView) {
         Auth::require('manage_modules');
@@ -906,7 +963,16 @@ function admin_dispatch(string $path): void
         Auth::require('manage_modules');
         foreach (ModuleInstaller::available() as $e) {
             if ($e['slug'] === $slug && $e['download'] !== '') {
-                $installed(ModuleInstaller::fromUrl($e['download'], $e['sha256'], false, $slug));
+                $res = ModuleInstaller::fromUrl($e['download'], $e['sha256'], false, $slug);
+                // Registry modules: install and switch on in one step, ready to use.
+                if ($res['ok'] && input('activate') && empty($res['updated'])) {
+                    $err = Modules::activate($slug);
+                    log_activity('module_toggled', $slug);
+                    $err ? Session::flash('error', "{$e['name']} was installed but could not be activated: $err")
+                        : Session::flash('success', "{$e['name']} is installed and active.");
+                    redirect(admin_url('modules') . '#module-' . $slug);
+                }
+                $installed($res);
             }
         }
         Session::flash('error', 'That module is not listed by your registries.');

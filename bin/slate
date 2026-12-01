@@ -11,7 +11,8 @@
  *   php bin/slate cron [--force] [--job=name] [--verbose]   run scheduled tasks (add to the server's crontab)
  *   php bin/slate admin:url [slug] | admin:host <host|off> | admin:ips "<ip cidr …>|off"   where the dashboard answers
  *   php bin/slate integrity:check [--notify] | integrity:trust [path]   file tampering check
- *   php bin/slate backup:create [--files] | backup:list | backup:restore <file> [--yes]
+ *   php bin/slate backup:create [--files|--package] [--note=…] | backup:list | backup:restore <set> [--files|--all] [--yes]
+ *        backup:import <file|url> [--restore] [--yes] | backup:link <package>   move a site between Slate installs
  *   php bin/slate version
  *
  * Modules add their own commands with the "cli_commands" filter:
@@ -173,7 +174,12 @@ switch ($cmd) {
         exit($failed ? 1 : 0);
 
     case 'backup:create':
-        $r = \Slate\Backup::create(!empty($opts['files']));
+        if (!empty($opts['package'])) {
+            $r = \Slate\Backup::createPackage();
+            $r['files'] = isset($r['file']) ? [$r['file']] : [];
+        } else {
+            $r = \Slate\Backup::create(!empty($opts['files']), is_string($opts['note'] ?? null) ? $opts['note'] : '');
+        }
         if (!$r['ok']) {
             $fail($r['error']);
         }
@@ -184,23 +190,49 @@ switch ($cmd) {
         break;
 
     case 'backup:list':
-        foreach (\Slate\Backup::list() as $b) {
-            $out(sprintf('%-40s %-9s %10s  %s', $b['name'], $b['kind'], format_bytes($b['size']), gmdate('Y-m-d H:i', $b['time'])));
+        foreach (\Slate\Backup::sets() as $s) {
+            $kinds = implode('+', array_keys(array_filter(['database' => $s['database'], 'files' => $s['files'], 'package' => $s['package']])));
+            $out(sprintf('%-16s %-24s %10s  %s', $s['stamp'], $kinds, format_bytes($s['size']), $s['note']));
         }
         break;
 
+    case 'backup:link':
+        $url = $arg !== '' ? \Slate\Backup::transferLink(basename($arg)) : null;
+        $url ? $out("✓ Transfer link (24 hours): $url") : $fail('Usage: php bin/slate backup:link site-YYYYmmdd-His-full.zip (make one with backup:create --package)');
+        break;
+
+    case 'backup:import':
+        if ($arg === '') {
+            $fail('Usage: php bin/slate backup:import <file.zip|file.sql.gz|https://…> [--restore] [--yes]');
+        }
+        $r = preg_match('#^https?://#i', $arg) ? \Slate\Backup::fetch($arg)
+            : (is_file($arg) ? \Slate\Backup::import($arg, basename($arg), false) : ['ok' => false, 'error' => "File not found: $arg"]);
+        if (!$r['ok']) {
+            $fail($r['error']);
+        }
+        $out("✓ Stored as {$r['name']}");
+        if (empty($opts['restore'])) {
+            $out("  Restore it with: php bin/slate backup:restore {$r['stamp']} --all");
+            break;
+        }
+        $arg = $r['stamp'];
+        $opts['all'] = true;
+        // fall through to restore
     case 'backup:restore':
         if ($arg === '') {
-            $fail('Usage: php bin/slate backup:restore site-YYYYmmdd-His-db.sql.gz [--yes]');
+            $fail('Usage: php bin/slate backup:restore <YYYYmmdd-His|file> [--files|--all] [--yes]');
         }
+        $mode = !empty($opts['all']) ? 'all' : (!empty($opts['files']) ? 'files' : 'database');
         if (empty($opts['yes'])) {
-            fwrite(STDOUT, "This replaces the whole database with $arg (a safety backup is made first). Type RESTORE to continue: ");
+            fwrite(STDOUT, "This replaces the site's " . ['database' => 'database', 'files' => 'files', 'all' => 'database and files'][$mode]
+                . " with backup $arg (a safety backup is made first). Type RESTORE to continue: ");
             if (trim((string)fgets(STDIN)) !== 'RESTORE') {
                 $fail('Cancelled.');
             }
         }
-        $r = \Slate\Backup::restoreDatabase(basename($arg));
-        $r['ok'] ? $out("✓ Restored {$r['statements']} statements. Safety backup: {$r['safety']}") : $fail($r['error']);
+        $r = \Slate\Backup::restore(basename($arg), $mode);
+        $r['ok'] ? $out('✓ ' . (!empty($r['migrated']) ? 'Migrated' : 'Restored') . (isset($r['statements']) ? " {$r['statements']} statements" : '')
+            . (isset($r['files']) ? " · {$r['files']} files" : '') . ". Safety backup: {$r['safety']}" . (isset($r['warning']) ? "\n! {$r['warning']}" : '')) : $fail($r['error']);
         break;
 
     case 'integrity:check':
@@ -286,5 +318,5 @@ switch ($cmd) {
         foreach ($commands as $name => $c) {
             $extra .= sprintf("\n  php bin/slate %-58s %s", $name, (string)($c[0] ?? ''));
         }
-        $out("Slate CLI\n\n  php bin/slate cache:clear                                              Clear the page cache\n  php bin/slate module:list | module:make <slug> | module:install <url|zip> | module:activate <slug>\n  php bin/slate module:deactivate <slug> | module:update <slug> | module:check <slug> | module:delete <slug>\n  php bin/slate module:export <slug> [--to=file.zip]                     Package a module for reuse\n  php bin/slate safe-mode:on | safe-mode:off                             Start without modules\n  php bin/slate cron [--force] [--verbose]                               Run scheduled tasks (server crontab)\n  php bin/slate backup:create [--files] | backup:list | backup:restore <file>\n  php bin/slate admin:url [slug] | admin:host <host|off> | admin:ips \"<ips>|off\"   Dashboard access\n  php bin/slate integrity:check | integrity:trust [path]                File tampering check\n  php bin/slate version" . ($extra !== '' ? "\n\nFrom modules:$extra" : ''));
+        $out("Slate CLI\n\n  php bin/slate cache:clear                                              Clear the page cache\n  php bin/slate module:list | module:make <slug> | module:install <url|zip> | module:activate <slug>\n  php bin/slate module:deactivate <slug> | module:update <slug> | module:check <slug> | module:delete <slug>\n  php bin/slate module:export <slug> [--to=file.zip]                     Package a module for reuse\n  php bin/slate safe-mode:on | safe-mode:off                             Start without modules\n  php bin/slate cron [--force] [--verbose]                               Run scheduled tasks (server crontab)\n  php bin/slate backup:create [--files|--package] | backup:list | backup:restore <set> [--files|--all]\n  php bin/slate backup:import <file|url> [--restore] | backup:link <package>   Move a site between Slate installs\n  php bin/slate admin:url [slug] | admin:host <host|off> | admin:ips \"<ips>|off\"   Dashboard access\n  php bin/slate integrity:check | integrity:trust [path]                File tampering check\n  php bin/slate version" . ($extra !== '' ? "\n\nFrom modules:$extra" : ''));
 }

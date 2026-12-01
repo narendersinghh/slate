@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased: restore and migrate from the dashboard, official modules out of the box
+- **Restore any backup from the dashboard** (Settings → System → Backups & migration): database only, files only or
+  both. A safety backup of the current site is made first, so every restore can be undone from the same list.
+  Backups are grouped by time, can carry a label and be uploaded from your computer.
+- **Migrate a whole site between Slate installs**: *Migration package* makes one file with the database and files;
+  *Transfer link* gives a secret 24-hour link the new site downloads it from (server to server, no size limit from
+  uploads). Links are rewritten to the new address, a different table prefix is handled, and encrypted settings
+  (API keys, two-factor) keep working. CLI: `backup:create --package`, `backup:link`, `backup:import <file|url> --restore`,
+  `backup:restore <set> [--files|--all]`.
+- **Official Slate modules listed automatically**: the Modules screen shows the modules of
+  [slate-modules](https://github.com/narendersinghh/slate-modules) on a new site, with one-click *Install & activate*.
+  The official registry is always included (switch off with `'modules_official' => false` in config.php) and a copy
+  ships with Slate, so the list shows even when GitHub cannot be reached.
+
 ## 0.18.0: edit everything on the page, Goraiya everywhere, safer and more automatic
 - **Templates editable on the page**: the fixed texts, buttons and images of a template can be changed right on
   the page. Page-specific designs (Home, Leaders) say "This page's design"; shared templates show how many pages a

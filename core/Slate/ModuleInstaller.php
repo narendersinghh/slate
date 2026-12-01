@@ -18,6 +18,8 @@ namespace Slate;
 final class ModuleInstaller
 {
     public const DEFAULT_REGISTRY = 'https://raw.githubusercontent.com/narendersinghh/slate-modules/main/registry.json';
+    /** Copy of the official registry shipped with Slate: the official modules are listed even before (or without) a network fetch. */
+    public const BUNDLED_REGISTRY = SLATE_ROOT . '/core/registry.json';
     private const MAX_ZIP = 60 * 1024 * 1024;
     private const MAX_UNPACKED = 200 * 1024 * 1024;
     private const MAX_ENTRIES = 10000;
@@ -363,7 +365,8 @@ final class ModuleInstaller
     public static function registries(): array
     {
         $raw = (string)Options::get('module_registries', self::DEFAULT_REGISTRY);
-        $urls = [];
+        // The official Slate modules are always listed, unless config.php says 'modules_official' => false.
+        $urls = defined('SLATE_CONFIG') && (SLATE_CONFIG['modules_official'] ?? true) === false ? [] : [self::DEFAULT_REGISTRY];
         foreach (preg_split('/\s+/', $raw) ?: [] as $u) {
             if (preg_match('#^https?://#i', $u)) {
                 $urls[] = $u;
@@ -442,9 +445,13 @@ final class ModuleInstaller
             $error = 'Not a module registry (expected {"modules": [...]})';
         }
         if ($error) {
-            // Keep serving the last good copy, retry in 30 minutes.
+            // Keep serving the last good copy (or the bundled official list), retry in 30 minutes.
             $data = is_array($c) ? (array)($c['data'] ?? []) : [];
-            Options::set($key, ['time' => time() - self::REGISTRY_TTL + 1800, 'data' => $data, 'error' => $error], false);
+            if (!$data && $url === self::DEFAULT_REGISTRY) {
+                $data = (array)json_decode((string)@file_get_contents(self::BUNDLED_REGISTRY), true);
+                $error = null;
+            }
+            Options::set($key, ['time' => time() - self::REGISTRY_TTL + 1800, 'data' => $data] + ($error ? ['error' => $error] : []), false);
             return $data;
         }
         Options::set($key, ['time' => time(), 'data' => $data], false);

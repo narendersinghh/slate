@@ -89,7 +89,8 @@ final class HtmlPages
         if ($body) {
             self::rewriteNode($body, $rewrite);
         }
-        $data = ['head' => trim($head), 'body' => $body ? self::inner($doc, $body) : '', 'html_attrs' => $htmlAttrs, 'body_attrs' => $bodyAttrs,
+        // Component placements (data-component) get their component's markup before ids are given (Components.php).
+        $data = ['head' => trim($head), 'body' => $body ? Components::materialize(self::inner($doc, $body)) : '', 'html_attrs' => $htmlAttrs, 'body_attrs' => $bodyAttrs,
             'source' => $source, 'next' => 1, 'v' => 1];
         $data = self::annotate($data);
         return ['title' => $title, 'description' => $description, 'data' => $data];
@@ -106,7 +107,8 @@ final class HtmlPages
             if (!$el instanceof \DOMElement || $el->hasAttribute('data-se-loop') || self::insideLoop($el)) {
                 continue;
             }
-            if (self::isLoop($el)) {
+            $zone = Components::zone($el); // inside a component placement only list slots repeat
+            if ($zone === 'slot:list' || ($zone !== 'design' && !str_starts_with($zone, 'slot:') && self::isLoop($el))) {
                 $el->setAttribute('data-se-loop', 'l' . $next++);
                 foreach ($el->childNodes as $c) {
                     if ($c instanceof \DOMElement) {
@@ -124,6 +126,8 @@ final class HtmlPages
                 || ($tag === 'i' && preg_match('/\b(fa|fas|far|fab|bi|icon|material-icons)\b/', $el->getAttribute('class')))
                 || (in_array($tag, self::TEXT_TAGS, true) && self::hasOwnText($el))
                 || ($tag === 'div' && self::hasOwnText($el) && !self::hasBlockChild($el));
+            $zone = Components::zone($el); // a placement's parts outside its slots come from the component: no id
+            $editable = $zone !== 'design' && ($editable || in_array($zone, ['slot:text', 'slot:link', 'slot:image'], true));
             if ($editable && !self::insideSvg($el)) {
                 $el->setAttribute('data-se', 'e' . $next++);
             }
@@ -267,7 +271,7 @@ final class HtmlPages
     public static function render(array $post, array $ctx): string
     {
         $d = (array)self::data($post);
-        $body = self::designBody($d, Templates::render((string)($d['body'] ?? ''), $ctx));
+        $body = self::designBody($d, Templates::render(Components::forPage((string)($d['body'] ?? '')), $ctx));
         self::$rendering = true;
         self::$served = true;
         ob_start();
@@ -275,6 +279,7 @@ final class HtmlPages
             . '<meta name="viewport" content="width=device-width, initial-scale=1">';
         slate_head();
         echo self::designHead($d);
+        echo Components::styles();
         if (class_exists(PageEditor::class) && PageEditor::enabledFor($post)) {
             echo PageEditor::assets($post);
         }

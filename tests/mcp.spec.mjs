@@ -85,11 +85,13 @@ test('discover: initialize, tools, prompt, resource, capabilities', async ({ req
   expect(init.result.capabilities.prompts).toBeTruthy();
   expect(init.result.capabilities.resources).toBeTruthy();
   expect(init.result.instructions).toContain('build_site');
+  expect(init.result.instructions).toContain('plan_site');
 
   const list = await rpc(request, keys.write, 'tools/list');
   const names = list.result.tools.map((t) => t.name);
   for (const n of ['get_site', 'create_content', 'write_page', 'update_design_system', 'save_post_type', 'save_taxonomy', 'save_field_group',
-    'save_template', 'save_menu', 'set_seo_defaults', 'set_schema_mapping', 'add_redirects', 'get_settings', 'list_modules', 'edit_page']) {
+    'save_template', 'save_menu', 'set_seo_defaults', 'set_schema_mapping', 'add_redirects', 'get_settings', 'list_modules', 'edit_page',
+    'plan_site', 'save_site_plan', 'audit_design_system']) {
     expect(names, n).toContain(n);
   }
   for (const t of list.result.tools) {
@@ -102,6 +104,8 @@ test('discover: initialize, tools, prompt, resource, capabilities', async ({ req
   const prompt = await rpc(request, keys.write, 'prompts/get', { name: 'build_site', arguments: { brief: 'A garden studio' } });
   const guide = prompt.result.messages[0].content.text;
   expect(guide).toContain('Design system first');
+  expect(guide).toContain('Plan before building');
+  expect(guide.indexOf('plan_site')).toBeLessThan(guide.indexOf('update_design_system'));
   expect(guide).toContain('A garden studio');
   const res = await rpc(request, keys.write, 'resources/read', { uri: 'slate://guide/build-site' });
   expect(res.result.contents[0].text).toContain('How to build a site with Slate');
@@ -118,6 +122,60 @@ test('discover: initialize, tools, prompt, resource, capabilities', async ({ req
   expect(site.you.tools).toContain('save_template');
   expect(site.menu_locations.map((l) => l.location)).toContain('footer');
   made.formsActive = site.modules.some((m) => m.slug === 'slate-forms');
+  expect(site.site_plan).toBeTruthy();
+  expect(caps.groups.Planning.map((t) => t.tool)).toEqual(expect.arrayContaining(['plan_site', 'save_site_plan']));
+});
+
+test('plan: plan_site, save_site_plan and audit_design_system', async ({ request }) => {
+  // The plan skeleton: build order, checklist, a type scale from base and ratio, recommended classes with CSS.
+  const plan = await ok(request, 'plan_site', { brief: `Garden studio ${rid}`, base_size: 17, ratio: 1.25 });
+  expect(Object.keys(plan.order)).toEqual(['plan', 'design_system', 'content_model', 'templates', 'pages', 'launch']);
+  expect(plan.checklist.design_system.status).toMatch(/^(todo|partial|done)$/);
+  expect(plan.plan_template.design_system.type_scale.sizes.h1).toBe(52);
+  expect(plan.plan_template.design_system.type_scale.sizes.h6).toBe(17);
+  expect(plan.plan_template.design_system.palette.map((p) => p.role)).toEqual(expect.arrayContaining(['primary', 'text', 'background', 'surface']));
+  expect(plan.plan_template.design_system.starter_classes.find((c) => c.name === 'grid-3').mobile).toContain('1fr');
+  expect(plan.brief).toBe(`Garden studio ${rid}`);
+  made.planBefore = plan.stored_plan;
+
+  // Store a plan, merge a section, read it back; a read-only key cannot store one.
+  const saved = await ok(request, 'save_site_plan', { plan: {
+    brief: `Garden studio ${rid} <script>x</script>`,
+    design_system: { palette: [{ role: 'primary', color: 'brand', value: '#2a7d4f' }], type_scale: { base: 17, ratio: 1.25 } },
+    pages: [{ title: 'Home', sections: ['hero', 'services', 'cta'], classes: ['section', 'container', 'grid-3'] }],
+    steps: { plan: 'done', design_system: 'doing' },
+  }, replace: true });
+  expect(saved.plan.brief).not.toContain('<script>');
+  await ok(request, 'save_site_plan', { plan: { notes: `Decided ${rid}`, steps: { design_system: 'done' } } });
+  const again = await ok(request, 'plan_site');
+  expect(again.stored_plan.brief).toContain(`Garden studio ${rid}`);
+  expect(again.stored_plan.notes).toBe(`Decided ${rid}`);
+  expect(again.stored_plan.steps).toEqual({ plan: 'done', design_system: 'done' });
+  expect(again.checklist.plan.status).toBe('done');
+  const badStep = await tool(request, 'save_site_plan', { plan: { nope: 1 } });
+  expect(badStep.error.message).toMatch(/unknown property/);
+  const ro = await tool(request, 'save_site_plan', { plan: { notes: 'x' } }, keys.read);
+  expect(ro.isError).toBe(true);
+  expect(ro.text).toMatch(/read-only/);
+  expect((await tool(request, 'plan_site', {}, keys.read)).data.order).toBeTruthy();
+
+  // Audit: a duplicated class and a hard-coded palette colour are found; colour roles are stored.
+  await ok(request, 'update_design_system', {
+    colors: [{ id: `plan-${rid}`, name: 'Plan', value: '#2a7d4f', role: 'accent' }],
+    classes: [{ name: `dup-a-${rid}`, css: 'padding:24px;border-radius:12px;color:#2a7d4f;', group: 'cards' }, { name: `dup-b-${rid}`, css: 'padding:24px;border-radius:12px;color:#2a7d4f;' }],
+  });
+  const dsNow = await ok(request, 'get_design_system');
+  expect(dsNow.colors.find((c) => c.id === `plan-${rid}`).role).toBe('accent');
+  expect(dsNow.classes.find((c) => c.name === `dup-a-${rid}`).group).toBe('cards');
+  expect(dsNow.classes.find((c) => c.name === `dup-b-${rid}`).group).toBe('utilities');
+  const audit = await ok(request, 'audit_design_system', { include_pages: false });
+  const msgs = audit.issues.map((i) => i.message).join('\n');
+  expect(msgs).toContain(`.dup-b-${rid} has exactly the same styles as .dup-a-${rid}`);
+  expect(msgs).toContain(`uses #2a7d4f, which is the colour “plan-${rid}”`);
+  expect(audit.issues.every((i) => ['error', 'warning', 'suggestion'].includes(i.severity))).toBe(true);
+  const full = await ok(request, 'audit_design_system');
+  expect(full.stats.designed_pages).toBeGreaterThanOrEqual(0);
+  await ok(request, 'update_design_system', { remove_colors: [`plan-${rid}`], remove_classes: [`dup-a-${rid}`, `dup-b-${rid}`] });
 });
 
 test('build: design system, content model, template, pages, items, menu, SEO, redirect', async ({ request }) => {
@@ -302,6 +360,7 @@ test('safety: read-only key, sensitive settings, no module installs, confirm for
     ['save_menu', { name: 'Nope' }],
     ['update_settings', { values: { site_title: 'Nope' } }],
     ['save_post_type', { slug: 'nope' }],
+    ['save_site_plan', { plan: { notes: 'Nope' } }],
   ]) {
     const r = await tool(request, name, args, keys.read);
     expect(r.isError, name).toBe(true);
@@ -403,5 +462,11 @@ test('clean up through MCP (and check the deletions)', async ({ request }) => {
   }
   if (made.form) {
     await ok(request, 'save_form', { id: made.form.id, status: 'draft' });
+  }
+  // Put the site plan back as it was (an empty plan with replace deletes it).
+  if (made.planBefore !== undefined) {
+    const { updated_at: _u, updated_by: _b, ...before } = made.planBefore || {};
+    const r = await ok(request, 'save_site_plan', { plan: before, replace: true });
+    expect(r.saved).toBe(Boolean(made.planBefore));
   }
 });

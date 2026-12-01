@@ -183,12 +183,13 @@ final class Mcp
         $write = (self::$key['scope'] ?? 'read') === 'write' ? 'read & write' : 'read only';
         return "You manage the Slate CMS website “{$site}” (" . site_url() . "), as user “" . (Auth::user()['display_name'] ?? '') . "” with a $write key.\n"
             . "1. Call get_site first (content types with their fields and taxonomies, templates, menus, the design system, modules, the tools this key may use). For building a whole site read the prompt “build_site” (also the resource " . McpSite::GUIDE_URI . ").\n"
-            . "2. Build in this order: design system (update_design_system), content model (save_post_type, save_taxonomy, save_field_group), templates (save_template), pages (write_page for designed pages, create_content for the rest), content items, menus (save_menu), SEO (set_seo_defaults, set_schema_mapping, add_redirects, update_content seo), forms when the Forms module is active.\n"
-            . "3. Content: list_content / get_content / search, then create_content or update_content. New content is a DRAFT unless you pass publish:true (and the user may publish). Ask the user before publishing. Every update keeps a revision (get_revisions, restore_revision); template changes keep versions (undo_template).\n"
-            . "4. Designed pages: write_page saves a complete HTML document (its own <head> with styles, and <body>) as a page that keeps exactly that design; people then edit texts, images and repeating parts by clicking on the live page (get_page_structure + edit_page do the same). Use the design-system CSS variables from get_site so the page matches the site. Write responsive CSS, real copy, alt text on images.\n"
-            . "5. Images: upload_media_from_url for public URLs; for a file on the user's computer create_media_upload (one-time link for curl) or upload_media (base64, up to 8 MB). Then use the returned url in <img src> with alt text.\n"
-            . "6. Deleting a type, taxonomy, field group, term, template or menu needs confirm:true; ask the user first.\n"
-            . "7. New features: check list_available_modules first (install_module), otherwise write a module (prompt “create_module”, get_module_guide, create_module). Call create_backup before big changes.\n"
+            . "2. Plan before you build: call plan_site (what exists, what is missing, the plan stored by earlier sessions, a plan template). Agree with the user a design-system plan (colour palette with roles; type scale for h1-h6, body, small and button with phone sizes; spacing and section rhythm; radius and shadows; container and breakpoints; global classes such as buttons, eyebrow, cards, icon boxes, grids, section variants, stats), then the content model, templates, reusable sections and pages; store it with save_site_plan and update its steps as you go.\n"
+            . "3. Build in this order: design system (update_design_system: colours with roles, fonts, type scale, layout, variables, global classes; then audit_design_system), content model (save_post_type, save_taxonomy, save_field_group), templates and reusable parts (save_template; reusable components and popups too if your tool list has list_components/save_component or list_popups/save_popup), pages (write_page for designed pages, create_content for the rest), content items, menus (save_menu), SEO (set_seo_defaults, set_schema_mapping, add_redirects, update_content seo), forms when the Forms module is active. Pages use the global classes and var(--…) variables; page-level CSS only for one-off layout, never for colours, fonts or sizes the design system defines. Run audit_design_system again at the end.\n"
+            . "4. Content: list_content / get_content / search, then create_content or update_content. New content is a DRAFT unless you pass publish:true (and the user may publish). Ask the user before publishing. Every update keeps a revision (get_revisions, restore_revision); template changes keep versions (undo_template).\n"
+            . "5. Designed pages: write_page saves a complete HTML document (its own <head> with styles, and <body>) as a page that keeps exactly that design; people then edit texts, images and repeating parts by clicking on the live page (get_page_structure + edit_page do the same). Build it from the global classes (.container, .section, .btn, .eyebrow, .card …) and the design-system CSS variables from get_site so the page matches the site. Write responsive CSS, real copy, alt text on images.\n"
+            . "6. Images: upload_media_from_url for public URLs; for a file on the user's computer create_media_upload (one-time link for curl) or upload_media (base64, up to 8 MB). Then use the returned url in <img src> with alt text.\n"
+            . "7. Deleting a type, taxonomy, field group, term, template or menu needs confirm:true; ask the user first.\n"
+            . "8. New features: check list_available_modules first (install_module), otherwise write a module (prompt “create_module”, get_module_guide, create_module). Call create_backup before big changes.\n"
             . "Template tags work in designs and templates: {{site.name}}, {{title}}, {{{content}}}, {{field:name}}, {{menu:primary}}, {{form:slug}}, {{#query type=\"post\" limit=\"3\"}}<a href=\"{{url}}\">{{title}}</a>{{/query}}.";
     }
 
@@ -338,8 +339,9 @@ final class Mcp
         $designHelp = 'Create or replace a page that keeps its own design: pass a complete HTML document (<!doctype html><html><head>…styles…</head><body>…</body></html>). '
             . 'Visitors get exactly that page (with Slate\'s SEO tags); texts, images, icons and repeating groups (card lists, sliders) become click-to-edit on the live page. '
             . 'Pass id to replace an existing item\'s page, or title (and type, default "page") to create a new draft. Always saves a revision first; the item stays a draft unless publish:true. '
-            . 'Rules: put CSS in <style> in the head (or <link> to public https stylesheets/fonts), make it responsive, use the design-system CSS variables from get_site '
-            . '(var(--color-primary), var(--font-heading), …) so it matches the site, real copy (no lorem ipsum), alt text on images. Scripts are kept only for users allowed to use unfiltered HTML. '
+            . 'Rules: put CSS in <style> in the head (or <link> to public https stylesheets/fonts), make it responsive, use the global classes (.container, .section, .btn, .eyebrow and the ones in get_site) '
+            . 'and the design-system CSS variables (var(--color-primary), var(--font-heading), var(--fs-h2), …) so it matches the site; keep page CSS to one-off layout (no hard-coded brand colours, fonts or sizes: add a missing reusable style with update_design_system instead). '
+            . 'Real copy (no lorem ipsum), alt text on images. Scripts are kept only for users allowed to use unfiltered HTML. '
             . 'Images: upload_media_from_url first, then <img src="URL" alt="…">. Template tags work for live content: {{site.name}}, {{title}}, {{#query type="post" limit="3"}}<a href="{{url}}">{{title}}</a>{{/query}}.';
         $tools = [
             'get_site' => ['title' => 'Site overview', 'annotations' => $ro,
@@ -420,6 +422,7 @@ final class Mcp
                 'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['id', 'revision_id'], 'properties' => [
                     'id' => $id, 'revision_id' => ['type' => 'integer', 'minimum' => 1]]]],
         ];
+        $tools += McpPlan::tools(); // plan_site, save_site_plan, audit_design_system
         $tools += McpUpload::tools();
         $tools += McpSite::tools();
         $tools += McpModules::tools();
@@ -744,7 +747,7 @@ final class Mcp
                 'terms' => array_map(static fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'slug' => $x['slug'], 'parent_id' => $x['parent_id'] ? (int)$x['parent_id'] : null],
                     array_slice(array_values($all), 0, 200))];
         }
-        $colors = array_map(static fn($c) => ['id' => $c['id'], 'name' => $c['name'] ?? $c['id'], 'value' => $c['value'],
+        $colors = array_map(static fn($c) => ['id' => $c['id'], 'name' => $c['name'] ?? $c['id'], 'value' => $c['value'], 'role' => SitePlan::colorRole($c) ?: null,
             'css_variable' => "var(--color-{$c['id']})", 'classes' => [".text-{$c['id']}", ".bg-{$c['id']}"]], $ds['colors']);
         $typeScale = [];
         foreach ($ds['type'] as $k => $t) {
@@ -772,7 +775,7 @@ final class Mcp
                     'responsive' => "Use @media (max-width:{$ds['layout']['bp_tablet']}px) and @media (max-width:{$ds['layout']['bp_mobile']}px); --gutter and --section-space switch to the mobile values below {$ds['layout']['bp_mobile']}px.",
                     'variables' => ['var(--container)', 'var(--gutter)', 'var(--gutter-mobile)', 'var(--radius)', 'var(--radius-button)', 'var(--section-space)',
                         'var(--section-space-mobile)', 'var(--bp-tablet)', 'var(--bp-mobile)']],
-                'classes' => array_map(static fn($c) => ['class' => $c['name'], 'selector' => '.' . $c['name'], 'css' => str_replace("\n", '', (string)$c['css'])]
+                'classes' => array_map(static fn($c) => ['class' => $c['name'], 'selector' => '.' . $c['name'], 'group' => DesignSystem::classGroup($c), 'css' => str_replace("\n", '', (string)$c['css'])]
                     + array_filter(['tablet' => str_replace("\n", '', (string)($c['tablet'] ?? '')), 'mobile' => str_replace("\n", '', (string)($c['mobile'] ?? ''))], 'strlen'), $ds['classes']),
                 'page_structure' => '<section class="section"><div class="container"><p class="eyebrow">Label</p><h2>Heading</h2><p>Text</p><a class="btn" href="/contact/">Action</a></div></section>',
             ],

@@ -80,6 +80,8 @@ final class SitePlan
 
     public static function get(): ?array
     {
+        // Stored with autoload = 0 (not needed on page views): Options only reads such options when registered as lazy.
+        Options::lazy(self::OPTION);
         $p = Options::get(self::OPTION);
         return is_array($p) && $p ? $p : null;
     }

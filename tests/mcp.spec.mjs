@@ -69,13 +69,13 @@ async function visit(request, url) {
 
 test('setup: switch the MCP server on and create a read & write and a read-only key', async ({ page }) => {
   await login(page);
-  await page.goto(`${BASE}/admin/settings/integrations/mcp`);
-  const box = page.locator('input[type=checkbox][name="s[mcp_enabled]"]');
-  if (!(await box.isChecked())) {
-    await box.setChecked(true, { force: true });
-    await page.click('.save-bar button[type=submit]');
-    await expect(page.locator('input[type=checkbox][name="s[mcp_enabled]"]')).toBeChecked();
+  // The switch lives on AI › Connect AI apps (/admin/connect-ai redirects there).
+  await page.goto(`${BASE}/admin/connect-ai`);
+  const turnOn = page.locator('button[type=submit][name=enabled][value="1"]');
+  if (await turnOn.count()) {
+    await turnOn.click();
   }
+  await expect(page.locator('button[type=submit][name=enabled][value="0"]')).toHaveCount(1);
   keys.write = await createKey(page, `E2E MCP write ${rid}`, 'write');
   keys.read = await createKey(page, `E2E MCP read ${rid}`, 'read');
 });

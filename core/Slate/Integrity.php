@@ -252,7 +252,9 @@ final class Integrity
                 }
             }
         }
-        return 'v' . SLATE_VERSION;
+        Options::lazy('update_commit');
+        $c = (string)Options::get('update_commit', ''); // installed by the updater from a commit (Beta) or a release
+        return preg_match('/^[0-9a-f]{40}$/', $c) ? $c : 'v' . SLATE_VERSION;
     }
 
     /** Email administrators when the set of problems changed since the last alert. */

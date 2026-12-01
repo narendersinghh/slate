@@ -10,8 +10,9 @@ use Slate\Session;
 $user = Auth::user();
 $current = '/' . trim((string)preg_replace('#^' . preg_quote(admin_url(), '#') . '#', '', parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? ''), '/');
 $is = static fn(string $prefix): bool => $prefix === '/' ? $current === '/' : str_starts_with($current . '/', rtrim($prefix, '/') . '/');
-$update = Auth::can('manage_updates') ? Options::get('update_info') : null;
-$hasUpdate = is_array($update) && version_compare($update['latest'] ?? '0', SLATE_VERSION, '>');
+$update = Auth::can('manage_updates') ? \Slate\Updater::info() : null;
+$hasUpdate = $update && \Slate\Updater::available($update);
+$updateLabel = $hasUpdate ? \Slate\Updater::label($update) : '';
 $flashes = Session::takeFlash();
 $navItem = static function (string $href, string $iconName, string $label, bool $active, string $extra = '') {
     return '<a class="nav-link' . ($active ? ' active' : '') . '" href="' . e($href) . '"' . ($active ? ' aria-current="page"' : '') . '>'
@@ -175,7 +176,7 @@ window.SLATE = <?= json_encode([
     </nav>
     <div class="sidebar-foot">
       <span>Slate <?= e(SLATE_VERSION) ?></span>
-      <?php if ($hasUpdate): ?><a href="<?= e(admin_url('settings/system/updates')) ?>" class="pill pill-accent">Update <?= e($update['latest']) ?></a><?php endif; ?>
+      <?php if ($hasUpdate): ?><a href="<?= e(admin_url('settings/system/updates')) ?>" class="pill pill-accent">Update <?= e($updateLabel) ?></a><?php endif; ?>
     </div>
   </aside>
   <div class="sidebar-backdrop" data-action="close-nav"></div>
@@ -231,6 +232,15 @@ window.SLATE = <?= json_encode([
     </header>
 
     <main id="main" class="main">
+      <?php if ($hasUpdate && !str_starts_with($current, '/settings/system/updates')): ?>
+      <div class="update-notice" data-update-notice="<?= e($updateLabel) ?>" hidden><?= icon('download', 17) ?>
+        <div><strong>Slate <?= e($updateLabel) ?> is available<?= ($update['channel'] ?? '') === 'beta' ? ' (Beta)' : '' ?>.</strong> <span class="muted">You are on <?= e(SLATE_VERSION) ?>. Nothing changes until you update.</span></div>
+        <form method="post" action="<?= e(admin_url('system/updates/install')) ?>" data-busy="Updating Slate…"><?= csrf_field() ?>
+          <button class="btn btn-sm btn-primary" data-confirm="Update Slate to <?= e($updateLabel) ?> now? A backup of the current core is made first."><?= icon('download', 14) ?> Update now</button></form>
+        <a class="btn btn-sm btn-ghost" href="<?= e(admin_url('settings/system/updates')) ?>">What's new</a>
+        <button type="button" class="icon-btn" data-update-dismiss aria-label="Hide until the next update" title="Hide until the next update"><?= icon('x', 15) ?></button></div>
+      <script>(function(){var n=document.querySelector('[data-update-notice]'),k='slate_upd_hide',v=n.dataset.updateNotice;try{if(localStorage.getItem(k)===v)return}catch(e){}n.hidden=false;n.querySelector('[data-update-dismiss]').onclick=function(){n.remove();try{localStorage.setItem(k,v)}catch(e){}}})();</script>
+      <?php endif; ?>
       <?= $__content ?>
     </main>
   </div>

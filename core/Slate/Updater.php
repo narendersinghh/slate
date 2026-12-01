@@ -4,16 +4,21 @@ declare(strict_types=1);
 namespace Slate;
 
 /**
- * Core updates from GitHub Releases (Settings → System → Updates).
- * - Reads releases of the configured repo (default narendersinghh/slate)
- * - Downloads the release zip (asset "slate.zip" if attached, otherwise the source zipball)
+ * Core updates from GitHub (Settings → System → Updates), installed only when someone clicks Update.
+ * Two channels:
+ *  - Release (stable): published GitHub Releases (or the highest version tag) of the configured repo;
+ *  - Beta: every new commit on the configured branch (default main).
+ * - Checks run in the background (every 6 hours, Scheduled tasks) and show a notice in the dashboard; nothing installs by itself
+ * - Downloads the release zip (asset "slate.zip" if attached), or the commit's source zip for Beta
  * - Backs up the current core to content/backups, then replaces core files
  * - Never touches config.php, content/ (uploads, cache, db), modules/ or custom themes
+ * - A site installed with `git clone` is disconnected from Git on its first update, so only the dashboard updates it
  */
 final class Updater
 {
     /** Paths replaced during an update. */
-    public const CORE_PATHS = ['core', 'admin', 'docs', 'themes/default', 'index.php', 'config.sample.php', 'README.md', 'CHANGELOG.md', 'nginx.conf.example'];
+    public const CORE_PATHS = ['core', 'admin', 'bin', 'docs', 'themes/default', 'themes/wp-mirror', 'index.php', 'config.sample.php', 'README.md', 'CHANGELOG.md', 'nginx.conf.example'];
+    public const CHECK_EVERY = 21600;
 
     private static function headers(): array
     {
@@ -31,53 +36,165 @@ final class Updater
         return preg_match('#^[\w.-]+/[\w.-]+$#', $repo) ? $repo : 'narendersinghh/slate';
     }
 
-    /** True when this install is a Git checkout (e.g. Hostinger Git deploy): updates arrive via `git pull`. */
+    public static function channel(): string
+    {
+        return Options::get('update_channel', 'stable') === 'beta' ? 'beta' : 'stable';
+    }
+
+    public static function branch(): string
+    {
+        $b = trim((string)Options::get('update_branch', 'main'));
+        return preg_match('#^[\w./-]{1,100}$#', $b) ? $b : 'main';
+    }
+
+    /** True when this install is still a Git checkout (e.g. cloned by a hosting panel). Its first update disconnects it. */
     public static function isGitDeploy(): bool
     {
         return is_dir(SLATE_ROOT . '/.git') || is_file(SLATE_ROOT . '/.git');
     }
 
-    /** @return array{ok:bool, error?:string, current:string, latest?:string, available?:bool, notes?:string, url?:string, published?:string, zip?:string} */
+    /** Commit the installed code was built from ('' when unknown, e.g. a release zip installed by hand). */
+    public static function installedCommit(): string
+    {
+        $ref = self::isGitDeploy() ? Integrity::installedRef() : '';
+        if (preg_match('/^[0-9a-f]{40}$/', $ref)) {
+            return $ref;
+        }
+        Options::lazy('update_commit');
+        $c = (string)Options::get('update_commit', '');
+        return preg_match('/^[0-9a-f]{40}$/', $c) ? $c : '';
+    }
+
+    /** Is the update described by $info (from check() or the stored update_info) newer than what runs here? */
+    public static function available(?array $info = null): bool
+    {
+        $info ??= self::info();
+        if (!is_array($info) || empty($info['ok']) || ($info['channel'] ?? 'stable') !== self::channel()) {
+            return false;
+        }
+        if (($info['channel'] ?? 'stable') === 'beta') {
+            return !empty($info['commit']) && $info['commit'] !== self::installedCommit();
+        }
+        return version_compare((string)($info['latest'] ?? '0'), SLATE_VERSION, '>');
+    }
+
+    /** Last check result (no network). */
+    public static function info(): ?array
+    {
+        Options::lazy('update_info');
+        $i = Options::get('update_info');
+        return is_array($i) ? $i : null;
+    }
+
+    /** Short label of an update: "0.19.0" or "0.18.0 · af1c485". */
+    public static function label(array $info): string
+    {
+        return ($info['channel'] ?? '') === 'beta' ? ($info['latest'] ?? '') . ' · ' . substr((string)($info['commit'] ?? ''), 0, 7) : (string)($info['latest'] ?? '');
+    }
+
+    /** Scheduled task: look for updates, never install. */
+    public static function cron(): void
+    {
+        if (Options::get('update_auto_check', true)) {
+            self::check(true);
+        }
+    }
+
+    /** @return array{ok:bool, error?:string, current:string, latest?:string, available?:bool, notes?:string, url?:string, published?:string, zip?:string, channel?:string, commit?:string} */
     public static function check(bool $force = false): array
     {
-        $cached = Options::get('update_info');
-        if (!$force && is_array($cached) && time() - (int)($cached['checked_at'] ?? 0) < 43200) {
-            $cached['available'] = version_compare($cached['latest'] ?? '0', SLATE_VERSION, '>');
-            return $cached + ['current' => SLATE_VERSION];
+        $cached = self::info();
+        $channel = self::channel();
+        if (!$force && $cached && ($cached['channel'] ?? 'stable') === $channel && time() - (int)($cached['checked_at'] ?? 0) < self::CHECK_EVERY) {
+            return $cached + ['current' => SLATE_VERSION, 'available' => self::available($cached)];
         }
-        $beta = Options::get('update_channel') === 'beta';
-        $r = Http::json('GET', 'https://api.github.com/repos/' . self::repo() . '/releases?per_page=10', self::headers(), null, 20);
+        $info = $channel === 'beta' ? self::checkBeta() : self::checkRelease();
+        if (!$info['ok']) {
+            return $info + ['current' => SLATE_VERSION];
+        }
+        $info += ['channel' => $channel, 'checked_at' => time()];
+        $was = $cached && self::available($cached) ? self::label($cached) : '';
+        Options::set('update_info', $info, false);
+        $now = self::available($info);
+        if ($now && $was !== self::label($info)) {
+            log_activity('core_update_available', self::label($info));
+            Hooks::action('core_update_available', $info);
+        }
+        return $info + ['current' => SLATE_VERSION, 'available' => $now];
+    }
+
+    private static function api(string $path): array
+    {
+        $r = Http::json('GET', 'https://api.github.com/repos/' . self::repo() . $path, self::headers(), null, 20);
         if ($r['error'] || $r['status'] !== 200 || !is_array($r['json'])) {
-            $msg = $r['error'] ?: ($r['json']['message'] ?? 'HTTP ' . $r['status']);
-            return ['ok' => false, 'error' => 'Could not reach GitHub: ' . $msg, 'current' => SLATE_VERSION];
+            return ['error' => 'Could not reach GitHub: ' . ($r['error'] ?: ($r['json']['message'] ?? 'HTTP ' . $r['status']))];
+        }
+        return $r['json'];
+    }
+
+    /** Beta: the newest commit of the branch, with the commits since the installed one as notes. */
+    private static function checkBeta(): array
+    {
+        $branch = self::branch();
+        $head = self::api('/commits/' . rawurlencode($branch));
+        if (isset($head['error']) || empty($head['sha'])) {
+            return ['ok' => false, 'error' => $head['error'] ?? "Branch $branch not found in " . self::repo() . '.'];
+        }
+        $sha = (string)$head['sha'];
+        $installed = self::installedCommit();
+        $version = SLATE_VERSION;
+        $boot = Http::request('GET', 'https://api.github.com/repos/' . self::repo() . '/contents/core/bootstrap.php?ref=' . $sha,
+            array_merge(self::headers(), ['Accept: application/vnd.github.raw']), null, 20);
+        if ($boot['status'] === 200 && preg_match("/const SLATE_VERSION = '([^']+)'/", $boot['body'], $m)) {
+            $version = $m[1];
+        }
+        $lines = [];
+        $commits = [];
+        if ($installed !== '' && $installed !== $sha) {
+            $cmp = self::api('/compare/' . $installed . '...' . $sha);
+            $commits = isset($cmp['error']) ? [] : array_reverse((array)($cmp['commits'] ?? []));
+        } elseif ($installed === '') {
+            $list = self::api('/commits?sha=' . rawurlencode($branch) . '&per_page=10');
+            $commits = isset($list['error']) ? [] : $list;
+        }
+        foreach (array_slice($commits, 0, 30) as $c) {
+            $lines[] = '• ' . strtok((string)($c['commit']['message'] ?? ''), "\n") . ' (' . substr((string)($c['sha'] ?? ''), 0, 7) . ')';
+        }
+        return ['ok' => true, 'latest' => $version, 'commit' => $sha, 'name' => "Beta · $branch @ " . substr($sha, 0, 7),
+            'notes' => $lines ? implode("\n", $lines) : strtok((string)($head['commit']['message'] ?? ''), "\n"),
+            'url' => $installed !== '' && $installed !== $sha ? 'https://github.com/' . self::repo() . "/compare/$installed...$sha" : (string)($head['html_url'] ?? ''),
+            'published' => (string)($head['commit']['committer']['date'] ?? ''), 'zip' => 'https://api.github.com/repos/' . self::repo() . '/zipball/' . $sha];
+    }
+
+    /** Release: the newest published release (or version tag). */
+    private static function checkRelease(): array
+    {
+        $rels = self::api('/releases?per_page=10');
+        if (isset($rels['error'])) {
+            return ['ok' => false, 'error' => $rels['error']];
         }
         $release = null;
-        foreach ($r['json'] as $rel) {
-            if (!empty($rel['draft']) || (!$beta && !empty($rel['prerelease']))) {
-                continue;
+        foreach ($rels as $rel) {
+            if (empty($rel['draft']) && empty($rel['prerelease'])) {
+                $release = $rel;
+                break;
             }
-            $release = $rel;
-            break;
         }
         if (!$release) {
             // No published release: fall back to the highest semantic-version tag.
-            $tags = Http::json('GET', 'https://api.github.com/repos/' . self::repo() . '/tags?per_page=50', self::headers(), null, 20);
+            $tags = self::api('/tags?per_page=50');
             $best = null;
-            foreach (is_array($tags['json']) ? $tags['json'] : [] as $t) {
+            foreach (isset($tags['error']) ? [] : $tags as $t) {
                 $v = ltrim((string)($t['name'] ?? ''), 'vV');
                 if (preg_match('/^\d+\.\d+\.\d+$/', $v) && ($best === null || version_compare($v, $best['v'], '>'))) {
-                    $best = ['v' => $v, 'zip' => (string)($t['zipball_url'] ?? '')];
+                    $best = ['v' => $v, 'zip' => (string)($t['zipball_url'] ?? ''), 'sha' => (string)($t['commit']['sha'] ?? '')];
                 }
             }
-            if ($best) {
-                $info = ['ok' => true, 'checked_at' => time(), 'latest' => $best['v'], 'name' => 'v' . $best['v'], 'notes' => 'Tagged version ' . $best['v'] . '. See CHANGELOG.md for details.',
-                    'url' => 'https://github.com/' . self::repo() . '/releases/tag/v' . $best['v'], 'published' => '', 'zip' => $best['zip']];
-                Options::set('update_info', $info, false);
-                return $info + ['current' => SLATE_VERSION, 'available' => version_compare($best['v'], SLATE_VERSION, '>')];
+            if (!$best) {
+                return ['ok' => true, 'latest' => SLATE_VERSION, 'notes' => 'No release has been published yet. Switch to Beta to get every new commit.', 'url' => '', 'zip' => '', 'commit' => ''];
             }
-            $info = ['ok' => true, 'checked_at' => time(), 'latest' => SLATE_VERSION, 'notes' => '', 'url' => '', 'zip' => ''];
-            Options::set('update_info', $info, false);
-            return $info + ['current' => SLATE_VERSION, 'available' => false];
+            return ['ok' => true, 'latest' => $best['v'], 'name' => 'v' . $best['v'], 'notes' => 'Tagged version ' . $best['v'] . '. See CHANGELOG.md for details.',
+                'url' => 'https://github.com/' . self::repo() . '/releases/tag/v' . $best['v'], 'published' => '', 'zip' => $best['zip'], 'commit' => $best['sha']];
         }
         $zip = $release['zipball_url'] ?? '';
         foreach ($release['assets'] ?? [] as $asset) {
@@ -85,26 +202,15 @@ final class Updater
                 $zip = $asset['url']; // API asset URL (works for private repos with the token)
             }
         }
-        $info = [
-            'ok' => true,
-            'checked_at' => time(),
-            'latest' => ltrim((string)$release['tag_name'], 'vV'),
-            'name' => $release['name'] ?? $release['tag_name'],
-            'notes' => (string)($release['body'] ?? ''),
-            'url' => (string)($release['html_url'] ?? ''),
-            'published' => (string)($release['published_at'] ?? ''),
-            'zip' => $zip,
-        ];
-        Options::set('update_info', $info, false);
-        return $info + ['current' => SLATE_VERSION, 'available' => version_compare($info['latest'], SLATE_VERSION, '>')];
+        $tag = (string)$release['tag_name'];
+        $c = self::api('/commits/' . rawurlencode($tag));
+        return ['ok' => true, 'latest' => ltrim($tag, 'vV'), 'name' => $release['name'] ?: $tag, 'notes' => (string)($release['body'] ?? ''),
+            'url' => (string)($release['html_url'] ?? ''), 'published' => (string)($release['published_at'] ?? ''), 'zip' => $zip, 'commit' => (string)($c['sha'] ?? '')];
     }
 
-    /** Download and install the latest release. */
+    /** Download and install the update of the chosen channel. Only ever runs when a person asks for it. */
     public static function install(): array
     {
-        if (self::isGitDeploy()) {
-            return ['ok' => false, 'error' => 'This site is deployed from Git. Updates arrive automatically when you push to the deployed branch, so the in-app updater is disabled to avoid conflicts.'];
-        }
         if (!class_exists('ZipArchive')) {
             return ['ok' => false, 'error' => 'The PHP zip extension is required for updates.'];
         }
@@ -112,8 +218,8 @@ final class Updater
         if (!$info['ok']) {
             return $info;
         }
-        if (empty($info['available'])) {
-            return ['ok' => false, 'error' => 'You already run the latest version (' . SLATE_VERSION . ').'];
+        if (empty($info['available']) || empty($info['zip'])) {
+            return ['ok' => false, 'error' => 'You already run the latest ' . (self::channel() === 'beta' ? 'commit' : 'version') . ' (' . SLATE_VERSION . ').'];
         }
         foreach (self::CORE_PATHS as $p) {
             $full = SLATE_ROOT . '/' . $p;
@@ -190,13 +296,37 @@ final class Updater
             return ['ok' => false, 'error' => 'Update failed and was rolled back: ' . $e->getMessage()];
         }
         self::rrmdir($work);
+        $detached = self::detachGit();
+        Options::set('update_commit', (string)($info['commit'] ?? ''), false);
         if (function_exists('opcache_reset')) {
             @opcache_reset();
         }
         Options::delete('update_info');
+        Options::delete('integrity_tree');
         PageCache::clear();
-        log_activity('core_update', SLATE_VERSION . ' to ' . $info['latest']);
-        return ['ok' => true, 'version' => $info['latest'], 'backup' => basename($backup['file'])];
+        log_activity('core_update', SLATE_VERSION . ' to ' . self::label($info) . ' (' . self::channel() . ')');
+        try {
+            Integrity::trust();
+        } catch (\Throwable) {
+        }
+        return ['ok' => true, 'version' => self::label($info), 'backup' => basename($backup['file']), 'detached' => $detached];
+    }
+
+    /**
+     * A Git checkout made by a hosting panel would be overwritten by its next pull, and its .git folder would make the code
+     * look modified. Move it into content/backups (never served) so only the dashboard updates the site from now on.
+     */
+    private static function detachGit(): bool
+    {
+        if (!self::isGitDeploy()) {
+            return false;
+        }
+        $dest = SLATE_CONTENT . '/backups/git-detached-' . gmdate('Ymd-His');
+        if (@rename(SLATE_ROOT . '/.git', $dest)) {
+            log_activity('core_git_detached', basename($dest));
+            return true;
+        }
+        return false;
     }
 
     public static function backup(): array

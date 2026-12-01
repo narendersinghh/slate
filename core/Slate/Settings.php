@@ -303,10 +303,12 @@ final class Settings
             'system' => ['label' => 'System', 'icon' => 'cpu', 'description' => 'Updates, backups, restore & migration, scheduled tasks and maintenance.', 'sections' => [
                 'updates' => ['label' => 'Updates', 'render' => 'updates', 'fields' => [
                     ['key' => 'update_repo', 'type' => 'text', 'label' => 'GitHub repository', 'default' => 'narendersinghh/slate', 'pattern' => '^[\w.-]+/[\w.-]+$'],
-                    ['key' => 'update_channel', 'type' => 'select', 'label' => 'Release channel', 'default' => 'stable',
-                        'options' => ['stable' => 'Stable releases only', 'beta' => 'Include pre-releases']],
+                    ['key' => 'update_channel', 'type' => 'select', 'label' => 'Update channel', 'default' => 'stable',
+                        'options' => ['stable' => 'Release: published versions (recommended)', 'beta' => 'Beta: every new commit'],
+                        'help' => 'Release offers published GitHub releases. Beta offers each new commit on the branch below as soon as it is pushed. Either way nothing installs until you click Update.'],
+                    ['key' => 'update_branch', 'type' => 'text', 'label' => 'Beta branch', 'default' => 'main', 'pattern' => '^[\\w./-]{1,100}$', 'show_if' => 'update_channel=beta'],
                     ['key' => 'update_token', 'type' => 'secret', 'label' => 'GitHub token (private repos only)', 'default' => ''],
-                    ['key' => 'update_auto_check', 'type' => 'toggle', 'label' => 'Check for updates automatically (every 12h)', 'default' => true],
+                    ['key' => 'update_auto_check', 'type' => 'toggle', 'label' => 'Look for updates automatically (every 6 hours) and show a notice', 'default' => true],
                 ]],
                 'backups' => ['label' => 'Backups & migration', 'render' => 'backups', 'render_first' => true, 'fields' => [
                     ['key' => 'backups_schedule', 'type' => 'select', 'label' => 'Automatic backups', 'default' => 'off',

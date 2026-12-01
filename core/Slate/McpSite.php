@@ -92,7 +92,8 @@ final class McpSite
                 . '{"op":"image","id":"e7","src":"https://…/photo.webp","alt":"…"} (or "media": id), {"op":"style","id":"e4","style":{"color":"var(--color-primary)"}}, '
                 . '{"op":"tag","id":"e5","tag":"h2"}, {"op":"remove","id":"e9"}, {"op":"loop","id":"l1","action":"duplicate|remove|move","index":0,"to":2}, '
                 . '{"op":"loop_dynamic","id":"l1","source":{"kind":"posts","type":"post","limit":3,"orderby":"published_at","order":"desc"},"map":{"e20":"title","e21":"excerpt","link:0":"url"}}, '
-                . '{"op":"loop_static","id":"l1"}, {"op":"field","bind":"post:12:title","value":"…"}.'];
+                . '{"op":"loop_static","id":"l1"}, {"op":"field","bind":"post:12:title","value":"…"}, '
+                . '{"op":"loop_component","id":"l1","component":"team-card"} (every item becomes a placement of that item component; "save_as":"team-card" saves the first item as a new one; "component":"" unlinks).'];
         $fieldDef = ['type' => 'object', 'additionalProperties' => false, 'required' => ['name', 'type'], 'properties' => [
             'name' => $str(60, 'Machine name (a-z, 0-9, _), used as {{field:name}} in templates and in fields of create_content.'),
             'label' => $str(200),
@@ -398,6 +399,10 @@ final class McpSite
             . "Responsive, real copy and alt texts. Template tags work inside it ({{#query}} lists of live items, {{form:slug}}). create_content for ordinary pages and items, with fields and terms. "
             . "Everything is a draft until publish:true; ask the user before publishing. Fine-tune with get_page_structure + edit_page. Set the homepage with update_settings "
             . "(front_page: \"page\", front_page_id: <id>).\n"
+            . "   **Components** for anything that repeats across pages (a CTA band, a stats row, testimonial or team cards): save_component with the design and "
+            . "data-slot=\"name\" on the parts that change (texts, images, links), then place it in write_page HTML as <div data-component=\"cta-band\"><h2 data-slot=\"title\">…</h2></div> "
+            . "(or {{component:cta-band}} in templates). Each placement keeps its own slot content (get_page_structure lists them, edit_page edits them) while a design change "
+            . "with save_component updates every page. A card design shared by several repeating groups is a component of kind \"item\" (edit_page op loop_component).\n"
             . "7. **Images.** upload_media_from_url with a descriptive filename and alt text (a file on the user's computer: create_media_upload gives a one-time link for curl, upload_media takes base64 up to 8 MB); use the returned url or id (featured_media_id, image fields).\n"
             . "8. **Menus.** save_menu with items pointing at items (type post, object_id), terms or custom URLs, and a theme location from list_menus (primary, footer).\n"
             . "9. **SEO.** seo on create_content/update_content (title, description, schema_type), set_seo_defaults per type (title template, schema), set_schema_mapping "
@@ -467,6 +472,7 @@ final class McpSite
             'guide' => 'Read the prompt "build_site" or the resource ' . self::GUIDE_URI . ' before building a whole site, and call plan_site first.',
             'site_plan' => ($plan = SitePlan::get()) ? ['saved' => true, 'updated_at' => $plan['updated_at'] ?? null, 'steps' => $plan['steps'] ?? new \stdClass(),
                 'note' => 'A plan agreed earlier: read it with plan_site (stored_plan) and follow it.'] : ['saved' => false, 'note' => 'No plan yet: call plan_site.'],
+            'components' => Auth::can('edit_posts') ? Components::summaries() : [],
         ];
         if (Auth::can('manage_content_model')) {
             $out['templates'] = array_values(array_map(static fn($t) => ['id' => $t['id'], 'name' => $t['name'], 'kind' => $t['kind'], 'target' => $t['target'],
@@ -840,6 +846,7 @@ final class McpSite
         }
         return ['id' => (int)$post['id'], 'title' => $post['title'], 'kind' => $kind, 'updated_at' => Mcp::iso($post['updated_at']),
             'url' => Posts::permalink($post, true), 'elements' => self::elements($body), 'loops' => self::loopsOut(PageEditor::loops($body)),
+            'components' => Components::placements($body),
             'note' => 'Change parts with edit_page using these ids. Repeating groups (loops) can be bound to live content with loop_dynamic (sources: get_content_model).'];
     }
 

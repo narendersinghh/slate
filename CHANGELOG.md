@@ -20,6 +20,13 @@
 - Fix: saving Appearance › Styles from a tab opened earlier no longer reverts what was changed meanwhile elsewhere (an
   AI agent or another tab), such as the content width or a class: only what was changed on the screen is saved and a
   notice names settings changed in both places. An old built-in `.container` rule is never stored again.
+- **Components: reusable sections and loop items** (Design › Components, MCP `list_components`, `get_component`,
+  `save_component`, `undo_component`, `delete_component`): design a section or card once with `data-slot` parts, place
+  it on designed pages (`<div data-component="cta-band">…</div>`) and in templates (`{{component:cta-band}}`), and every
+  page follows a design change while keeping its own texts, links and images (still editable on the live page and with
+  `edit_page`; `get_page_structure` lists the placements). Cards of repeating groups can be shared between pages: the
+  group panel on the page (or the `loop_component` op) saves an item as a loop item component or uses a saved one.
+  Scoped CSS, 20 versions with undo, a "where it is used" list and delete with confirmation.
 - **Content width is exact**: `.container` now makes the content exactly `layout.container` wide (e.g. 1200px) and adds
   the gutter outside it. Before, the 24px side padding was taken out of the width, so content was 48px narrower than
   the setting. Saved sites still using the built-in rule are corrected automatically; edited `.container` rules are

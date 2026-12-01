@@ -11,30 +11,29 @@ import images and pages, and undo changes.
 
 ## Setup
 
-The quickest way: **Connect AI** in the dashboard's top bar (next to Goraiya). It switches the server on, shows the
-address, creates keys with ready-made snippets, sets what agents may do with modules and lists connected apps.
+Everything is on one page: **AI › Connect AI apps** in the sidebar (or **Connect AI** in the top bar, next to Goraiya).
 
-### Apps: paste the address, sign in (OAuth)
+1. Click **Turn on**.
+2. Pick your app and follow its two or three steps:
+   - **Claude** (web, desktop, mobile): Settings › Connectors › Add custom connector › paste the address › Connect.
+   - **ChatGPT**: Settings › Apps & Connectors › Advanced settings › Developer mode, then Create › paste the address, OAuth.
+   - **Claude Code**: `claude mcp add --transport http <name> https://your-site.com/api/mcp`, then `/mcp` › Authenticate.
+   - **Cursor** and **VS Code**: one-click *Add to Cursor* / *Add to VS Code* buttons.
+   - **Any other app**: add a remote MCP server with the address; sign in, or create a key if it asks for a header.
+3. The app opens Slate's sign-in page: sign in and click **Allow access** (choose *Read & build* or *Read only*). The app
+   gets its own key, listed under *Connected* on the same page, where you can disconnect it.
 
-Claude (web, desktop, mobile), ChatGPT and other apps with custom connectors only need the address
-`https://your-site.com/api/mcp`:
+The same page holds the options (what AI may do with modules, sign-in on/off). Goraiya (the built-in assistant) and the
+brand voice are the other two tabs of **AI**.
 
-- **Claude**: Settings › Connectors › Add custom connector › paste the address › Connect.
-- **ChatGPT**: Settings › Apps & Connectors › Advanced › Developer mode, then Create › paste the address, authentication OAuth.
-
-The app opens Slate's sign-in page; you sign in, choose *Read & build* or *Read only* and approve. The app receives its
-own API key named `AI: <app>` (Profile › API keys, or Connect AI › Connected apps, where you can disconnect it).
 Sign-in follows the MCP authorization spec: OAuth 2.1 authorization code with PKCE (S256), dynamic client registration,
-`/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`. Switch it off with
-*Let AI apps connect by signing in* under Settings › Integrations › AI agents.
+`/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`.
 
-### Developer tools: a key
+### With a key (servers, scripts, CI)
 
-1. **Settings → Integrations → AI agents (MCP)** (or Connect AI) → switch it on.
-2. **Connect AI → Create key** (or Profile → API keys). *Read only* lets an agent look around; *Read & write* lets it
-   create drafts and designs. The key acts as its user, with that user's role. For a narrower agent, create a user with
-   the Author or Editor role and make the key there.
-3. Add the server to your client, replacing `slt_…` with the key:
+Create one with *Create a key* in the app's panel (or Profile › API keys). *Read only* keys let an agent look around;
+*Read & write* keys let it build. The key acts as its user, with that user's role; for a narrower agent create a user
+with the Author or Editor role and make the key there. Examples (replace `slt_…`):
 
 **Claude Code**
 
@@ -207,9 +206,7 @@ social), analytics IDs, site verification, page cache and HTML output, AI brand 
 
 ### Modules (extend the site)
 
-What agents may do with modules is the owner's choice, **Settings › Integrations › AI agents › Modules written by AI
-agents** (also on Connect AI): *Not allowed*, *Saved as drafts, I review and install them* (default) or *Agents may
-install, update and switch modules on/off*. Module tools need a read & write key of a user who may manage modules
+What agents may do with modules is the owner's choice, **AI › Connect AI apps › Options › Modules written by AI**: *Review first* (default: drafts that you review and install), *AI may install them* or *Not allowed*. Module tools need a read & write key of a user who may manage modules
 (administrators).
 
 | Tool | What it does | Needs | Example |

@@ -190,7 +190,7 @@ final class Settings
                 ]],
             ]],
 
-            'integrations' => ['label' => 'Integrations', 'icon' => 'plug', 'description' => 'Analytics, verification, custom code, webhooks, the API and AI agents.', 'sections' => [
+            'integrations' => ['label' => 'Integrations', 'icon' => 'plug', 'description' => 'Analytics, verification, custom code, webhooks and the REST API.', 'sections' => [
                 'analytics' => ['label' => 'Analytics & tracking', 'fields' => [
                     ['key' => 'gtm_id', 'type' => 'text', 'label' => 'Google Tag Manager container ID', 'placeholder' => 'GTM-XXXXXXX', 'default' => '', 'pattern' => '^GTM-[A-Z0-9]+$'],
                     ['key' => 'ga4_id', 'type' => 'text', 'label' => 'Google Analytics 4 measurement ID', 'placeholder' => 'G-XXXXXXXXXX', 'default' => '', 'pattern' => '^G-[A-Z0-9]+$',
@@ -223,15 +223,6 @@ final class Settings
                     ['key' => 'api_public_read', 'type' => 'toggle', 'label' => 'Allow reading published content without a key', 'default' => true, 'show_if' => 'api_enabled=1'],
                     ['key' => 'api_cors', 'type' => 'text', 'label' => 'Allowed origins (CORS)', 'default' => '', 'placeholder' => 'https://app.example.com',
                         'help' => 'Websites allowed to call the API from a browser, separated by spaces. * allows any. Empty: none.', 'show_if' => 'api_enabled=1'],
-                ]],
-                'mcp' => ['label' => 'AI agents (MCP)', 'render' => 'mcp', 'fields' => [
-                    ['key' => 'mcp_enabled', 'type' => 'toggle', 'label' => 'Let AI agents manage this site (MCP server at /api/mcp)', 'default' => false,
-                        'help' => 'For Claude, ChatGPT, Cursor and other MCP clients. Agents sign in with an API key and act with that user\'s permissions; new content stays a draft unless publishing is asked for and allowed, and every change keeps a revision. Works even when the REST API is off.'],
-                    ['key' => 'mcp_oauth', 'type' => 'toggle', 'label' => 'Let AI apps connect by signing in (OAuth)', 'default' => true, 'show_if' => 'mcp_enabled=1',
-                        'help' => 'Claude.ai, ChatGPT and other apps only need the server address: they open a sign-in page here, you approve, and they get their own key (listed and revocable under Profile › API keys).'],
-                    ['key' => 'mcp_modules', 'type' => 'select', 'label' => 'Modules written by AI agents', 'default' => 'review', 'show_if' => 'mcp_enabled=1',
-                        'options' => ['off' => 'Not allowed', 'review' => 'Saved as drafts, I review and install them', 'install' => 'Agents may install, update and switch modules on/off'],
-                        'help' => 'Modules run code on your server. Only administrators\' keys can use module tools. Updates are backed up first and undone automatically if they fail.'],
                 ]],
             ]],
 
@@ -281,8 +272,15 @@ final class Settings
                 ]],
             ]],
 
-            'ai' => ['label' => 'AI assistant', 'icon' => 'sparkles', 'description' => 'AI writing assistant provider and brand voice.', 'sections' => [
-                'provider' => ['label' => 'Provider', 'render' => 'ai-provider', 'fields' => [
+            'ai' => ['label' => 'AI', 'icon' => 'sparkles', 'description' => 'Connect Claude, ChatGPT or any AI app to build the site, set up Goraiya (the built-in assistant) and your brand voice.', 'sections' => [
+                'connect' => ['label' => 'Connect AI apps', 'render' => 'ai-connect', 'render_first' => true, 'fields' => [
+                    ['key' => 'mcp_modules', 'type' => 'select', 'label' => 'Modules written by AI', 'default' => 'review',
+                        'options' => ['review' => 'Review first (recommended)', 'install' => 'AI may install them', 'off' => 'Not allowed'],
+                        'help' => 'Review first: AI saves modules as drafts, you check the code and click Install. AI may install them: it can also install, update and switch modules on or off. Modules add features and run code on your server. Only administrators\' connections can use them. Updates are backed up first and undone automatically if they fail.'],
+                    ['key' => 'mcp_oauth', 'type' => 'toggle', 'label' => 'Let apps connect by signing in here', 'default' => true,
+                        'help' => 'Claude, ChatGPT and other apps only need the address: you sign in and approve. Switch off to allow keys only.'],
+                ]],
+                'provider' => ['label' => 'Goraiya assistant', 'render' => 'ai-provider', 'fields' => [
                     ['key' => 'ai_enabled', 'type' => 'toggle', 'label' => 'Enable AI assistant', 'default' => false],
                     ['key' => 'ai_provider', 'type' => 'select', 'label' => 'Provider preset', 'default' => 'anthropic', 'options' => 'ai_providers'],
                     ['key' => 'ai_api_key', 'type' => 'secret', 'label' => 'API key', 'default' => '', 'help' => 'Stored encrypted.'],
@@ -352,7 +350,7 @@ final class Settings
     }
 
     /** Groups with their own place in the sidebar (tab => base address) instead of living under Settings. */
-    public const STANDALONE = ['seo' => 'seo', 'appearance' => 'design', 'modules' => 'm'];
+    public const STANDALONE = ['seo' => 'seo', 'appearance' => 'design', 'ai' => 'ai', 'modules' => 'm'];
 
     /** Address of a settings section, wherever it lives (Settings, or its own page such as SEO). */
     public static function url(string $tab, ?string $section = null): string
@@ -375,6 +373,7 @@ final class Settings
         'general/writing' => 'content/writing', 'general/email' => 'email/delivery', 'media/optimization' => 'content/optimization',
         'media/uploads' => 'content/uploads', 'integrations/google' => 'integrations/analytics', 'integrations/other' => 'integrations/verification',
         'media' => 'content/optimization', 'email' => 'email/delivery', 'appearance/design' => 'appearance/styles',
+        'integrations/mcp' => 'ai/connect',
     ];
 
     /**

@@ -75,7 +75,7 @@ function admin_api_routes(Router $r): void
     $r->post('/api/ai', static function () {
         Auth::require('use_ai');
         if (!Ai::enabled()) {
-            json_response(['ok' => false, 'error' => 'AI is not configured. Go to Settings › AI.'], 400);
+            json_response(['ok' => false, 'error' => 'AI is not configured. Go to AI › Goraiya assistant in the dashboard.'], 400);
         }
         $in = json_input();
         $res = Ai::action((string)($in['action'] ?? ''), [

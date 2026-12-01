@@ -470,38 +470,31 @@ function admin_dispatch(string $path): void
         redirect(admin_url('profile') . '#api-keys');
     });
 
-    // ---------- Connect AI (MCP server for Claude, ChatGPT, Cursor, …) ----------
-    $r->get('/connect-ai', static function () {
-        Auth::require('manage_settings');
-        admin_view('connect-ai', ['title' => 'Connect AI', 'newKey' => Session::takeValue('connect_ai_key')]);
-    });
-    $r->post('/connect-ai', static function () {
+    // ---------- Connect AI: actions of the AI › Connect AI apps screen (the screen itself is a settings page) ----------
+    $connectUrl = static fn(string $hash = ''): string => Settings::url('ai', 'connect') . $hash;
+    $r->get('/connect-ai', static fn() => redirect($connectUrl()));
+    $r->post('/connect-ai', static function () use ($connectUrl) {
         Auth::require('manage_settings');
         if (($on = input('enabled')) !== null) {
             Options::set('mcp_enabled', (bool)$on);
-            log_activity('settings_updated', 'mcp_enabled');
+            log_activity('settings_updated', 'mcp_enabled ' . ($on ? 'on' : 'off'));
+            Session::flash('success', $on ? 'AI apps can connect now. Pick your app below.' : 'AI connections are off.');
         }
-        if (in_array($mode = (string)input('modules', ''), ['off', 'review', 'install'], true) && Auth::can('manage_modules')) {
-            Options::set('mcp_modules', $mode);
-            log_activity('settings_updated', 'mcp_modules');
-        }
-        if (($oauth = input('oauth')) !== null) {
-            Options::set('mcp_oauth', (bool)$oauth);
-        }
-        Session::flash('success', 'Saved.');
-        redirect(admin_url('connect-ai'));
+        redirect($connectUrl());
     });
-    $r->post('/connect-ai/key', static function () {
+    $r->post('/connect-ai/key', static function () use ($connectUrl) {
         Auth::require('manage_settings');
-        $name = trim(preg_replace('/^AI:\s*/i', '', (string)input('name', '')));
-        Session::putValue('connect_ai_key', \Slate\Api::createKey(Auth::id(), 'AI: ' . ($name ?: 'Agent'), (string)input('scope', 'write')));
-        redirect(admin_url('connect-ai') . '#key');
+        $app = preg_replace('/[^a-z]/', '', (string)input('app', 'other')) ?: 'other';
+        $label = ['code' => 'Claude Code', 'cursor' => 'Cursor', 'vscode' => 'VS Code', 'claude' => 'Claude', 'chatgpt' => 'ChatGPT'][$app] ?? 'App';
+        Session::putValue('connect_ai_key', \Slate\Api::createKey(Auth::id(), "AI: $label", 'write'));
+        Session::putValue('connect_ai_app', $app);
+        redirect($connectUrl('#' . $app));
     });
-    $r->post('/connect-ai/revoke/{id:\d+}', static function (string $id) {
+    $r->post('/connect-ai/revoke/{id:\d+}', static function (string $id) use ($connectUrl) {
         Auth::require('manage_settings');
         \Slate\Api::revokeKey((int)$id, Auth::id());
         Session::flash('success', 'Disconnected: that app can no longer reach the site.');
-        redirect(admin_url('connect-ai') . '#connected');
+        redirect($connectUrl());
     });
 
     // ---------- Email, backups, scheduled tasks ----------

@@ -6,7 +6,7 @@ namespace Slate;
 /**
  * MCP tools for extending Slate with modules, and for safety backups.
  *
- * What agents may do with modules is the site owner's choice (Settings › Integrations › AI agents, "mcp_modules"):
+ * What agents may do with modules is the site owner's choice (AI › Connect AI apps › Options, "mcp_modules"):
  *  - off:     modules can only be listed;
  *  - review:  (default) agents write modules as drafts; a person reviews the code and installs it in the dashboard
  *             (Modules › Add new shows the draft with its code check). Nothing an agent writes runs before that;
@@ -132,7 +132,7 @@ final class McpModules
     {
         $mode = self::mode();
         if ($mode === 'off') {
-            throw new ToolError('This site does not let AI agents create modules (Settings › Integrations › AI agents). Ask the site owner.');
+            throw new ToolError('This site does not let AI agents create modules (AI › Connect AI apps › Options). Ask the site owner.');
         }
         $slug = (string)$a['slug'];
         $files = self::cleanFiles((array)$a['files']);
@@ -306,7 +306,7 @@ final class McpModules
     {
         if (self::mode() !== 'install') {
             throw new ToolError('This site only lets agents ' . (self::mode() === 'review' ? 'draft modules for review (create_module)' : 'list modules')
-                . '. The owner can allow installing under Settings › Integrations › AI agents.');
+                . '. The owner can allow installing under AI › Connect AI apps › Options.');
         }
         if (!ModuleInstaller::allowed()) {
             throw new ToolError(ModuleInstaller::lockReason());

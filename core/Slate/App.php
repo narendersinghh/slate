@@ -37,6 +37,7 @@ final class App
         Webhooks::boot();
         Indexing::boot();
         Components::boot();
+        Popups::boot();
 
         Modules::boot();
         Theme::boot();

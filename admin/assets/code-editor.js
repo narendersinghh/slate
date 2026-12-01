@@ -74,8 +74,15 @@ curLine=-1;caret();scroll()})}
 function scroll(){li.style.transform='translate('+(-ta.scrollLeft)+'px,'+(-ta.scrollTop)+'px)';gi.style.transform='translateY('+(-ta.scrollTop)+'px)'}
 function caret(){const s=ta.selectionStart,before=ta.value.slice(0,s),ln=before.split('\n').length-1,col=s-before.lastIndexOf('\n');pos.textContent='Ln '+(ln+1)+', Col '+col+(ta.selectionEnd>s?' ('+(ta.selectionEnd-s)+' selected)':'');
 if(ln!==curLine){[gi,li].forEach(p=>{const o=p.querySelector('.ce-cur');if(o)o.classList.remove('ce-cur');const n=p.children[ln];if(n)n.classList.add('ce-cur')});curLine=ln}}
-// edits through execCommand keep the browser's undo history
-function put(text,s,e){ta.focus();ta.setSelectionRange(s,e);if(!(text===''?document.execCommand('delete'):document.execCommand('insertText',false,text)))ta.setRangeText(text,s,e,'end');ta.dispatchEvent(new Event('input',{bubbles:true}))}
+// own undo history: the browser's breaks on large replacements (Chromium redo drops text), and setting value resets it
+let H=[],hi=-1,pend=0,prog=false;
+function snap(){clearTimeout(pend);pend=0;const st={v:ta.value,s:ta.selectionStart,e:ta.selectionEnd};if(hi>=0&&H[hi].v===st.v){H[hi].s=st.s;H[hi].e=st.e;return}
+H=H.slice(0,hi+1);H.push(st);let size=H.reduce((n,x)=>n+x.v.length,0);while(H.length>300||(size>2e7&&H.length>2)){size-=H.shift().v.length}hi=H.length-1}
+function fire(){prog=true;ta.dispatchEvent(new Event('input',{bubbles:true}));prog=false}
+function restore(st){ta.value=st.v;ta.setSelectionRange(st.s,st.e);fire();reveal(st.s)}
+function undo(){if(pend)snap();if(hi>0){hi--;restore(H[hi])}}
+function redo(){if(hi<H.length-1){hi++;restore(H[hi])}}
+function put(text,s,e){if(pend)snap();ta.focus();ta.setRangeText(text,s,e,'end');fire();snap()}
 function indent(out){const v=ta.value,s=ta.selectionStart,e=ta.selectionEnd,a=v.lastIndexOf('\n',s-1)+1,b=e>s&&v[e-1]==='\n'?e-1:e,z=v.indexOf('\n',b);const end=z<0?v.length:z,block=v.slice(a,end);
 const nb=out?block.replace(/^( {1,2}|\t)/gm,''):block.replace(/^/gm,'  ');put(nb,a,end);ta.setSelectionRange(a,a+nb.length)}
 function lineAt(i){const r=li.children[i];return r?r.offsetTop:0}
@@ -100,6 +107,7 @@ fq.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();find(e.
 fq.addEventListener('input',()=>{const n=matches().length;fc.textContent=fq.value?n+' found':''});
 fr.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();replace(e.ctrlKey||e.metaKey)}else if(e.key==='Escape'){fb.hidden=true;ta.focus()}});
 ta.addEventListener('keydown',e=>{const mod=e.ctrlKey||e.metaKey;
+if(mod&&!e.altKey&&(e.key.toLowerCase()==='z'||e.key.toLowerCase()==='y')){e.preventDefault();e.key.toLowerCase()==='y'||e.shiftKey?redo():undo();return}
 if(e.key==='Tab'&&!mod&&!e.altKey){e.preventDefault();const s=ta.selectionStart,en=ta.selectionEnd;if(e.shiftKey||ta.value.slice(s,en).includes('\n'))indent(e.shiftKey);else put('  ',s,en);return}
 if(mod&&e.key.toLowerCase()==='f'){e.preventDefault();openFind();return}
 if(mod&&e.key==='/'){e.preventDefault();comment();return}
@@ -108,9 +116,10 @@ if(e.key==='Escape'&&root.classList.contains('ce-full')){e.preventDefault();full
 if(e.key==='Enter'&&!mod&&!e.shiftKey&&!e.altKey){const v=ta.value,s=ta.selectionStart,en=ta.selectionEnd,ls=v.lastIndexOf('\n',s-1)+1,ind=(v.slice(ls,s).match(/^[ \t]*/)||[''])[0],bef=v.slice(ls,s),aft=v.slice(en,en+2);
 const opens=/\{\s*$/.test(bef)||/<([a-zA-Z][\w:-]*)(?:\s[^<>]*)?>\s*$/.test(bef)&&!VOID.test((bef.match(/<([a-zA-Z][\w:-]*)(?:\s[^<>]*)?>\s*$/)||[])[1]||'')&&!/\/>\s*$/.test(bef);
 e.preventDefault();if(opens&&(/^<\//.test(aft)||aft[0]==='}')){put('\n'+ind+'  \n'+ind,s,en);const c=s+1+ind.length+2;ta.setSelectionRange(c,c)}else put('\n'+ind+(opens?'  ':''),s,en)}});
-ta.addEventListener('input',render);ta.addEventListener('scroll',scroll);['keyup','click','select','focus'].forEach(ev=>ta.addEventListener(ev,caret));
+ta.addEventListener('input',()=>{render();if(!prog){clearTimeout(pend);pend=setTimeout(snap,400)}});
+ta.addEventListener('beforeinput',e=>{if(e.inputType==='historyUndo'||e.inputType==='historyRedo'){e.preventDefault();e.inputType==='historyUndo'?undo():redo()}});ta.addEventListener('scroll',scroll);['keyup','click','select','focus'].forEach(ev=>ta.addEventListener(ev,caret));
 if('ResizeObserver'in window)new ResizeObserver(()=>render()).observe(body);else window.addEventListener('resize',render);
-root.style.setProperty('--ce-fs',fs+'px');setWrap(wrap);
+root.style.setProperty('--ce-fs',fs+'px');setWrap(wrap);snap();
 return ta.__ce={root,render,format:()=>q('[data-ce=format]').click()}}
 window.SlateCode={attach,formatHtml,formatCss,highlight:html};
 })();

@@ -10,6 +10,7 @@ $ds = DesignSystem::get();
     'ds' => $ds,
     'fonts' => DesignSystem::FONTS,
     'systemFonts' => DesignSystem::SYSTEM_FONTS,
+    'singleWeightFonts' => DesignSystem::SINGLE_WEIGHT_FONTS,
     'typeKeys' => DesignSystem::TYPE_KEYS,
 ], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script>
 <div class="dse" data-ds-editor>

@@ -42,7 +42,7 @@
     loaded.add(f);
     const l = document.createElement('link');
     l.rel = 'stylesheet';
-    l.href = 'https://fonts.googleapis.com/css2?family=' + f.replace(/ /g, '+') + ':wght@300;400;500;600;700&display=swap';
+    l.href = 'https://fonts.googleapis.com/css2?family=' + f.replace(/ /g, '+') + (cfg.singleWeightFonts.includes(f) ? ':ital@0;1' : ':wght@300;400;500;600;700;800') + '&display=swap';
     document.head.appendChild(l);
   };
   const family = (f) => cfg.systemFonts[f] ? (f === 'Georgia' ? 'Georgia, serif' : f === 'ui-monospace' ? 'ui-monospace, monospace' : 'system-ui, sans-serif') : '"' + f + '", system-ui, sans-serif';
@@ -52,20 +52,28 @@
     if (!styleEl) { styleEl = document.createElement('style'); document.head.appendChild(styleEl); }
     const v = [];
     ds.colors.forEach((c) => v.push('--color-' + c.id + ':' + clean(c.value)));
-    v.push('--font-heading:' + family(ds.fonts.heading), '--font-body:' + family(ds.fonts.body));
+    v.push('--font-heading:' + family(ds.fonts.heading), '--font-body:' + family(ds.fonts.body), '--font-accent:' + (ds.fonts.accent ? family(ds.fonts.accent) : 'var(--font-heading)'));
     Object.entries(ds.type).forEach(([k, t]) => { v.push('--fs-' + k + ':' + t.size + 'px', '--type-' + k + ':' + t.weight + ' ' + t.size + 'px/' + t.line + ' var(--font-' + t.font + ')'); });
-    v.push('--container:' + ds.layout.container + 'px', '--radius:' + ds.layout.radius + 'px', '--radius-button:' + ds.layout.button_radius + 'px', '--section-space:' + ds.layout.section_space + 'px', '--accent:var(--color-primary)');
+    const L = ds.layout;
+    v.push('--container:' + L.container + 'px', '--gutter:' + L.gutter + 'px', '--gutter-mobile:' + L.gutter_mobile + 'px', '--radius:' + L.radius + 'px', '--radius-button:' + L.button_radius + 'px',
+      '--section-space:' + L.section_space + 'px', '--section-space-mobile:' + L.section_space_mobile + 'px', '--bp-tablet:' + L.bp_tablet + 'px', '--bp-mobile:' + L.bp_mobile + 'px', '--accent:var(--color-primary)');
     ds.vars.forEach((x) => { if (x.name && x.value) v.push('--' + x.name + ':' + clean(x.value)); });
     let css = '.dse-scope{' + v.join(';') + '}.dse-stage{font:var(--type-body);color:var(--color-text, #1f1f1f)}';
     // Only inside the preview stage, so classes such as .btn never restyle the dashboard itself.
+    // Tablet and phone styles follow the website's breakpoints (they show when this window is that narrow).
+    const resp = { tablet: '', mobile: '' };
     ds.classes.forEach((c) => {
       if (!c.name) return;
       if (c.css) css += '.dse-stage .' + c.name + '{' + clean(c.css) + '}';
       if (c.hover) css += '.dse-stage .' + c.name + ':hover{' + clean(c.hover) + '}';
+      ['tablet', 'mobile'].forEach((k) => { if (c[k]) resp[k] += '.dse-stage .' + c.name + '{' + clean(c[k]) + '}'; });
     });
+    if (resp.tablet) css += '@media (max-width:' + (+L.bp_tablet) + 'px){' + resp.tablet + '}';
+    if (resp.mobile) css += '@media (max-width:' + (+L.bp_mobile) + 'px){' + resp.mobile + '}';
     styleEl.textContent = css;
     loadFont(ds.fonts.heading);
     loadFont(ds.fonts.body);
+    loadFont(ds.fonts.accent);
   }
 
   // ---- shell ----
@@ -109,7 +117,7 @@
     return '<span class="dse-vp is-text">Aa</span>';
   };
   function builtins() {
-    const list = ds.colors.map((c) => '--color-' + c.id).concat(['--font-heading', '--font-body'], Object.keys(ds.type).map((k) => '--type-' + k), Object.keys(ds.type).map((k) => '--fs-' + k), ['--container', '--radius', '--radius-button', '--section-space']);
+    const list = ds.colors.map((c) => '--color-' + c.id).concat(['--font-heading', '--font-body', '--font-accent'], Object.keys(ds.type).map((k) => '--type-' + k), Object.keys(ds.type).map((k) => '--fs-' + k), ['--container', '--gutter', '--gutter-mobile', '--radius', '--radius-button', '--section-space', '--section-space-mobile', '--bp-tablet', '--bp-mobile']);
     return list;
   }
   function variables() {
@@ -128,17 +136,19 @@
   }
 
   // ---- typography ----
-  const fontOptions = (cur) => {
-    const list = cfg.fonts.includes(cur) || cfg.systemFonts[cur] ? cfg.fonts : [cur].concat(cfg.fonts);
-    return '<optgroup label="Google Fonts">' + list.map((f) => '<option' + (f === cur ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</optgroup>' +
+  const fontOptions = (cur, optional) => {
+    const list = !cur || cfg.fonts.includes(cur) || cfg.systemFonts[cur] ? cfg.fonts : [cur].concat(cfg.fonts);
+    return (optional ? '<option value=""' + (cur ? '' : ' selected') + '>None (uses the heading font)</option>' : '') + '<optgroup label="Google Fonts">' + list.map((f) => '<option' + (f === cur ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</optgroup>' +
       '<optgroup label="System">' + Object.entries(cfg.systemFonts).map(([k, l]) => '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</optgroup>';
   };
+  const fontFamily = (k) => ds.fonts[k] ? family(ds.fonts[k]) : family(ds.fonts.heading);
   const num = (k, f, v, step, min, max, label) => '<label class="dse-num"><span>' + label + '</span><input class="input input-sm" type="number" data-t="' + k + '" data-f="' + f + '" value="' + v + '" step="' + step + '" min="' + min + '" max="' + max + '"></label>';
   function typography() {
     return '<div class="dse-fonts">' +
-        ['heading', 'body'].map((k) => '<div class="dse-font card"><span class="muted small">' + (k === 'heading' ? 'Heading font' : 'Body font') + '</span>' +
-          '<div class="dse-font-sample" style="font-family:' + esc(family(ds.fonts[k])) + '">' + (k === 'heading' ? 'Aa Bb Cc' : 'The quick brown fox jumps over the lazy dog.') + '</div>' +
-          '<select class="input" data-font="' + k + '">' + fontOptions(ds.fonts[k]) + '</select></div>').join('') +
+        [['heading', 'Heading font', 'Aa Bb Cc'], ['body', 'Body font', 'The quick brown fox jumps over the lazy dog.'], ['accent', 'Accent font <small>(optional) · var(--font-accent)</small>', '<em>Aa</em> Bb Cc']].map(([k, label, text]) =>
+          '<div class="dse-font card"><span class="muted small">' + label + '</span>' +
+          '<div class="dse-font-sample" style="font-family:' + esc(fontFamily(k)) + '">' + text + '</div>' +
+          '<select class="input" data-font="' + k + '">' + fontOptions(ds.fonts[k] || '', k === 'accent') + '</select></div>').join('') +
       '</div>' +
       '<label class="switch-row"><input type="checkbox" class="switch" data-flag="fonts.google"' + (ds.fonts.google ? ' checked' : '') + '><span>Load fonts from Google Fonts</span></label>' +
       '<h3 class="section-title">Text styles</h3>' +
@@ -182,7 +192,7 @@
       '<div class="dse-classes">' +
         '<aside class="dse-cls-list">' +
           '<label class="dse-q">' + IC.search + '<input class="input input-sm" type="search" data-cls-q value="' + esc(classQuery) + '" placeholder="Find a class"></label>' +
-          '<div class="dse-cls-items">' + (list.length ? list.map(([x, i]) => '<button type="button" class="' + (i === curClass ? 'is-on' : '') + '" data-cls="' + i + '"><code>.' + esc(x.name || 'unnamed') + '</code>' + (x.hover ? '<small>hover</small>' : '') + '</button>').join('') : '<p class="muted small">No class matches.</p>') + '</div>' +
+          '<div class="dse-cls-items">' + (list.length ? list.map(([x, i]) => '<button type="button" class="' + (i === curClass ? 'is-on' : '') + '" data-cls="' + i + '"><code>.' + esc(x.name || 'unnamed') + '</code>' + (x.hover || x.tablet || x.mobile ? '<small>' + ['hover', 'tablet', 'mobile'].filter((k) => x[k]).join(' · ') + '</small>' : '') + '</button>').join('') : '<p class="muted small">No class matches.</p>') + '</div>' +
           '<button type="button" class="btn btn-sm btn-block" data-new-cls>' + IC.plus + ' New class</button>' +
         '</aside>' +
         (c ? '<section class="dse-cls-edit">' +
@@ -199,6 +209,8 @@
             '<select class="input input-sm" data-insert-var aria-label="Insert a variable"><option value="">Variable…</option>' + allVars.map((n) => '<option>' + esc(n) + '</option>').join('') + '</select></div>' +
           '<label class="field"><span>Styles</span><textarea class="input code" rows="7" data-k="css" spellcheck="false" placeholder="padding: 24px;\nborder-radius: var(--radius);">' + esc(fmt(c.css)) + '</textarea></label>' +
           '<label class="field"><span>On hover <small class="muted">(optional)</small></span><textarea class="input code" rows="3" data-k="hover" spellcheck="false" placeholder="transform: translateY(-2px);">' + esc(fmt(c.hover || '')) + '</textarea></label>' +
+          '<label class="field"><span>Tablet <small class="muted">(optional, screens up to ' + esc(ds.layout.bp_tablet) + 'px)</small></span><textarea class="input code" rows="3" data-k="tablet" spellcheck="false" placeholder="grid-template-columns: 1fr 1fr;">' + esc(fmt(c.tablet || '')) + '</textarea></label>' +
+          '<label class="field"><span>Mobile <small class="muted">(optional, screens up to ' + esc(ds.layout.bp_mobile) + 'px)</small></span><textarea class="input code" rows="3" data-k="mobile" spellcheck="false" placeholder="grid-template-columns: 1fr;">' + esc(fmt(c.mobile || '')) + '</textarea></label>' +
           '<p class="muted small">Write CSS declarations, one per line. No selectors or braces needed.</p>' +
         '</section>' : '<section class="dse-cls-edit"><div class="dse-empty">' + IC.cls + '<strong>No classes yet</strong><span class="muted small">Create one with New class.</span></div></section>') +
       '</div>';
@@ -212,10 +224,20 @@
   function layout() {
     return '<div class="dse-layout">' +
       slider('container', 'Content width', 600, 2400, 10, 'var(--container)') +
+      slider('gutter', 'Side padding', 0, 120, 1, 'var(--gutter)') +
       slider('section_space', 'Space between sections', 0, 300, 4, 'var(--section-space)') +
       slider('radius', 'Corner radius', 0, 60, 1, 'var(--radius)') +
       slider('button_radius', 'Button radius', 0, 60, 1, 'var(--radius-button)') +
       '</div>' +
+      '<h3 class="section-title">Screen sizes</h3>' +
+      '<p class="dse-intro">Widths where the tablet and mobile styles start (global classes can have their own tablet and mobile styles). On phones the side padding and section space switch to the values below.</p>' +
+      '<div class="dse-layout">' +
+      slider('bp_tablet', 'Tablet breakpoint', 320, 2400, 1, 'screens up to this width') +
+      slider('bp_mobile', 'Mobile breakpoint', 320, 2400, 1, 'screens up to this width') +
+      slider('gutter_mobile', 'Side padding on phones', 0, 120, 1, 'var(--gutter-mobile)') +
+      slider('section_space_mobile', 'Section space on phones', 0, 300, 4, 'var(--section-space-mobile)') +
+      '</div>' +
+      '<p class="dse-warn" data-bp-warn' + (+ds.layout.bp_mobile >= +ds.layout.bp_tablet ? '' : ' hidden') + '>The mobile breakpoint must be smaller than the tablet one; it is set just below it when you save.</p>' +
       '<div class="dse-shapes"><div class="dse-shape" style="border-radius:var(--radius)">Card</div><a class="dse-shape-btn" style="border-radius:var(--radius-button)">Button</a></div>' +
       '<h3 class="section-title">Dashboard</h3>' +
       '<label class="switch-row"><input type="checkbox" class="switch" data-flag="admin_match"' + (ds.admin_match ? ' checked' : '') + '><span>Use these colours and fonts in the Slate dashboard too</span></label>';
@@ -266,6 +288,8 @@
     if (el.matches('[data-l]')) {
       ds.layout[el.dataset.l] = +el.value;
       $$('[data-l="' + el.dataset.l + '"]', root).forEach((o) => { if (o !== el) o.value = el.value; });
+      const warn = $('[data-bp-warn]', root);
+      if (warn) warn.hidden = +ds.layout.bp_mobile < +ds.layout.bp_tablet;
       sync();
       return;
     }
@@ -294,7 +318,7 @@
   });
   root.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.matches('[data-font]')) { ds.fonts[el.dataset.font] = el.value; loadFont(el.value); el.parentElement.querySelector('.dse-font-sample').style.fontFamily = family(el.value); sync(); return; }
+    if (el.matches('[data-font]')) { ds.fonts[el.dataset.font] = el.value; loadFont(el.value); el.parentElement.querySelector('.dse-font-sample').style.fontFamily = fontFamily(el.dataset.font); sync(); return; }
     if (el.matches('[data-flag]')) { const [a, b] = el.dataset.flag.split('.'); if (b) ds[a][b] = el.checked; else ds[a] = el.checked; sync(); return; }
     if (el.matches('[data-insert-var]') && el.value) { insertAt(lastArea || $('textarea[data-k="css"]', root), 'var(' + el.value + ')'); el.value = ''; return; }
     if (el.matches('[data-t][data-f="font"],[data-t][data-f="weight"]')) sync();
@@ -333,7 +357,7 @@
     if (t.matches('[data-new-cls]')) {
       let n = 'my-class', k = 2;
       while (ds.classes.some((c) => c.name === n)) n = 'my-class-' + k++;
-      ds.classes.push({ name: n, css: '', hover: '' }); curClass = ds.classes.length - 1; classQuery = ''; rerender();
+      ds.classes.push({ name: n, css: '', hover: '', tablet: '', mobile: '' }); curClass = ds.classes.length - 1; classQuery = ''; rerender();
       const inp = $('[data-k="name"]', root); inp.focus(); inp.select();
       return;
     }
@@ -341,7 +365,7 @@
       const c = ds.classes[curClass];
       let n = c.name + '-copy', k = 2;
       while (ds.classes.some((x) => x.name === n)) n = c.name + '-copy-' + k++;
-      ds.classes.splice(curClass + 1, 0, { name: n, css: c.css, hover: c.hover || '' }); curClass++; rerender(); return;
+      ds.classes.splice(curClass + 1, 0, { name: n, css: c.css, hover: c.hover || '', tablet: c.tablet || '', mobile: c.mobile || '' }); curClass++; rerender(); return;
     }
     if (t.matches('[data-del-cls]')) {
       const c = ds.classes[curClass];

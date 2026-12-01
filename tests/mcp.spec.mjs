@@ -323,13 +323,14 @@ test('safety: read-only key, sensitive settings, no module installs, confirm for
   const seo = await ok(request, 'get_seo_settings');
   expect(JSON.stringify(seo)).not.toMatch(/indexnow_key|private_key|client_email/);
 
-  // Modules: listing only, nothing that installs, activates or uploads code.
+  // Modules: no tool deletes or uploads module code or manages users; installing is refused in the default
+  // "review first" mode (install_module and set_module_active exist, gated by the owner's module setting).
   const names = (await rpc(request, keys.write, 'tools/list')).result.tools.map((t) => t.name);
-  expect(names.filter((n) => /install|activate|upload_module|module_upload|delete_module|update_module|user/.test(n) && n !== 'get_current_user')).toEqual([]);
+  expect(names.filter((n) => /upload_module|module_upload|delete_module|update_module|user/.test(n) && n !== 'get_current_user')).toEqual([]);
   const mods = await ok(request, 'list_modules');
   expect(Array.isArray(mods.modules)).toBe(true);
   const inst = await tool(request, 'install_module', { slug: 'x' });
-  expect(inst.error.code).toBe(-32602);
+  expect(Boolean(inst.error || inst.isError), JSON.stringify(inst)).toBe(true);
 
   // Deleting needs confirm: true.
   const del = await tool(request, 'delete_menu', { id: made.menu });

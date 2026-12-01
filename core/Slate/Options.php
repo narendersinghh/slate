@@ -21,6 +21,14 @@ final class Options
         self::$lazy = array_values(array_unique(array_merge(self::$lazy, $names)));
     }
 
+    /** Forget everything read so far (after a database restore). */
+    public static function reset(): void
+    {
+        self::$cache = [];
+        self::$missing = [];
+        self::$loaded = false;
+    }
+
     public static function load(): void
     {
         if (self::$loaded) {

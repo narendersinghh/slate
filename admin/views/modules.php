@@ -13,6 +13,7 @@ $tabs = ['installed' => ['Installed', 'modules', 'puzzle'], 'available' => ['Ava
     'add' => ['Add new', 'modules/add', 'plus'], 'sources' => ['Sources', 'modules/sources', 'link']];
 $activeTab = in_array($tab, ['check', 'draft', 'log'], true) ? '' : $tab;
 $updates ??= [];
+$available ??= [];
 $riskPill = ['high' => 'pill-danger', 'medium' => 'pill-warn', 'info' => 'pill-soft'];
 $riskWord = ['high' => 'Review carefully', 'medium' => 'Common', 'info' => 'Normal'];
 
@@ -34,6 +35,38 @@ $renderScan = static function (array $scan) use ($riskPill, $riskWord): void { ?
     <p class="muted small">Modules run with full access to your site, like WordPress plugins. Only activate code from people you trust,
       and look closely at anything marked “Review carefully”.</p>
   <?php endif; ?>
+<?php };
+
+$renderAvailable = static function (array $available) use ($modules, $locked): void { ?>
+  <div class="mod-grid">
+    <?php foreach ($available as $a): $inst = $a['installed']; $canUpdate = $inst !== null && version_compare($a['version'], $inst, '>'); $tooOld = version_compare(SLATE_VERSION, $a['requires'], '<');
+        $ic = $modules[$a['slug']]['icon'] ?? ($a['icon'] ?? ''); ?>
+    <article class="mod-card<?= $inst !== null ? ' is-active' : '' ?>" data-module-card="<?= e(strtolower($a['name'] . ' ' . $a['description'] . ' ' . implode(' ', $a['tags']))) ?>">
+      <div class="mod-card-head">
+        <span class="mod-icon"><?= icon($ic ?: 'box', 19) ?></span>
+        <div class="mod-title"><strong><?= e($a['name']) ?></strong><small class="muted">v<?= e($a['version']) ?><?= $a['author'] ? ' · ' . e($a['author']) : '' ?></small></div>
+        <?php if ($inst !== null && !$canUpdate): ?><span class="pill pill-success"><?= icon('check', 12) ?> Installed</span><?php endif; ?>
+      </div>
+      <p class="mod-desc muted"><?= e($a['description']) ?></p>
+      <?php if ($a['tags']): ?><div class="mod-tags"><?php foreach ($a['tags'] as $t): ?><span><?= e($t) ?></span><?php endforeach; ?></div><?php endif; ?>
+      <?php if ($tooOld): ?><div class="mod-alert is-warn"><?= icon('alert', 15) ?><div>Needs Slate <?= e($a['requires']) ?> or newer.</div></div><?php endif; ?>
+      <div class="mod-card-foot">
+        <?php if ($inst === null): ?>
+          <form method="post" action="<?= e(admin_url('modules/install/' . $a['slug'])) ?>" data-busy="Installing…"><?= csrf_field() ?><input type="hidden" name="activate" value="1">
+            <button class="btn btn-sm btn-primary"<?= $locked !== '' || $tooOld ? ' disabled' : '' ?>><?= icon('download', 14) ?> Install &amp; activate</button></form>
+        <?php elseif ($canUpdate): ?>
+          <form method="post" action="<?= e(admin_url('modules/' . $a['slug'] . '/update')) ?>" data-busy="Updating…"><?= csrf_field() ?>
+            <button class="btn btn-sm btn-primary"<?= $locked !== '' ? ' disabled' : '' ?>><?= icon('download', 14) ?> Update to <?= e($a['version']) ?></button></form>
+        <?php else: ?>
+          <a class="btn btn-sm btn-ghost" href="<?= e(admin_url('modules/' . $a['slug'] . '/check')) ?>"><?= icon('info', 14) ?> Details</a>
+        <?php endif; ?>
+        <span class="mod-spacer"></span>
+        <small class="muted mod-src" title="Registry"><?= e($a['registry']) ?></small>
+        <?php if ($a['homepage']): ?><a class="icon-btn" href="<?= e($a['homepage']) ?>" target="_blank" rel="noopener noreferrer" title="Website" aria-label="Website of <?= e($a['name']) ?>"><?= icon('globe', 15) ?></a><?php endif; ?>
+      </div>
+    </article>
+    <?php endforeach; ?>
+  </div>
 <?php };
 ?>
 <?php
@@ -70,9 +103,13 @@ echo \Slate\AdminUi::header('Modules', 'Add features to your site from a registr
 
 <?php /* ================================================================ INSTALLED */ if ($tab === 'installed'): ?>
   <?php if (!$modules): ?>
+    <?php if (!$available): ?>
     <div class="card empty-state"><?= icon('puzzle', 36) ?><h2>No modules installed</h2>
       <p class="muted">Browse available modules or add your own.</p>
       <a class="btn btn-primary" href="<?= e(admin_url('modules/add')) ?>"><?= icon('plus', 16) ?> Add a module</a></div>
+    <?php else: ?>
+    <div class="mod-section-head"><h2><?= icon('download', 18) ?> Slate modules</h2><p class="muted">No module is installed yet. Install any of these in one click, they are ready to use right away.</p></div>
+    <?php $renderAvailable($available); endif; ?>
   <?php else: ?>
   <?php
     $groups = Modules::adminGroups();
@@ -166,6 +203,10 @@ echo \Slate\AdminUi::header('Modules', 'Add features to your site from a registr
     <?php endforeach; ?>
   </div>
   <p class="muted small mod-none" hidden data-module-none>No module matches.</p>
+  <?php $more = array_values(array_filter($available, static fn($a) => $a['installed'] === null)); if ($more): ?>
+    <div class="mod-section-head"><h2><?= icon('download', 18) ?> More Slate modules</h2><p class="muted">Not installed yet. One click installs and activates them.</p></div>
+    <?php $renderAvailable($more); ?>
+  <?php endif; ?>
   <?php endif; ?>
 
 <?php /* ================================================================ AVAILABLE */ elseif ($tab === 'available'): ?>
@@ -181,35 +222,7 @@ echo \Slate\AdminUi::header('Modules', 'Add features to your site from a registr
     <label class="mod-search"><?= icon('search', 15) ?><input class="input" type="search" placeholder="Search modules" data-module-filter aria-label="Search modules"></label>
     <small class="muted"><?= count($available) ?> modules</small>
   </div>
-  <div class="mod-grid">
-    <?php foreach ($available as $a): $inst = $a['installed']; $canUpdate = $inst !== null && version_compare($a['version'], $inst, '>'); $tooOld = version_compare(SLATE_VERSION, $a['requires'], '<');
-        $ic = $modules[$a['slug']]['icon'] ?? ($a['icon'] ?? ''); ?>
-    <article class="mod-card<?= $inst !== null ? ' is-active' : '' ?>" data-module-card="<?= e(strtolower($a['name'] . ' ' . $a['description'] . ' ' . implode(' ', $a['tags']))) ?>">
-      <div class="mod-card-head">
-        <span class="mod-icon"><?= icon($ic ?: 'box', 19) ?></span>
-        <div class="mod-title"><strong><?= e($a['name']) ?></strong><small class="muted">v<?= e($a['version']) ?><?= $a['author'] ? ' · ' . e($a['author']) : '' ?></small></div>
-        <?php if ($inst !== null && !$canUpdate): ?><span class="pill pill-success"><?= icon('check', 12) ?> Installed</span><?php endif; ?>
-      </div>
-      <p class="mod-desc muted"><?= e($a['description']) ?></p>
-      <?php if ($a['tags']): ?><div class="mod-tags"><?php foreach ($a['tags'] as $t): ?><span><?= e($t) ?></span><?php endforeach; ?></div><?php endif; ?>
-      <?php if ($tooOld): ?><div class="mod-alert is-warn"><?= icon('alert', 15) ?><div>Needs Slate <?= e($a['requires']) ?> or newer.</div></div><?php endif; ?>
-      <div class="mod-card-foot">
-        <?php if ($inst === null): ?>
-          <form method="post" action="<?= e(admin_url('modules/install/' . $a['slug'])) ?>"><?= csrf_field() ?>
-            <button class="btn btn-sm btn-primary"<?= $locked !== '' || $tooOld ? ' disabled' : '' ?>><?= icon('download', 14) ?> Install</button></form>
-        <?php elseif ($canUpdate): ?>
-          <form method="post" action="<?= e(admin_url('modules/' . $a['slug'] . '/update')) ?>" data-busy="Updating…"><?= csrf_field() ?>
-            <button class="btn btn-sm btn-primary"<?= $locked !== '' ? ' disabled' : '' ?>><?= icon('download', 14) ?> Update to <?= e($a['version']) ?></button></form>
-        <?php else: ?>
-          <a class="btn btn-sm btn-ghost" href="<?= e(admin_url('modules/' . $a['slug'] . '/check')) ?>"><?= icon('info', 14) ?> Details</a>
-        <?php endif; ?>
-        <span class="mod-spacer"></span>
-        <small class="muted mod-src" title="Registry"><?= e($a['registry']) ?></small>
-        <?php if ($a['homepage']): ?><a class="icon-btn" href="<?= e($a['homepage']) ?>" target="_blank" rel="noopener noreferrer" title="Website" aria-label="Website of <?= e($a['name']) ?>"><?= icon('globe', 15) ?></a><?php endif; ?>
-      </div>
-    </article>
-    <?php endforeach; ?>
-  </div>
+  <?php $renderAvailable($available); ?>
   <p class="muted small mod-none" hidden data-module-none>No module matches.</p>
   <?php endif; ?>
 

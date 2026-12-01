@@ -14,6 +14,7 @@ require __DIR__ . '/partials/auth-head.php';
       <p class="muted"><?= $step === '2fa' ? 'Enter the 6-digit code from your authenticator app.' : 'Sign in to manage your website.' ?></p>
     </div>
     <?php if (!empty($error)): ?><div class="alert alert-error" role="alert"><?= icon('alert', 16) ?> <?= e($error) ?></div><?php endif; ?>
+    <?php if (\Slate\Session::exists()) { \Slate\Session::start(); foreach (\Slate\Session::takeFlash() as $f): ?><div class="alert alert-<?= $f['type'] === 'error' ? 'error' : 'success' ?>" role="status"><?= icon($f['type'] === 'error' ? 'alert' : 'check', 16) ?> <?= e($f['message']) ?></div><?php endforeach; } ?>
     <?php if (isset($_GET['reset']) && empty($error)): ?><div class="alert alert-success" role="status"><?= icon('check', 16) ?> Password changed. Sign in with your new password.</div><?php endif; ?>
     <form method="post" action="<?= e(admin_url('login')) ?>" class="stack">
       <?= csrf_field() ?>

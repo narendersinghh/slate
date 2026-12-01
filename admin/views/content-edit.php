@@ -72,12 +72,12 @@ $pubLocal = $p['published_at'] ? local_date($p['published_at'], 'Y-m-d\TH:i') : 
               <span class="source-icon"><?= icon('code', 20) ?></span><span><strong>Edit as code</strong><small>Change the page's HTML and CSS directly.</small></span><?= icon('chevron-down', 15) ?></button>
           </div>
           <div class="source-code" id="page-code" data-code-panel hidden>
-            <textarea class="input code source-textarea" name="html_code" spellcheck="false" autocomplete="off" disabled aria-label="Page HTML"><?= e(\Slate\HtmlPages::toCode((array)\Slate\HtmlPages::data($post))) ?></textarea>
+            <textarea class="source-textarea" name="html_code" spellcheck="false" autocomplete="off" disabled aria-label="Page HTML"><?= e(\Slate\HtmlPages::toCode((array)\Slate\HtmlPages::data($post))) ?></textarea>
             <small class="help">The whole page: styles in <code>&lt;head&gt;</code>, content in <code>&lt;body&gt;</code>. Saved with <?= $canPublish && $p['status'] === 'publish' ? 'Update' : 'Save' ?>; the previous version is kept in Revisions.<?= Auth::can('unfiltered_html') ? '' : ' Scripts are removed for your role.' ?></small>
           </div>
         </div>
       </section>
-      <script>(function(){var b=document.querySelector('[data-code-toggle]'),p=document.querySelector('[data-code-panel]'),t=p.querySelector('textarea');function fit(){t.style.height='auto';t.style.height=Math.min(Math.max(t.scrollHeight+4,320),window.innerHeight*.75)+'px'}b.addEventListener('click',function(){var o=p.hidden;p.hidden=!o;b.setAttribute('aria-expanded',o);b.classList.toggle('is-open',o);if(o){t.disabled=false;fit();t.focus()}});t.addEventListener('keydown',function(e){if(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();var s=t.selectionStart;t.setRangeText('  ',s,t.selectionEnd,'end');t.dispatchEvent(new Event('input',{bubbles:true}))}});t.addEventListener('input',fit)})();</script>
+      <script>(function(){var b=document.querySelector('[data-code-toggle]'),p=document.querySelector('[data-code-panel]'),t=p.querySelector('textarea');b.addEventListener('click',function(){var o=p.hidden;p.hidden=!o;b.setAttribute('aria-expanded',o);b.classList.toggle('is-open',o);if(o){t.disabled=false;var c=window.SlateCode&&SlateCode.attach(t);if(c)c.render();t.focus();t.setSelectionRange(0,0)}})})();</script>
       <?php elseif ($supports('editor')): ?>
       <div class="editor" data-editor data-main-editor>
         <textarea name="content" hidden><?= e($p['content']) ?></textarea>
@@ -265,4 +265,4 @@ $pubLocal = $p['published_at'] ? local_date($p['published_at'], 'Y-m-d\TH:i') : 
     </aside>
   </div>
 </form>
-<?php $scripts = ['editor.js']; ?>
+<?php $scripts = $designed ? ['editor.js', 'code-editor.js'] : ['editor.js']; ?>

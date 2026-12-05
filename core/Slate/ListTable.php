@@ -18,6 +18,8 @@ namespace Slate;
  *       'views' => ['all' => ['All', 120], 'paid' => ['Paid', 80]],          // ?view=
  *       'filters' => ['method' => ['label' => 'Payment', 'options' => ['stripe' => 'Stripe', 'manual' => 'Manual']]],
  *       'bulk' => ['mark_paid' => 'Mark as paid', 'delete' => ['label' => 'Delete', 'danger' => true, 'confirm' => 'Delete?']],
+ *       // A bulk action may ask for values: 'fields' => [name => [label, type (text|number|date|datetime-local|select), value,
+ *       // options, min, max, help]] opens a small form; the values arrive as bulk_fields[<action>][<name>].
  *       'bulk_action' => admin_url('m/shop-orders') . '?bulk=1',            // POST target (ids[] + action)
  *       'sort' => 'id', 'dir' => 'desc', 'per_page' => 25, 'export' => true,
  *   ]);
@@ -238,7 +240,23 @@ final class ListTable
       <?php endif; ?>
       <span class="bulk-actions">
       <?php foreach ($this->opts['bulk'] as $k => $b): $b = is_array($b) ? $b : ['label' => $b]; ?>
-        <?php if (!empty($b['options'])): ?>
+        <?php if (!empty($b['fields'])): ?>
+          <details class="bulk-pop"><summary class="btn btn-sm"><?= e($b['label']) ?>…</summary>
+            <div class="bulk-pop-body stack">
+              <?php if (!empty($b['help'])): ?><p class="small muted"><?= e($b['help']) ?></p><?php endif; ?>
+              <?php foreach ($b['fields'] as $fn => $fd): $type = $fd['type'] ?? 'text'; $fid = 'bulk-' . $k . '-' . $fn; ?>
+                <label class="field" for="<?= e($fid) ?>"><span class="small-label"><?= e($fd['label'] ?? $fn) ?></span>
+                <?php if ($type === 'select'): ?>
+                  <select class="input input-sm" id="<?= e($fid) ?>" name="bulk_fields[<?= e($k) ?>][<?= e($fn) ?>]"><?php foreach ($fd['options'] ?? [] as $ov => $ol): ?><option value="<?= e((string)$ov) ?>"<?= (string)$ov === (string)($fd['value'] ?? '') ? ' selected' : '' ?>><?= e($ol) ?></option><?php endforeach; ?></select>
+                <?php else: ?>
+                  <input class="input input-sm" id="<?= e($fid) ?>" type="<?= e($type) ?>" name="bulk_fields[<?= e($k) ?>][<?= e($fn) ?>]" value="<?= e((string)($fd['value'] ?? '')) ?>"<?= isset($fd['min']) ? ' min="' . e((string)$fd['min']) . '"' : '' ?><?= isset($fd['max']) ? ' max="' . e((string)$fd['max']) . '"' : '' ?>>
+                <?php endif; ?>
+                <?php if (!empty($fd['help'])): ?><small class="muted"><?= e($fd['help']) ?></small><?php endif; ?></label>
+              <?php endforeach; ?>
+              <button class="btn btn-sm btn-primary" name="action" value="<?= e($k) ?>"<?= !empty($b['confirm']) ? ' data-confirm="' . e($b['confirm']) . '"' : '' ?>><?= e($b['apply'] ?? 'Apply') ?></button>
+            </div>
+          </details>
+        <?php elseif (!empty($b['options'])): ?>
           <span class="bulk-select"><select class="input input-sm" name="bulk_value[<?= e($k) ?>]" aria-label="<?= e($b['label']) ?>"><option value=""><?= e($b['label']) ?>…</option>
             <?php foreach ($b['options'] as $ov => $ol): ?><option value="<?= e($ov) ?>"><?= e($ol) ?></option><?php endforeach; ?></select>
             <button class="btn btn-sm" name="action" value="<?= e($k) ?>">Apply</button></span>

@@ -367,13 +367,13 @@ final class Mcp
                 'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['type', 'title'], 'properties' => [
                     'type' => ['type' => 'string', 'description' => 'Content type slug (see get_site).'],
                     'title' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 255],
-                ] + $common + ['publish' => ['type' => 'boolean', 'description' => 'Publish right away (only when the user asked for it). Default false = draft.']]]],
+                ] + $common + ['publish' => ['type' => 'boolean', 'description' => 'Publish right away (only when the user asked for it). Default false = draft.'], 'publish_at' => ['type' => 'string', 'description' => 'Schedule publishing: a date-time in the site timezone ("2026-12-24 09:00") or ISO 8601 with offset. A future time makes the item Scheduled; it goes live by itself then. Needs a user who may publish; only when the user asked for it.']]]],
             'update_content' => ['title' => 'Update content', 'annotations' => array_merge($rw, ['idempotentHint' => true]), 'write' => true,
                 'description' => 'Change an existing item; send only what changes. The previous version is kept as a revision. Custom fields are merged (fields not sent stay as they are); terms replace the current terms of each taxonomy sent. If the item has a visual design, change its look with write_page (content edits are kept but visitors see the design).',
                 'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['id'], 'properties' => [
                     'id' => $id,
                     'title' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 255],
-                ] + $common + ['status' => ['type' => 'string', 'enum' => ['draft', 'pending', 'publish', 'private'], 'description' => 'publish/private need a user who may publish. Only change when the user asked for it.']]]],
+                ] + $common + ['status' => ['type' => 'string', 'enum' => ['draft', 'pending', 'publish', 'private'], 'description' => 'publish/private need a user who may publish. Only change when the user asked for it.'], 'publish_at' => ['type' => 'string', 'description' => 'Schedule publishing: a date-time in the site timezone ("2026-12-24 09:00") or ISO 8601 with offset. A future time makes the item Scheduled; it goes live by itself then. Needs a user who may publish; only when the user asked for it.']]]],
             'write_page' => ['title' => 'Write a designed page (full HTML)', 'annotations' => $rw, 'write' => true,
                 'description' => $designHelp,
                 'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['html'], 'properties' => [
@@ -839,6 +839,17 @@ final class Mcp
         return self::full(self::findPost((int)$a['id'], false));
     }
 
+    /** A publish_at value (site timezone unless it carries an offset) as a UTC database date-time. */
+    private static function publishAt(string $v): string
+    {
+        try {
+            $d = new \DateTimeImmutable(trim($v), new \DateTimeZone((string)Options::get('timezone', 'UTC') ?: 'UTC'));
+        } catch (\Throwable) {
+            throw new ToolError('publish_at is not a date-time I can read. Use "2026-12-24 09:00" or ISO 8601.');
+        }
+        return $d->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+    }
+
     public static function toolCreateContent(array $a): array
     {
         $type = (string)$a['type'];
@@ -860,6 +871,14 @@ final class Mcp
                 $data['status'] = 'publish';
             } else {
                 $warnings[] = 'Saved as a draft: the user of this key may not publish.';
+            }
+        }
+        if (!empty($a['publish_at'])) {
+            if (self::canPublish()) {
+                $data['status'] = 'publish';
+                $data['published_at'] = self::publishAt((string)$a['publish_at']);
+            } else {
+                $warnings[] = 'Not scheduled: the user of this key may not publish.';
             }
         }
         $id = Posts::save($data);
@@ -889,6 +908,14 @@ final class Mcp
                 $warnings[] = 'Status not changed: the user of this key may not publish.';
             } else {
                 $data['status'] = $a['status'];
+            }
+        }
+        if (!empty($a['publish_at'])) {
+            if (self::canPublish()) {
+                $data['status'] = 'publish';
+                $data['published_at'] = self::publishAt((string)$a['publish_at']);
+            } else {
+                $warnings[] = 'Not scheduled: the user of this key may not publish.';
             }
         }
         if (isset($data['content']) && HtmlPages::active($post)) {

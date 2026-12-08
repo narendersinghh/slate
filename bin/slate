@@ -235,6 +235,20 @@ switch ($cmd) {
             . (isset($r['files']) ? " · {$r['files']} files" : '') . ". Safety backup: {$r['safety']}" . (isset($r['warning']) ? "\n! {$r['warning']}" : '')) : $fail($r['error']);
         break;
 
+    case 'site:url':
+        if ($arg === '') {
+            $out('Website address: ' . \Slate\SiteAddress::current() . (!empty(SLATE_CONFIG['redirect_to_url']) ? ' (other addresses redirect here)' : ''));
+            $out('Change it: php bin/slate site:url https://www.example.com [--no-links] [--no-redirect] [--force]');
+            break;
+        }
+        $new = \Slate\SiteAddress::normalize($arg) ?? $fail('Not a usable address: ' . $arg);
+        $scan = \Slate\SiteAddress::scan(\Slate\SiteAddress::current());
+        $out("Saved items using the current address: {$scan['total']}");
+        $r = \Slate\SiteAddress::apply($new, empty($opts['no-links']), empty($opts['no-redirect']), !empty($opts['force']));
+        $r['ok'] ? $out("✓ Address is now $new · {$r['changed']} items updated" . ($r['backup'] ? " · backup {$r['backup']}" : '') . ($r['redirect'] ? " · redirects: {$r['redirect']}" : ''))
+            : $fail($r['error']);
+        break;
+
     case 'integrity:check':
         $r = \Slate\Integrity::check(!empty($opts['notify']));
         $out(($r['official'] ? "Core verified against GitHub ({$r['official']})" : 'Official file list unavailable; compared with the trusted snapshot') . " · {$r['files']} files");
@@ -318,5 +332,5 @@ switch ($cmd) {
         foreach ($commands as $name => $c) {
             $extra .= sprintf("\n  php bin/slate %-58s %s", $name, (string)($c[0] ?? ''));
         }
-        $out("Slate CLI\n\n  php bin/slate cache:clear                                              Clear the page cache\n  php bin/slate module:list | module:make <slug> | module:install <url|zip> | module:activate <slug>\n  php bin/slate module:deactivate <slug> | module:update <slug> | module:check <slug> | module:delete <slug>\n  php bin/slate module:export <slug> [--to=file.zip]                     Package a module for reuse\n  php bin/slate safe-mode:on | safe-mode:off                             Start without modules\n  php bin/slate cron [--force] [--verbose]                               Run scheduled tasks (server crontab)\n  php bin/slate backup:create [--files|--package] | backup:list | backup:restore <set> [--files|--all]\n  php bin/slate backup:import <file|url> [--restore] | backup:link <package>   Move a site between Slate installs\n  php bin/slate admin:url [slug] | admin:host <host|off> | admin:ips \"<ips>|off\"   Dashboard access\n  php bin/slate integrity:check | integrity:trust [path]                File tampering check\n  php bin/slate version" . ($extra !== '' ? "\n\nFrom modules:$extra" : ''));
+        $out("Slate CLI\n\n  php bin/slate cache:clear                                              Clear the page cache\n  php bin/slate module:list | module:make <slug> | module:install <url|zip> | module:activate <slug>\n  php bin/slate module:deactivate <slug> | module:update <slug> | module:check <slug> | module:delete <slug>\n  php bin/slate module:export <slug> [--to=file.zip]                     Package a module for reuse\n  php bin/slate safe-mode:on | safe-mode:off                             Start without modules\n  php bin/slate cron [--force] [--verbose]                               Run scheduled tasks (server crontab)\n  php bin/slate backup:create [--files|--package] | backup:list | backup:restore <set> [--files|--all]\n  php bin/slate backup:import <file|url> [--restore] | backup:link <package>   Move a site between Slate installs\n  php bin/slate admin:url [slug] | admin:host <host|off> | admin:ips \"<ips>|off\"   Dashboard access\n  php bin/slate site:url [https://www.example.com] [--no-links] [--no-redirect]   Website address\n  php bin/slate integrity:check | integrity:trust [path]                File tampering check\n  php bin/slate version" . ($extra !== '' ? "\n\nFrom modules:$extra" : ''));
 }

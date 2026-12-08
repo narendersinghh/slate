@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased: Connect AI, restore and migrate from the dashboard, official modules out of the box
+- **Website address can be changed in the dashboard** (Settings › General › Website address): add https or www, or
+  move to another domain. *Check* confirms the new address already reaches this site (hosting, DNS, SSL) and counts the
+  saved items that still use the old one; *Change address* makes a database backup, rewrites those links (content,
+  revisions, menus, SEO, settings, module data; http and https, plain and JSON forms; other domains untouched), switches
+  the address and can send every other address (old domain, www/non-www, http) to it with a 301. You are signed in on
+  the new address automatically. CLI: `php bin/slate site:url <url> [--no-links] [--no-redirect]`.
 - **Designed pages** (imported, written by AI or with their own HTML) no longer show their text in the visual editor:
   the edit screen offers *Edit on the page* (opens the live page with the on-page editor) and *Edit as code* (the whole
   page as one HTML document in a real code editor: syntax colours for HTML, CSS and JS, line numbers, *Wrap lines*,

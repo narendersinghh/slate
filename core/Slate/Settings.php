@@ -32,6 +32,7 @@ final class Settings
                     ['key' => 'site_icon', 'type' => 'media', 'label' => 'Site icon (favicon)', 'help' => 'Square image, at least 512×512px.', 'default' => null],
                     ['key' => 'admin_email', 'type' => 'email', 'label' => 'Administration email', 'default' => ''],
                 ]],
+                'address' => ['label' => 'Website address', 'render' => 'site-address', 'render_first' => true, 'fields' => []],
                 'reading' => ['label' => 'Homepage & reading', 'fields' => [
                     ['key' => 'front_page', 'type' => 'select', 'label' => 'Homepage displays', 'default' => 'posts',
                         'options' => ['posts' => 'Latest posts', 'page' => 'A static page']],

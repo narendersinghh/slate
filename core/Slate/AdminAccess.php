@@ -110,15 +110,24 @@ final class AdminAccess
      */
     public static function setConfig(string $key, mixed $value): ?string
     {
+        return self::setConfigValues([$key => $value]);
+    }
+
+    /** Several config.php keys in one write (null removes a key). Later calls in the same request see earlier ones. */
+    public static function setConfigValues(array $changes): ?string
+    {
+        static $written = null; // SLATE_CONFIG is a constant: remember what this request already wrote
         $file = SLATE_ROOT . '/config.php';
         if (!defined('SLATE_CONFIG') || !is_writable($file)) {
             return 'config.php is missing or not writable.';
         }
-        $cfg = SLATE_CONFIG;
-        if ($value === null) {
-            unset($cfg[$key]);
-        } else {
-            $cfg[$key] = $value;
+        $cfg = $written ?? SLATE_CONFIG;
+        foreach ($changes as $key => $value) {
+            if ($value === null) {
+                unset($cfg[$key]);
+            } else {
+                $cfg[$key] = $value;
+            }
         }
         $old = (string)file_get_contents($file);
         @file_put_contents(SLATE_CONTENT . '/backups/config-' . gmdate('Ymd-His') . '.bak', $old, LOCK_EX);
@@ -140,8 +149,9 @@ final class AdminAccess
         if (function_exists('opcache_invalidate')) {
             @opcache_invalidate($file, true);
         }
-        if ($key === 'admin_host') {
-            self::writeAssetRules(is_string($value) ? $value : '');
+        $written = $cfg;
+        if (array_key_exists('admin_host', $changes)) {
+            self::writeAssetRules(is_string($changes['admin_host']) ? $changes['admin_host'] : '');
         }
         return null;
     }
@@ -209,7 +219,7 @@ final class AdminAccess
         header('Content-Type: text/plain');
         header('Cache-Control: no-store');
         header('X-Robots-Tag: noindex');
-        echo hash_hmac('sha256', $token, self::secret());
+        echo hash_hmac('sha256', $token, self::secret()) . (isset($_GET['scheme']) ? "\n" . (is_https() ? 'https' : 'http') : '');
         exit;
     }
 
@@ -291,6 +301,12 @@ PHP;
         header('X-Content-Type-Options: nosniff');
         readfile($file);
         exit;
+    }
+
+    /** Expected answer of an address check (also used by SiteAddress). */
+    public static function probeProof(string $token): string
+    {
+        return hash_hmac('sha256', $token, self::secret());
     }
 
     private static function secret(): string

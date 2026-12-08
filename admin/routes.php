@@ -66,7 +66,12 @@ function admin_dispatch(string $path): void
             redirect(admin_url('login'));
         }
         Auth::loginUser($res[0]);
-        Session::flash('success', 'You are signed in at ' . \Slate\AdminAccess::currentHost() . '.');
+        \Slate\Options::lazy('admin_handoff_msg');
+        $note = (string)\Slate\Options::get('admin_handoff_msg', '');
+        if ($note !== '') {
+            \Slate\Options::delete('admin_handoff_msg');
+        }
+        Session::flash('success', $note !== '' ? $note : 'You are signed in at ' . \Slate\AdminAccess::currentHost() . '.');
         redirect(admin_url($res[1]));
     });
     $r->get('/login', static function () {
@@ -495,6 +500,50 @@ function admin_dispatch(string $path): void
         \Slate\Api::revokeKey((int)$id, Auth::id());
         Session::flash('success', 'Disconnected: that app can no longer reach the site.');
         redirect($connectUrl());
+    });
+
+    // ---------- Website address (config.php url): check, then switch with link rewrite and redirects ----------
+    $addrUrl = static fn(): string => Settings::url('general', 'address');
+    $r->post('/system/site-url/check', static function () use ($addrUrl) {
+        Auth::require('manage_settings');
+        $new = \Slate\SiteAddress::normalize((string)input('site_url_new', ''));
+        if ($new === null) {
+            Session::flash('error', 'Enter an address like https://www.example.com (a path such as /blog is allowed; no ? or #).');
+            redirect($addrUrl());
+        }
+        if ($new === \Slate\SiteAddress::current()) {
+            Session::flash('info', 'That is already the website address.');
+            redirect($addrUrl());
+        }
+        @set_time_limit(60);
+        Session::putValue('site_url_check', ['url' => $new, 'check' => \Slate\SiteAddress::check($new), 'scan' => \Slate\SiteAddress::scan(\Slate\SiteAddress::current())]);
+        redirect($addrUrl());
+    });
+    $r->post('/system/site-url/apply', static function () use ($addrUrl) {
+        Auth::require('manage_settings');
+        $new = \Slate\SiteAddress::normalize((string)input('site_url_new', '')) ?? '';
+        $res = $new === '' ? ['ok' => false, 'error' => 'Enter the new address.'] : \Slate\SiteAddress::apply($new, (bool)input('replace_links'), (bool)input('redirect'), (bool)input('force'));
+        if (!$res['ok']) {
+            Session::flash('error', $res['error']);
+            redirect($addrUrl());
+        }
+        $msg = "The website address is now $new." . ($res['changed'] ? " {$res['changed']} saved items were updated to the new address (backup: {$res['backup']})." : '')
+            . ($res['redirect'] === 'all' ? ' Every other address now redirects here.' : ($res['redirect'] === 'host' ? ' Other host names now redirect here.' : ''));
+        // Cookies never cross host names: sign in again on the new address with a one-time link. A page (not a redirect
+        // straight from this POST) moves on, so no browser cancels the cross-site hop.
+        $hand = \Slate\AdminAccess::handoffUrl((string)parse_url($new, PHP_URL_HOST), Auth::id(), 'settings/general/address');
+        $go = (string)preg_replace('#^https?://[^/]+' . preg_quote(rtrim(base_path(), '/'), '#') . '#', $new, $hand);
+        \Slate\Options::set('admin_handoff_msg', $msg, false);
+        $pageTitle = 'Website address changed';
+        $quote = 'Same website, <em>new</em> address.';
+        header('Cache-Control: no-store');
+        require SLATE_ADMIN . '/views/partials/auth-head.php';
+        echo '<div class="auth-card"><div class="auth-brand">' . \Slate\Icons::logo(48) . '<span class="eyebrow">Website address</span><h1>Moved to <em>' . e((string)parse_url($new, PHP_URL_HOST)) . '</em></h1></div>'
+            . '<div class="alert alert-success">' . icon('check', 16) . ' ' . e($msg) . '</div>'
+            . '<a class="btn btn-primary btn-lg btn-block" href="' . e($go) . '" data-go>Continue to the new address</a>'
+            . '<p class="muted small">You are signed in there automatically.</p></div></main>'
+            . '<script>setTimeout(function(){location.replace(document.querySelector("[data-go]").href)},1200)</script></body></html>';
+        exit;
     });
 
     // ---------- Email, backups, scheduled tasks ----------

@@ -8,6 +8,8 @@ final class App
 {
     public static function run(): void
     {
+        // 0. Other addresses (old domain, www/non-www, http) go to the website address when that is switched on.
+        SiteAddress::canonicalRedirect();
         // 1. Static page cache: no DB connection at all for cached anonymous hits.
         PageCache::serve();
 

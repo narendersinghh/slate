@@ -1957,3 +1957,11 @@ form.inline{display:inline}
 [data-mode="dark"] .ce-t{color:#ff8a65}[data-mode="dark"] .ce-an{color:#c4a1ff}[data-mode="dark"] .ce-s{color:#8bd49c}[data-mode="dark"] .ce-c{color:#7d7d85}[data-mode="dark"] .ce-p{color:#8a8a93}[data-mode="dark"] .ce-e{color:#67d4e8}
 [data-mode="dark"] .ce-sel{color:#f0b46a}[data-mode="dark"] .ce-prop{color:#6cc7e0}[data-mode="dark"] .ce-n{color:#ff9e8a}[data-mode="dark"] .ce-h{color:#f58fc0}[data-mode="dark"] .ce-k{color:#c4a1ff}[data-mode="dark"] .ce-tag{color:#93b4ff;background:rgba(147,180,255,.1)}
 @media(max-width:640px){.ce-body{height:55vh}.ce-full{inset:0;border-radius:0}.ce-pos{display:none}}
+/* Website address */
+.sa-now{display:flex;gap:14px;align-items:center;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}.sa-now>div{display:grid;gap:3px;min-width:0}.sa-now strong{font-size:1.05rem;overflow-wrap:anywhere}
+.sa-icon{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex-shrink:0}.sa-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.sa-row{display:flex;gap:8px;flex-wrap:wrap}.sa-row .input{flex:1 1 260px;min-width:0}.sa-quick{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sa-result{display:grid;gap:12px;padding:16px;border-radius:12px;border:1px solid var(--border)}.sa-result.is-ok{border-color:#9fd8b5;background:rgba(26,154,90,.06)}.sa-result.is-bad{border-color:#f1b4a8;background:rgba(200,60,40,.05)}
+.sa-result h3{display:flex;align-items:center;gap:8px;margin:0;font-size:1rem;overflow-wrap:anywhere}.sa-result.is-ok h3 .ic{color:#1a9a5a}.sa-result.is-bad h3 .ic{color:var(--danger)}.sa-result p{margin:0}
+.sa-facts{list-style:none;margin:0;padding:0;display:grid;gap:8px}.sa-facts li{display:flex;gap:10px;align-items:flex-start}.sa-facts li>span{display:block}.sa-facts li small{display:block;margin-top:2px}.sa-facts .ic{color:var(--muted);margin-top:2px;flex-shrink:0}
+.sa-result .check{display:flex;gap:10px;align-items:flex-start}.sa-result .check>span{display:grid;gap:2px}

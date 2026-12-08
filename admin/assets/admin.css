@@ -1965,3 +1965,8 @@ form.inline{display:inline}
 .sa-result h3{display:flex;align-items:center;gap:8px;margin:0;font-size:1rem;overflow-wrap:anywhere}.sa-result.is-ok h3 .ic{color:#1a9a5a}.sa-result.is-bad h3 .ic{color:var(--danger)}.sa-result p{margin:0}
 .sa-facts{list-style:none;margin:0;padding:0;display:grid;gap:8px}.sa-facts li{display:flex;gap:10px;align-items:flex-start}.sa-facts li>span{display:block}.sa-facts li small{display:block;margin-top:2px}.sa-facts .ic{color:var(--muted);margin-top:2px;flex-shrink:0}
 .sa-result .check{display:flex;gap:10px;align-items:flex-start}.sa-result .check>span{display:grid;gap:2px}
+/* List tables: every cell starts on the same line as the title; row actions wrap as whole links, never mid-word */
+.lt-table tbody td{vertical-align:top}.lt-table tbody td.col-check{padding-top:13px}
+.lt-table td.col-primary{min-width:260px}.lt-table td.col-primary>strong,.lt-table td.col-primary>a{display:inline-block}
+.row-actions{flex-wrap:wrap;gap:2px 14px;align-items:baseline}.row-actions>*{white-space:nowrap}
+@media(max-width:860px){.lt-table td.col-primary{min-width:180px}}

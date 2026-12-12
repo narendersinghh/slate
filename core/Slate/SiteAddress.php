@@ -11,6 +11,7 @@ namespace Slate;
  *               and optionally send every other address (old domain, www/non-www, http) to the new one with a 301.
  * Links Slate makes itself (media, menus to items, internal links) are relative or built from the address, so they
  * follow automatically. Over SSH: `php bin/slate site:url <new-url> [--no-links] [--no-redirect]`.
+ *  - fixOld():  links to an earlier address (old domain, staging copy) left in content after a move: count, then rewrite.
  */
 final class SiteAddress
 {
@@ -99,13 +100,51 @@ final class SiteAddress
     /** Rewrite saved links from $old to $new. Returns the number of rows changed. */
     public static function replace(string $old, string $new): int
     {
+        return self::rewrite($old, $new, false)['total'];
+    }
+
+    /**
+     * Links to an earlier address of this site (an old domain, a staging or migration copy) that are still saved in
+     * content, SEO data, menus, settings and module data: counted when $apply is false, rewritten to the current address
+     * after a safety backup when it is true. Paths are kept, so old-style post links then redirect to their new URLs.
+     * @return array{ok:bool, error?:string, old?:string, total?:int, areas?:array<string,int>, backup?:string}
+     */
+    public static function fixOld(string $old, bool $apply): array
+    {
+        $old = self::normalize($old);
+        if ($old === null) {
+            return ['ok' => false, 'error' => 'Enter the old address, e.g. https://old-site.example.com'];
+        }
+        $cur = self::current();
+        if (str_starts_with(self::needle($cur) . '/', self::needle($old) . '/')) {
+            return ['ok' => false, 'error' => 'That is the current website address, not an old one.'];
+        }
+        @set_time_limit(0);
+        if (!$apply) {
+            return ['ok' => true, 'old' => $old] + self::rewrite($old, $cur, true);
+        }
+        $b = Backup::create(false, 'Before replacing links to ' . $old);
+        if (!$b['ok']) {
+            return ['ok' => false, 'error' => 'Could not make a safety backup first, nothing was changed: ' . $b['error']];
+        }
+        $res = self::rewrite($old, $cur, false);
+        if ($res['total']) {
+            PageCache::clear();
+        }
+        log_activity('site_old_links_replaced', "$old → $cur ({$res['total']} rows updated)");
+        return ['ok' => true, 'old' => $old, 'backup' => basename($b['files'][0])] + $res;
+    }
+
+    /** Rows whose saved links change from $old to $new, per area; written unless $dry. */
+    private static function rewrite(string $old, string $new, bool $dry): array
+    {
         [$pat, $rep] = self::pairs($old, $new);
+        $out = ['total' => 0, 'areas' => []];
         if (!$pat) {
-            return 0;
+            return $out;
         }
         $needle = self::needle($old);
-        $changed = 0;
-        foreach (self::targets() as [$table, , $pk, $cols]) {
+        foreach (self::targets() as [$table, $short, $pk, $cols]) {
             [$w, $wp] = self::where($cols, $needle);
             $rows = DB::all('SELECT ' . implode(',', array_map([self::class, 'q'], array_merge($pk, $cols))) . ' FROM ' . self::q($table) . ' WHERE ' . $w, $wp);
             foreach ($rows as $row) {
@@ -118,21 +157,27 @@ final class SiteAddress
                         }
                     }
                 }
-                if ($set) {
-                    $params = [];
-                    $sql = 'UPDATE ' . self::q($table) . ' SET ' . implode(', ', array_map(static function ($c) use (&$params, $set) {
-                        $params['s' . count($params)] = $set[$c];
-                        return self::q($c) . ' = :s' . (count($params) - 1);
-                    }, array_keys($set))) . ' WHERE ' . implode(' AND ', array_map(static function ($k) use (&$params, $row) {
-                        $params['k' . count($params)] = $row[$k];
-                        return self::q($k) . ' = :k' . (count($params) - 1);
-                    }, $pk));
-                    DB::pdo()->prepare($sql)->execute($params);
-                    $changed++;
+                if (!$set) {
+                    continue;
                 }
+                $label = self::LABELS[$short] ?? ('Module data (' . $short . ')');
+                $out['areas'][$label] = ($out['areas'][$label] ?? 0) + 1;
+                $out['total']++;
+                if ($dry) {
+                    continue;
+                }
+                $params = [];
+                $sql = 'UPDATE ' . self::q($table) . ' SET ' . implode(', ', array_map(static function ($c) use (&$params, $set) {
+                    $params['s' . count($params)] = $set[$c];
+                    return self::q($c) . ' = :s' . (count($params) - 1);
+                }, array_keys($set))) . ' WHERE ' . implode(' AND ', array_map(static function ($k) use (&$params, $row) {
+                    $params['k' . count($params)] = $row[$k];
+                    return self::q($k) . ' = :k' . (count($params) - 1);
+                }, $pk));
+                DB::pdo()->prepare($sql)->execute($params);
             }
         }
-        return $changed;
+        return $out;
     }
 
     /**
@@ -213,7 +258,7 @@ final class SiteAddress
         return strtolower((string)preg_replace('#^https?://#i', '', rtrim($url, '/')));
     }
 
-    /** Patterns for the address with either scheme, written plainly or JSON-escaped (https:\/\/…), not longer host names. */
+    /** Patterns for the address with either scheme, written plainly or JSON-escaped once or twice (https:\/\/…), not longer host names. */
     private static function pairs(string $old, string $new): array
     {
         $bare = preg_replace('#^https?://#i', '', rtrim($old, '/'));
@@ -223,7 +268,7 @@ final class SiteAddress
         }
         $pat = $rep = [];
         foreach (["https://$bare", "http://$bare"] as $f) {
-            foreach (['/', '\/'] as $slash) {
+            foreach (['/', '\/', '\\\\\\/'] as $slash) { // plain, JSON-escaped, and JSON inside JSON (schema kept in SEO data)
                 $pat[] = '/' . preg_quote(str_replace('/', $slash, $f), '/') . '(?![\w-]|\.[a-z0-9])/i';
                 $rep[] = str_replace(['\\', '$'], ['\\\\', '\$'], str_replace('/', $slash, $new));
             }

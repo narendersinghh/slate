@@ -340,6 +340,11 @@ final class McpSite
         $t['remove_redirects'] = ['group' => 'SEO', 'title' => 'Remove redirects', 'write' => true, 'cap' => 'manage_settings',
             'description' => 'Remove the redirect rules with these "from" values.',
             'inputSchema' => self::obj(['from' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 500, 'items' => ['type' => 'string', 'maxLength' => 500]]], ['from'])];
+        $t['replace_old_address'] = ['group' => 'SEO', 'title' => 'Fix links to an old address', 'write' => true, 'cap' => 'manage_settings',
+            'description' => 'Links to an earlier address of this site (an old domain, a staging or migration copy) still saved in content, SEO data and schema, menus, settings and module data. '
+                . 'Without apply: how many saved items contain it, per area. With apply:true a database backup is made first, then every link keeps its path and points to the current address '
+                . '(old-style post URLs then redirect to the new ones). Ask the user before applying.',
+            'inputSchema' => self::obj(['old_url' => $str(300), 'apply' => ['type' => 'boolean', 'description' => 'Rewrite the links (default false: only count).']], ['old_url'])];
         $t['request_indexing'] = ['group' => 'SEO', 'title' => 'Request indexing', 'write' => true, 'cap' => 'publish_posts',
             'description' => 'Ask search engines (Google Indexing API, IndexNow) to crawl published items now, like "Request indexing" in the editor. Needs instant indexing switched on under SEO. '
                 . 'ids: published items; urls: addresses on this site (needs manage_settings).',
@@ -1372,6 +1377,16 @@ final class McpSite
         Seo::saveRedirects($keep);
         log_activity('mcp_redirects_removed', (string)(count($rows) - count($keep)));
         return ['removed' => count($rows) - count($keep), 'total' => count($keep)];
+    }
+
+    public static function toolReplaceOldAddress(array $a): array
+    {
+        $res = SiteAddress::fixOld((string)$a['old_url'], !empty($a['apply']));
+        if (!$res['ok']) {
+            throw new ToolError($res['error']);
+        }
+        unset($res['ok']);
+        return $res + ['current' => SiteAddress::current(), 'applied' => !empty($a['apply'])];
     }
 
     public static function toolRequestIndexing(array $a): array

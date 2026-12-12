@@ -205,6 +205,14 @@ final class Frontend
             return;
         }
 
+        // A post asked for by an older address format (/post-name/ before /blog/post-name/, links and backlinks kept
+        // from a previous site): send it to its current address. One lookup, only on what would be a 404.
+        if ($segments && $page === 1 && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)
+            && ($p = Posts::findBySlug('post', (string)end($segments)))
+            && rtrim((string)parse_url($to = Posts::permalink($p), PHP_URL_PATH), '/') !== rtrim(url($path), '/')) {
+            redirect($to, 301);
+        }
+
         self::notFound();
     }
 

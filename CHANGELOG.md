@@ -3,6 +3,14 @@
 ## Unreleased
 - Development happens on `main` only: end-to-end tests run on every push and pull request to `main`.
 - Dependabot removed: it only proposed updates to the test tools, which are now updated by hand.
+- **Links to an old address** (Settings › General › Website address, and the `replace_old_address` tool for connected
+  AI apps): after a move or a migration, find links that still point at a previous domain or a staging copy in content,
+  SEO data and schema, menus, settings and module data, then point them to the current address in one step, after a
+  database backup. Links keep their paths; addresses escaped once or twice inside JSON are rewritten too, longer host
+  names that merely start the same are left alone.
+- Old post addresses redirect: a published post asked for by an older address format (`/post-name/` after posts moved
+  to `/blog/post-name/`, date-based links from a previous site) now gets a 301 to its current address instead of a 404.
+  One lookup, only on requests that would otherwise be a 404.
 - **Logs** (Administration › Logs, three tabs):
   - *Activity logs*: every action with user, role (kept with the entry), action, details, IP and time shown as
     "3 min ago" / "4 hr ago" with the exact date beside it. Filter by user, role, action and period, search, sort,

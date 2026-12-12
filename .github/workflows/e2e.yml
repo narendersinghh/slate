@@ -22,7 +22,7 @@ jobs:
         with:
           php-version: '8.3'
           extensions: pdo_sqlite, gd, zip, curl, mbstring, dom
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm

@@ -63,6 +63,7 @@ final class Api
             }
         } catch (\Throwable $e) {
             error_log('Slate API: ' . $e->getMessage());
+            ErrorLog::exception($e, 'REST API ' . $method . ' /' . ltrim($path, '/'));
             self::error(500, 'server_error', SLATE_DEBUG ? $e->getMessage() : 'Something went wrong.');
         }
     }

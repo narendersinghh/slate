@@ -278,6 +278,7 @@ function admin_dispatch(string $path): void
             back();
         }
         PageCache::clear();
+        log_activity('content_bulk', "$type: $action ($n)");
         Session::flash('success', number_format($n) . ' item' . ($n === 1 ? '' : 's') . ' updated.');
         back();
     });
@@ -298,6 +299,7 @@ function admin_dispatch(string $path): void
             $data['published_at'] = gmdate('Y-m-d H:i:s', $ts - (new \DateTimeZone((string)Options::get('timezone', 'UTC')))->getOffset(new \DateTime('@' . $ts)));
         }
         Posts::save($data, (int)$id);
+        log_activity('content_quick_edited', "$type:{$data['title']}");
         Session::flash('success', 'Saved “' . $data['title'] . '”.');
         back();
     });
@@ -318,6 +320,7 @@ function admin_dispatch(string $path): void
         $new = Posts::save(['type' => $p['type'], 'title' => $p['title'] . ' (copy)', 'slug' => $p['slug'] . '-copy', 'content' => $p['content'],
             'excerpt' => $p['excerpt'], 'status' => 'draft', 'parent_id' => $p['parent_id'], 'featured_media_id' => $p['featured_media_id'],
             'template' => $p['template'], 'fields' => $p['fields'], 'seo' => $p['seo'], 'terms' => $terms, 'published_at' => null]);
+        log_activity('content_duplicated', "$type:{$p['title']}");
         Session::flash('success', 'Duplicated as draft.');
         redirect(admin_url("content/$type/$new"));
     });
@@ -1257,8 +1260,8 @@ function admin_dispatch(string $path): void
     });
     $r->post('/m/{section}/settings', static fn(string $section) => admin_settings_save('modules', $section));
     foreach (Settings::STANDALONE as $tab => $base) {
-        if ($tab === 'modules') {
-            continue;
+        if ($tab === 'modules' || $tab === 'logs') {
+            continue; // Logs has its own screens (admin/routes/logs.php)
         }
         $r->get('/' . $base, static function () use ($tab) {
             admin_require_settings($tab);

@@ -1,6 +1,23 @@
 # Changelog
 
 ## Unreleased: Connect AI, restore and migrate from the dashboard, official modules out of the box
+- **Logs** (Administration › Logs, three tabs):
+  - *Activity logs*: every action with user, role (kept with the entry), action, details, IP and time shown as
+    "3 min ago" / "4 hr ago" with the exact date beside it. Filter by user, role, action and period, search, sort,
+    choose columns, export CSV, or tick rows (or all matching) and *Download as TXT*. Failed sign-ins, quick edits,
+    bulk actions and duplicates are now recorded too. Replaces Settings › Security › Activity log (old address redirects).
+  - *Error logs*: fatal errors, uncaught exceptions, warnings and code conflicts (redeclared functions/classes) on the
+    server; failing scheduled tasks, modules, REST API and AI-app requests; and JavaScript errors and rejected promises
+    in the browsers of visitors and team members (website and dashboard). The same error is one row with a counter,
+    labelled with the code it came from (Slate core, a module or theme), source and area. Views Open / Resolved / All,
+    filters, details page with stack trace, page, user and browser; bulk *Mark as resolved*, *Mark as open*,
+    *Download as TXT* (a ready-to-send report for a developer) and *Delete*. Open errors show as a badge in the sidebar
+    and in Site status. Modules can record their own problems with `log_error()`.
+  - *Log settings*: how long activity and errors are kept (7 days to 5 years, or forever), and whether browser errors
+    and PHP notices/deprecations are recorded. Old entries are removed by the daily clean-up.
+  Uncaught exceptions now show a short "Something went wrong" page instead of a blank one; content/slate-error.log is
+  still written. Database version 5 (adds the error log and a role column to the activity log).
+- Relative times across the dashboard read "3 min ago", "4 hr ago", "2 days ago", "3 wk ago" instead of "3m ago" / a date.
 - **Tag Manager and GA4 IDs** can be pasted as the whole snippet or in lower case: the ID (GTM-XXXX, G-XXXX) is taken
   from it instead of the save failing with *invalid format*. The tracking toggle explains that signed-in team members
   don't see the codes in View source.

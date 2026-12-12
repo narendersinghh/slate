@@ -23,7 +23,7 @@ final class Cron
     {
         $jobs = [
             'publish_scheduled' => ['every' => 60, 'label' => 'Publish scheduled content', 'run' => [Posts::class, 'publishScheduled']],
-            'cleanup' => ['every' => 86400, 'label' => 'Clean up old login attempts, activity and temporary files', 'run' => [self::class, 'cleanup']],
+            'cleanup' => ['every' => 86400, 'label' => 'Clean up old login attempts, activity and error logs, and temporary files', 'run' => [self::class, 'cleanup']],
             'backup' => ['every' => 3600, 'label' => 'Automatic backups (Settings › System › Backups)', 'run' => [Backup::class, 'scheduled']],
             // Twice a day: refresh the module registries, then install updates safely (backup, verify, roll back on failure).
             'module_updates' => ['every' => 43200, 'label' => 'Check for module updates twice a day and install them safely (Modules › Sources)', 'run' => [ModuleUpdater::class, 'cron']],
@@ -187,6 +187,8 @@ final class Cron
         $results = [];
         $start = time();
         $next = PHP_INT_MAX;
+        $area = ErrorLog::$area;
+        ErrorLog::$area = 'cron';
         try {
             foreach (self::jobs() as $name => $job) {
                 $every = (int)$job['every'];
@@ -209,6 +211,7 @@ final class Cron
                     $state[$name] = ['last' => time(), 'ok' => false, 'error' => mb_substr($e->getMessage(), 0, 300), 'ms' => (int)((microtime(true) - $t) * 1000)];
                     $results[$name] = $e->getMessage();
                     error_log("Slate cron job $name failed: " . $e->getMessage());
+                    ErrorLog::exception($e, 'Scheduled task "' . ($job['label'] ?? $name) . '" failed');
                 }
                 $next = min($next, time() + $every);
             }
@@ -217,6 +220,7 @@ final class Cron
             Options::set('cron_next', $nextAt);
             @file_put_contents(self::NEXT, (string)$nextAt, LOCK_EX);
         } finally {
+            ErrorLog::$area = $area;
             flock($lock, LOCK_UN);
             fclose($lock);
         }
@@ -232,9 +236,12 @@ final class Cron
     /** Daily housekeeping. */
     public static function cleanup(): void
     {
-        $days = max(7, (int)Options::get('activity_keep_days', 180));
+        $days = (int)Options::get('activity_keep_days', 180); // 0 = keep forever (Logs › Log settings)
         DB::query('DELETE FROM {{login_attempts}} WHERE attempted_at < :t', ['t' => gmdate('Y-m-d H:i:s', time() - 7 * 86400)]);
-        DB::query('DELETE FROM {{activity_log}} WHERE created_at < :t', ['t' => gmdate('Y-m-d H:i:s', time() - $days * 86400)]);
+        if ($days > 0) {
+            DB::query('DELETE FROM {{activity_log}} WHERE created_at < :t', ['t' => gmdate('Y-m-d H:i:s', time() - max(7, $days) * 86400)]);
+        }
+        ErrorLog::cleanup();
         // Leftover temporary folders from interrupted installs/uploads (older than a day).
         foreach (glob(SLATE_CACHE . '/{module-,module-scan-,update-}*', GLOB_BRACE | GLOB_ONLYDIR) ?: [] as $dir) {
             if (filemtime($dir) < time() - 86400) {

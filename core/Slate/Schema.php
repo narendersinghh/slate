@@ -104,6 +104,7 @@ final class Schema
             "CREATE TABLE IF NOT EXISTS {{activity_log}} (
                 id $pk,
                 user_id $int NULL,
+                role VARCHAR(40) NOT NULL DEFAULT '',
                 action VARCHAR(60) NOT NULL,
                 object VARCHAR(191) NOT NULL DEFAULT '',
                 ip VARCHAR(45) NOT NULL DEFAULT '',
@@ -176,6 +177,34 @@ final class Schema
             )$tail",
             "CREATE INDEX idx_seo_indexing_due ON {{seo_indexing}} (status, next_at)",
             "CREATE INDEX idx_seo_indexing_sent ON {{seo_indexing}} (engine, sent_at)",
+            // v5: Logs › Error logs (ErrorLog), and faster activity log filters
+            "CREATE TABLE IF NOT EXISTS {{error_log}} (
+                id $pk,
+                type VARCHAR(20) NOT NULL,
+                source VARCHAR(10) NOT NULL DEFAULT 'php',
+                area VARCHAR(20) NOT NULL DEFAULT 'frontend',
+                component VARCHAR(100) NOT NULL DEFAULT '',
+                message TEXT NOT NULL,
+                file VARCHAR(255) NOT NULL DEFAULT '',
+                line_no INT NOT NULL DEFAULT 0,
+                trace $text NULL,
+                url VARCHAR(1000) NOT NULL DEFAULT '',
+                method VARCHAR(10) NOT NULL DEFAULT '',
+                user_id $int NULL,
+                ip VARCHAR(45) NOT NULL DEFAULT '',
+                user_agent VARCHAR(255) NOT NULL DEFAULT '',
+                hash CHAR(40) NOT NULL,
+                hits INT NOT NULL DEFAULT 1,
+                status VARCHAR(10) NOT NULL DEFAULT 'open',
+                resolved_by $int NULL,
+                resolved_at DATETIME NULL,
+                first_seen DATETIME NOT NULL,
+                last_seen DATETIME NOT NULL
+            )$tail",
+            "CREATE INDEX idx_error_log_hash ON {{error_log}} (hash, status)",
+            "CREATE INDEX idx_error_log_list ON {{error_log}} (status, last_seen)",
+            "CREATE INDEX idx_activity_time ON {{activity_log}} (created_at)",
+            "CREATE INDEX idx_activity_user ON {{activity_log}} (user_id, created_at)",
         ];
     }
 
@@ -212,6 +241,16 @@ final class Schema
             },
             4 => static function (): void {
                 self::install(); // adds seo_indexing
+            },
+            5 => static function (): void {
+                try {
+                    DB::exec("ALTER TABLE {{activity_log}} ADD COLUMN role VARCHAR(40) NOT NULL DEFAULT ''");
+                } catch (\PDOException) {
+                    // Column already there.
+                }
+                // Earlier entries: the role their user has now.
+                DB::exec("UPDATE {{activity_log}} SET role = COALESCE((SELECT u.role FROM {{users}} u WHERE u.id = {{activity_log}}.user_id), '') WHERE role = ''");
+                self::install(); // adds error_log and the activity indexes
             },
         ];
         foreach ($migrations as $version => $fn) {

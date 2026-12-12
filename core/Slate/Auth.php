@@ -34,6 +34,12 @@ final class Auth
         return self::$user = $user;
     }
 
+    /** The signed-in user if already looked up in this request, without starting a session or querying (safe in error handlers). */
+    public static function resolvedUser(): ?array
+    {
+        return self::$resolved ? self::$user : null;
+    }
+
     public static function id(): int
     {
         return (int)(self::user()['id'] ?? 0);
@@ -180,6 +186,7 @@ final class Auth
     private static function recordFailure(string $login): void
     {
         DB::insert('login_attempts', ['ip' => self::ip(), 'username' => mb_substr($login, 0, 191), 'attempted_at' => now()]);
+        log_activity('login_failed', $login);
         // Small random delay slows down automated guessing.
         usleep(random_int(200000, 500000));
     }

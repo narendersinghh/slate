@@ -536,6 +536,20 @@ function admin_dispatch(string $path): void
         Session::putValue('site_url_check', ['url' => $new, 'check' => \Slate\SiteAddress::check($new), 'scan' => \Slate\SiteAddress::scan(\Slate\SiteAddress::current())]);
         redirect($addrUrl());
     });
+    // Links still pointing at an earlier address (old domain, staging copy): find, then rewrite to the current one.
+    $r->post('/system/site-url/old-scan', static function () use ($addrUrl) {
+        Auth::require('manage_settings');
+        $res = \Slate\SiteAddress::fixOld((string)input('site_url_old', ''), false);
+        $res['ok'] ? Session::putValue('site_old_scan', $res) : Session::flash('error', $res['error']);
+        redirect($addrUrl());
+    });
+    $r->post('/system/site-url/old-fix', static function () use ($addrUrl) {
+        Auth::require('manage_settings');
+        $res = \Slate\SiteAddress::fixOld((string)input('site_url_old', ''), true);
+        $res['ok'] ? Session::flash('success', $res['total'] . ($res['total'] === 1 ? ' saved item now links to ' : ' saved items now link to ') . \Slate\SiteAddress::current() . ' instead of ' . $res['old'] . " (backup: {$res['backup']}).")
+            : Session::flash('error', $res['error']);
+        redirect($addrUrl());
+    });
     $r->post('/system/site-url/apply', static function () use ($addrUrl) {
         Auth::require('manage_settings');
         $new = \Slate\SiteAddress::normalize((string)input('site_url_new', '')) ?? '';

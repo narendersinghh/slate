@@ -56,6 +56,27 @@ $suggest = array_filter([
   </div>
   <?php endif; ?>
 
+  <?php $old = \Slate\Session::takeValue('site_old_scan'); ?>
+  <div class="stack-sm sa-old">
+    <label class="small-label" for="site_url_old">Links to an old address</label>
+    <p class="muted small">After a move or a migration, content, SEO data and menus can still link to the previous domain or a staging copy. Find those links and point them to <?= e($cur) ?>.</p>
+    <div class="sa-row">
+      <input class="input" id="site_url_old" name="site_url_old" value="<?= e(is_array($old) ? (string)$old['old'] : '') ?>" spellcheck="false" autocomplete="off" placeholder="https://old-site.example.com" inputmode="url">
+      <button class="btn" type="submit" formaction="<?= $act('old-scan') ?>" formnovalidate data-busy-btn="Searching…"><?= icon('search', 15) ?> Find links</button>
+    </div>
+    <?php if (is_array($old)): ?>
+    <div class="sa-result<?= $old['total'] ? ' is-bad' : ' is-ok' ?>">
+      <h3><?= icon($old['total'] ? 'alert' : 'check-circle', 18) ?> <?= $old['total'] ? (int)$old['total'] . ($old['total'] === 1 ? ' saved item links to ' : ' saved items link to ') . e($old['old']) : 'No saved item links to ' . e($old['old']) ?></h3>
+      <?php if ($old['total']): ?>
+      <p class="muted small"><?= e(implode(' · ', array_map(static fn($k, $v) => "$k: $v", array_keys($old['areas']), $old['areas']))) ?></p>
+      <p>Each link keeps its path and moves to <?= e($cur) ?>. Links in an older post format (without /blog/, for example) then redirect to the post. A database backup is made first.</p>
+      <div><button class="btn btn-primary" type="submit" formaction="<?= $act('old-fix') ?>" formnovalidate data-busy-btn="Replacing…"
+        data-confirm="Point <?= (int)$old['total'] ?> saved items from <?= e($old['old']) ?> to <?= e($cur) ?>?"><?= icon('check', 15) ?> Replace with the current address</button></div>
+      <?php endif; ?>
+    </div>
+    <?php endif; ?>
+  </div>
+
   <p class="muted small">Before changing: add the new address to this website in your hosting panel (www usually works already) and make sure its
     SSL certificate covers it. Check confirms both. If anything goes wrong, change it back here, or over SSH with
     <code>php bin/slate site:url <?= e($cur) ?></code>, or edit <code>url</code> in <code>config.php</code>.</p>

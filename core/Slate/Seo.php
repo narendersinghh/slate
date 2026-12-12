@@ -219,6 +219,93 @@ final class Seo
         return Hooks::filter('seo_robots', $out, $c);
     }
 
+    /**
+     * Published content and terms whose own robots setting differs from their type's default (noindex where the type
+     * is indexed, index where it is not, nofollow): often values a migration brought from the previous site.
+     * @return array{total:int, items:list<array{ref:string, kind:string, id:int, title:string, type:string, url:string, edit:string, robots:string, default:string}>}
+     */
+    public static function robotsOverrides(int $limit = 200): array
+    {
+        $items = [];
+        $types = [];
+        foreach (ContentModel::types() as $slug => $t) {
+            $types[$slug] = (string)($t['singular'] ?? $slug);
+        }
+        foreach (self::overrideRows() as [$kind, $row, $seo]) {
+            $default = $kind === 'post' ? self::typeDefaults($row['type'])['robots'] : self::taxDefaults($row['taxonomy'])['robots'];
+            $index = ($seo['robots_index'] ?? 'default') === 'default' ? $default : $seo['robots_index'];
+            $nofollow = $kind === 'post' && !empty($seo['nofollow']);
+            if (count($items) < $limit || $limit === 0) {
+                $post = $kind === 'post' ? Posts::hydrate($row) : null;
+                $items[] = ['ref' => $kind . ':' . $row['id'], 'kind' => $kind, 'id' => (int)$row['id'],
+                    'title' => (string)($kind === 'post' ? $row['title'] : $row['name']),
+                    'type' => $kind === 'post' ? ($types[$row['type']] ?? $row['type']) : ucfirst(str_replace(['-', '_'], ' ', (string)$row['taxonomy'])),
+                    'url' => $post ? Posts::permalink($post) : Terms::link($row),
+                    'edit' => $kind === 'post' ? 'content/' . $row['type'] . '/' . $row['id'] : 'terms/' . $row['taxonomy'] . '/' . $row['id'],
+                    'robots' => $index . ', ' . ($nofollow ? 'nofollow' : 'follow'), 'default' => $default . ', follow'];
+            }
+        }
+        return ['total' => count(self::overrideRows()), 'items' => $items];
+    }
+
+    /**
+     * Set the robots of published content and terms back to their type's default. $refs: ["post:12", "term:5"] to reset
+     * only those; null resets every item robotsOverrides() lists. Returns the number of items changed.
+     */
+    public static function resetRobots(?array $refs = null): int
+    {
+        $want = $refs === null ? null : array_flip(array_map('strval', $refs));
+        $n = 0;
+        foreach (self::overrideRows() as [$kind, $row, $seo]) {
+            if ($want !== null && !isset($want[$kind . ':' . $row['id']])) {
+                continue;
+            }
+            $seo['robots_index'] = 'default';
+            unset($seo['nofollow']);
+            if ($kind === 'post') {
+                $seo['nofollow'] = false;
+            }
+            DB::update($kind === 'post' ? 'posts' : 'terms', ['seo' => json_encode($seo, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)], ['id' => $row['id']]);
+            $n++;
+        }
+        if ($n) {
+            self::$overrideRows = null;
+            Posts::flush();
+            Terms::flush();
+            PageCache::clear();
+            log_activity('seo_robots_reset', $n . ' item' . ($n === 1 ? '' : 's') . ' back to the default of their type');
+        }
+        return $n;
+    }
+
+    private static ?array $overrideRows = null;
+
+    /** [kind, row, seo] of published content and terms whose robots differ from the default of their type (one query each). */
+    private static function overrideRows(): array
+    {
+        if (self::$overrideRows !== null) {
+            return self::$overrideRows;
+        }
+        // A preselection on the stored JSON (written without spaces), checked exactly below.
+        $like = "(seo LIKE '%\"robots_index\":\"noindex\"%' OR seo LIKE '%\"robots_index\":\"index\"%' OR seo LIKE '%\"nofollow\":true%')";
+        $out = [];
+        foreach (DB::all("SELECT * FROM {{posts}} WHERE status = 'publish' AND $like ORDER BY type, title") as $row) {
+            $seo = json_decode((string)$row['seo'], true) ?: [];
+            $own = $seo['robots_index'] ?? 'default';
+            if (($own !== 'default' && $own !== self::typeDefaults($row['type'])['robots']) || !empty($seo['nofollow'])) {
+                $out[] = ['post', $row, $seo];
+            }
+        }
+        foreach (DB::all("SELECT * FROM {{terms}} WHERE $like ORDER BY taxonomy, name") as $row) {
+            $seo = json_decode((string)$row['seo'], true) ?: [];
+            $own = $seo['robots_index'] ?? 'default';
+            if ($own !== 'default' && $own !== self::taxDefaults($row['taxonomy'])['robots']) {
+                $out[] = ['term', $row, $seo];
+            }
+        }
+        return self::$overrideRows = $out;
+    }
+
     public static function canonical(): string
     {
         $c = self::$ctx;

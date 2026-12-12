@@ -33,6 +33,8 @@ final class Settings
                     ['key' => 'admin_email', 'type' => 'email', 'label' => 'Administration email', 'default' => ''],
                 ]],
                 'address' => ['label' => 'Website address', 'render' => 'site-address', 'render_first' => true, 'fields' => []],
+                'links' => ['label' => 'Search & replace links', 'intro' => 'Change one address to another in content, custom fields, SEO data and menus, for example after moving a section or leaving an old domain. Check first: nothing changes until you replace, and a backup is made before.',
+                    'render' => 'url-replace', 'render_first' => true, 'fields' => []],
                 'reading' => ['label' => 'Homepage & reading', 'fields' => [
                     ['key' => 'front_page', 'type' => 'select', 'label' => 'Homepage displays', 'default' => 'posts',
                         'options' => ['posts' => 'Latest posts', 'page' => 'A static page']],
@@ -107,7 +109,7 @@ final class Settings
                     ['key' => 'seo_home_description', 'type' => 'textarea', 'label' => 'Homepage meta description', 'default' => '', 'counter' => 160],
                     ['key' => 'seo_auto_description', 'type' => 'toggle', 'label' => 'Auto-generate missing descriptions', 'help' => 'Falls back to the excerpt / first paragraph.', 'default' => true],
                 ]],
-                'indexing' => ['label' => 'Indexing', 'fields' => [
+                'indexing' => ['label' => 'Indexing', 'render' => 'seo-robots', 'render_first' => true, 'fields' => [
                     ['key' => 'seo_noindex_site', 'type' => 'toggle', 'label' => 'Noindex the entire website', 'danger' => true,
                         'help' => 'Adds noindex, nofollow to every page and disallows everything in robots.txt. Use for staging sites.', 'default' => false],
                     ['key' => 'seo_noindex_search', 'type' => 'toggle', 'label' => 'Noindex search results', 'default' => true],

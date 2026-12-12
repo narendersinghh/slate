@@ -345,6 +345,19 @@ final class McpSite
                 . 'Without apply: how many saved items contain it, per area. With apply:true a database backup is made first, then every link keeps its path and points to the current address '
                 . '(old-style post URLs then redirect to the new ones). Ask the user before applying.',
             'inputSchema' => self::obj(['old_url' => $str(300), 'apply' => ['type' => 'boolean', 'description' => 'Rewrite the links (default false: only count).']], ['old_url'])];
+        $t['reset_robots_overrides'] = ['group' => 'SEO', 'title' => 'Reset item robots to the type default', 'write' => true, 'cap' => 'manage_settings',
+            'description' => 'Published content and terms whose own robots setting (noindex, index, nofollow) differs from their type\'s default, often values a migration '
+                . 'brought from the previous site. Without apply: how many and which (up to 100). With apply:true they use their type\'s default again; items: only these refs '
+                . '("post:12", "term:5"). Some pages are noindexed on purpose (thank-you pages, landing pages for ads): ask the user before applying.',
+            'inputSchema' => self::obj(['apply' => ['type' => 'boolean', 'description' => 'Reset them (default false: only list).'],
+                'items' => ['type' => 'array', 'maxItems' => 500, 'items' => ['type' => 'string', 'pattern' => '^(post|term):[0-9]+$']]])];
+        $t['replace_urls'] = ['group' => 'Content', 'title' => 'Search and replace links', 'write' => true, 'cap' => 'manage_settings',
+            'description' => 'Change one address to another in content (content, excerpts, term descriptions), custom fields, SEO data (canonical, schema) and menus, '
+                . 'e.g. a moved section (/blog/ → /articles/) or another domain (https://old.example.com → https://www.example.com). Matches http and https, with or without www, '
+                . 'JSON-escaped links and root-relative links on this site; the rest of each link is kept and /blog does not match /blog-2. Without apply: how many items and which (up to 50). '
+                . 'With apply:true a database backup is made first. Ask the user before applying. For links to an earlier address of this whole site use replace_old_address.',
+            'inputSchema' => self::obj(['from' => $str(500), 'to' => $str(500), 'apply' => ['type' => 'boolean', 'description' => 'Replace (default false: only count).'],
+                'areas' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['content', 'fields', 'seo', 'menus']], 'description' => 'Where to search (default: all).']], ['from', 'to'])];
         $t['request_indexing'] = ['group' => 'SEO', 'title' => 'Request indexing', 'write' => true, 'cap' => 'publish_posts',
             'description' => 'Ask search engines (Google Indexing API, IndexNow) to crawl published items now, like "Request indexing" in the editor. Needs instant indexing switched on under SEO. '
                 . 'ids: published items; urls: addresses on this site (needs manage_settings).',
@@ -1387,6 +1400,25 @@ final class McpSite
         }
         unset($res['ok']);
         return $res + ['current' => SiteAddress::current(), 'applied' => !empty($a['apply'])];
+    }
+
+    public static function toolReplaceUrls(array $a): array
+    {
+        $res = UrlReplace::run((string)$a['from'], (string)$a['to'], !empty($a['apply']), isset($a['areas']) ? (array)$a['areas'] : null);
+        if (!$res['ok']) {
+            throw new ToolError($res['error']);
+        }
+        unset($res['ok']);
+        return $res;
+    }
+
+    public static function toolResetRobotsOverrides(array $a): array
+    {
+        if (empty($a['apply'])) {
+            return Seo::robotsOverrides(100) + ['applied' => false];
+        }
+        $n = Seo::resetRobots(isset($a['items']) ? (array)$a['items'] : null);
+        return ['applied' => true, 'reset' => $n, 'remaining' => Seo::robotsOverrides(1)['total']];
     }
 
     public static function toolRequestIndexing(array $a): array

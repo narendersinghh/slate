@@ -13,6 +13,18 @@
   shows when it last ran, what it fixed and the earlier addresses, with a Check now button. Addresses escaped once or
   twice inside JSON are rewritten too; longer host names that merely start the same are left alone. Any other old
   address can still be fixed by hand there, or with the `replace_old_address` tool for connected AI apps.
+- **Robots settings brought over from an old site no longer keep pages hidden.** SEO › Indexing now lists published
+  content and terms whose own robots setting (noindex, nofollow, forced index) differs from the default for their type,
+  with *Reset selected* and *Reset all* to put them back to the default. These items kept their own setting even with
+  "Noindex the entire website" off; most came from Rank Math, Yoast and similar plugins via the migration. Also as the
+  `reset_robots_overrides` tool for connected AI apps (lists first; apply resets all or the items given) and on the
+  command line: `php bin/slate seo:robots [--reset]`.
+- **Search & replace links** (Settings › General): change one address to another in content, custom fields, SEO data
+  (canonical, schema) and menus, e.g. `/blog/` to `/articles/` or an old domain to the current one. Matches http and
+  https, with or without www, links escaped inside JSON and root-relative links on this site; the rest of each link is
+  kept, and `/blog` does not match `/blog-2`. Check shows how many items and which; replacing makes a database
+  backup first and is recorded in the activity log. Also as the `replace_urls` tool and `php bin/slate urls:replace
+  <from> <to> [--apply]`.
 - **Renaming the site** (Site title) updates stored SEO titles, descriptions, social titles and schema of content and
   terms, and the site-wide SEO texts that still use the old name. Body text is left as written.
 - Old post addresses redirect: a published post asked for by an older address format (`/post-name/` after posts moved

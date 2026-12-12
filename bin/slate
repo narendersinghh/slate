@@ -249,6 +249,32 @@ switch ($cmd) {
             : $fail($r['error']);
         break;
 
+    case 'seo:robots':
+        // Items whose own robots setting differs from their type's default; --reset puts them back (dry run otherwise).
+        $res = \Slate\Seo::robotsOverrides(0);
+        foreach ($res['items'] as $i) {
+            $out(sprintf('  %-10s %-22s %s  (default: %s)', $i['ref'], $i['robots'], $i['title'], $i['default']));
+        }
+        if (empty($opts['reset'])) {
+            $out($res['total'] . ' item(s) with their own robots setting. Put them back to the type default with --reset.');
+            break;
+        }
+        $out('✓ ' . \Slate\Seo::resetRobots() . ' item(s) now use the robots setting of their type.');
+        break;
+
+    case 'urls:replace':
+        // Search and replace one address with another in content, fields, SEO and menus; --apply replaces (dry run otherwise).
+        $pos = array_values(array_filter(array_slice($argvList, 1), static fn($x) => !str_starts_with($x, '--')));
+        [$from, $to] = [(string)($pos[0] ?? ''), (string)($pos[1] ?? '')];
+        $res = \Slate\UrlReplace::run($from, $to, !empty($opts['apply']));
+        $res['ok'] || $fail($res['error']);
+        foreach ($res['items'] as $i) {
+            $out(sprintf('  %-10s %-30s %s', $i['ref'], implode(', ', $i['areas']), $i['title']));
+        }
+        $out(empty($opts['apply']) ? $res['total'] . " item(s) link to {$res['from']}. Replace with --apply (a backup is made first)."
+            : '✓ ' . $res['total'] . " item(s) now link to {$res['to']}" . (isset($res['backup']) ? " (backup: {$res['backup']})." : '.'));
+        break;
+
     case 'integrity:check':
         $r = \Slate\Integrity::check(!empty($opts['notify']));
         $out(($r['official'] ? "Core verified against GitHub ({$r['official']})" : 'Official file list unavailable; compared with the trusted snapshot') . " · {$r['files']} files");
@@ -332,5 +358,5 @@ switch ($cmd) {
         foreach ($commands as $name => $c) {
             $extra .= sprintf("\n  php bin/slate %-58s %s", $name, (string)($c[0] ?? ''));
         }
-        $out("Slate CLI\n\n  php bin/slate cache:clear                                              Clear the page cache\n  php bin/slate module:list | module:make <slug> | module:install <url|zip> | module:activate <slug>\n  php bin/slate module:deactivate <slug> | module:update <slug> | module:check <slug> | module:delete <slug>\n  php bin/slate module:export <slug> [--to=file.zip]                     Package a module for reuse\n  php bin/slate safe-mode:on | safe-mode:off                             Start without modules\n  php bin/slate cron [--force] [--verbose]                               Run scheduled tasks (server crontab)\n  php bin/slate backup:create [--files|--package] | backup:list | backup:restore <set> [--files|--all]\n  php bin/slate backup:import <file|url> [--restore] | backup:link <package>   Move a site between Slate installs\n  php bin/slate admin:url [slug] | admin:host <host|off> | admin:ips \"<ips>|off\"   Dashboard access\n  php bin/slate site:url [https://www.example.com] [--no-links] [--no-redirect]   Website address\n  php bin/slate integrity:check | integrity:trust [path]                File tampering check\n  php bin/slate version" . ($extra !== '' ? "\n\nFrom modules:$extra" : ''));
+        $out("Slate CLI\n\n  php bin/slate cache:clear                                              Clear the page cache\n  php bin/slate module:list | module:make <slug> | module:install <url|zip> | module:activate <slug>\n  php bin/slate module:deactivate <slug> | module:update <slug> | module:check <slug> | module:delete <slug>\n  php bin/slate module:export <slug> [--to=file.zip]                     Package a module for reuse\n  php bin/slate safe-mode:on | safe-mode:off                             Start without modules\n  php bin/slate cron [--force] [--verbose]                               Run scheduled tasks (server crontab)\n  php bin/slate backup:create [--files|--package] | backup:list | backup:restore <set> [--files|--all]\n  php bin/slate backup:import <file|url> [--restore] | backup:link <package>   Move a site between Slate installs\n  php bin/slate admin:url [slug] | admin:host <host|off> | admin:ips \"<ips>|off\"   Dashboard access\n  php bin/slate site:url [https://www.example.com] [--no-links] [--no-redirect]   Website address\n  php bin/slate seo:robots [--reset]                                     Items with their own noindex / nofollow (reset to the type default)\n  php bin/slate urls:replace <from> <to> [--apply]                       Search and replace a link in content, fields, SEO and menus\n  php bin/slate integrity:check | integrity:trust [path]                File tampering check\n  php bin/slate version" . ($extra !== '' ? "\n\nFrom modules:$extra" : ''));
 }

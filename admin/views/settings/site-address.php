@@ -56,10 +56,19 @@ $suggest = array_filter([
   </div>
   <?php endif; ?>
 
-  <?php $old = \Slate\Session::takeValue('site_old_scan'); ?>
+  <?php $old = \Slate\Session::takeValue('site_old_scan'); $auto = SiteAddress::state(); $hist = SiteAddress::history(); ?>
   <div class="stack-sm sa-old">
-    <label class="small-label" for="site_url_old">Links to an old address</label>
-    <p class="muted small">After a move or a migration, content, SEO data and menus can still link to the previous domain or a staging copy. Find those links and point them to <?= e($cur) ?>.</p>
+    <label class="small-label" for="site_url_old">Links to earlier addresses</label>
+    <p class="muted small">Handled automatically: after every address change (here, in config.php or by restoring the site on another domain) and once a week,
+      links to earlier addresses of this site and to copies of it (a staging or migration copy) are pointed to <?= e($cur) ?>, after a backup.</p>
+    <ul class="sa-facts">
+      <li><?= icon('clock', 15) ?><span><?php if (!empty($auto['at'])): ?>Last checked <?= e(time_ago(gmdate('Y-m-d H:i:s', (int)$auto['at']))) ?><?php else: ?>Not checked yet: the first check runs within a few minutes<?php endif; ?>
+        <?php if (!empty($auto['last_fixed'])): ?><small class="muted">Last fixed <?= e(time_ago(gmdate('Y-m-d H:i:s', (int)$auto['last_fixed_at']))) ?>: <?= e(implode(' · ', array_map(static fn($o, $n) => "$o ($n)", array_keys($auto['last_fixed']), $auto['last_fixed']))) ?><?= !empty($auto['last_backup']) ? ' · backup ' . e($auto['last_backup']) : '' ?></small><?php endif; ?>
+        <?php if (!empty($auto['error'])): ?><small style="color:var(--danger)"><?= e($auto['error']) ?></small><?php endif; ?></span></li>
+      <?php if ($hist): ?><li><?= icon('link', 15) ?><span>Earlier addresses <small class="muted"><?= e(implode(' · ', $hist)) ?></small></span></li><?php endif; ?>
+    </ul>
+    <div><button class="btn btn-sm" type="submit" formaction="<?= $act('old-auto') ?>" formnovalidate data-busy-btn="Checking…"><?= icon('refresh', 15) ?> Check now</button></div>
+    <p class="muted small">Another old address the check cannot recognise (for example one the content mentions only a few times): find its links here.</p>
     <div class="sa-row">
       <input class="input" id="site_url_old" name="site_url_old" value="<?= e(is_array($old) ? (string)$old['old'] : '') ?>" spellcheck="false" autocomplete="off" placeholder="https://old-site.example.com" inputmode="url">
       <button class="btn" type="submit" formaction="<?= $act('old-scan') ?>" formnovalidate data-busy-btn="Searching…"><?= icon('search', 15) ?> Find links</button>

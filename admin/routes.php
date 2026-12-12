@@ -550,6 +550,15 @@ function admin_dispatch(string $path): void
             : Session::flash('error', $res['error']);
         redirect($addrUrl());
     });
+    $r->post('/system/site-url/old-auto', static function () use ($addrUrl) {
+        Auth::require('manage_settings');
+        $res = \Slate\SiteAddress::autoFix();
+        $n = array_sum($res['fixed']);
+        isset($res['error']) ? Session::flash('error', $res['error']) : Session::flash('success', $n
+            ? $n . ($n === 1 ? ' saved item now links' : ' saved items now link') . ' to ' . \Slate\SiteAddress::current() . ' instead of ' . implode(', ', array_keys($res['fixed'])) . " (backup: {$res['backup']})."
+            : 'No links to earlier addresses of this site were found.');
+        redirect($addrUrl());
+    });
     $r->post('/system/site-url/apply', static function () use ($addrUrl) {
         Auth::require('manage_settings');
         $new = \Slate\SiteAddress::normalize((string)input('site_url_new', '')) ?? '';

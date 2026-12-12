@@ -534,7 +534,13 @@ final class Settings
             if ($f['type'] === 'select' && $f['options'] === 'pages') {
                 $value = (int)$value;
             }
+            if ($key === 'site_title' && is_string($value) && ($prev = trim((string)Options::get('site_title', ''))) !== '' && $prev !== trim($value)) {
+                $renamed = [$prev, $value];
+            }
             Options::set($key, $value);
+        }
+        if (isset($renamed)) {
+            SiteAddress::renameSite(...$renamed); // stored SEO titles, descriptions and schema follow the new name
         }
         Hooks::action('settings_saved', $tab, $section);
         PageCache::clear();

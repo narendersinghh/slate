@@ -1,12 +1,12 @@
 # End-to-end tests (import pages from files and links, Goraiya, on-page editing) against a throwaway site with a fake AI provider.
-# Dependabot patch updates of the test tools merge into develop automatically when this passes; others wait for a person.
+# Runs on every pull request into main (Dependabot's included, which are never merged automatically) and every push to main.
 name: End-to-end tests
 
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [main]
   push:
-    branches: [develop]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -70,19 +70,3 @@ jobs:
             php.log
             content/backups/modules/logs/
           retention-days: 14
-
-  automerge:
-    needs: test
-    if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && github.base_ref == 'develop'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - id: meta
-        uses: dependabot/fetch-metadata@v2
-      - if: steps.meta.outputs.update-type == 'version-update:semver-patch'
-        run: gh pr merge --squash "$PR"
-        env:
-          PR: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

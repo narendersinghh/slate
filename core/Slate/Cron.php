@@ -32,6 +32,7 @@ final class Cron
             'cache_sweep' => ['every' => 3600, 'label' => 'Remove outdated cached pages', 'run' => static fn() => PageCache::sweep()],
             'webhooks' => ['every' => 60, 'label' => 'Send queued webhook deliveries and retries', 'run' => [Webhooks::class, 'run']],
             'seo_indexing' => ['every' => 60, 'label' => 'Send search engine indexing requests (SEO › Instant indexing)', 'run' => [Indexing::class, 'cron']],
+            'site_links' => ['every' => 300, 'label' => 'Point links to earlier addresses of this site (old domain, staging copy) to the current address, after an address change and weekly', 'run' => [SiteAddress::class, 'cron']],
             'integrity' => ['every' => 86400, 'label' => 'File integrity check (emails administrators about tampering)', 'run' => [Integrity::class, 'scheduled']],
         ];
         $jobs = Hooks::filter('cron_jobs', $jobs);

@@ -1,5 +1,5 @@
 # End-to-end tests (import pages from files and links, Goraiya, on-page editing) against a throwaway site with a fake AI provider.
-# Runs on every pull request into main (Dependabot's included, which are never merged automatically) and every push to main.
+# Runs on every pull request into main and every push to main.
 name: End-to-end tests
 
 on:

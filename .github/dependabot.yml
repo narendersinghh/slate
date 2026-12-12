@@ -1,10 +1,10 @@
 # Pull requests for new versions of the vendored browser libraries (GrapesJS) and the test tools.
-# They target develop, never main: releasing to a live site is always a person's decision.
+# They target main and are never merged automatically: a person reviews and merges each one.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
-    target-branch: develop
+    target-branch: main
     schedule:
       interval: weekly
     cooldown:
@@ -13,7 +13,7 @@ updates:
     labels: [dependencies]
   - package-ecosystem: github-actions
     directory: /
-    target-branch: develop
+    target-branch: main
     schedule:
       interval: monthly
     cooldown:

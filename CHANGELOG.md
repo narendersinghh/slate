@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Development happens on `main` only: end-to-end tests run on every push and pull request to `main`, Dependabot
+  opens its update pull requests against `main`, and they are no longer merged automatically.
 - **Logs** (Administration › Logs, three tabs):
   - *Activity logs*: every action with user, role (kept with the entry), action, details, IP and time shown as
     "3 min ago" / "4 hr ago" with the exact date beside it. Filter by user, role, action and period, search, sort,

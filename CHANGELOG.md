@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: Connect AI, restore and migrate from the dashboard, official modules out of the box
+## Unreleased
 - **Logs** (Administration › Logs, three tabs):
   - *Activity logs*: every action with user, role (kept with the entry), action, details, IP and time shown as
     "3 min ago" / "4 hr ago" with the exact date beside it. Filter by user, role, action and period, search, sort,
@@ -29,6 +29,16 @@
   revisions, menus, SEO, settings, module data; http and https, plain and JSON forms; other domains untouched), switches
   the address and can send every other address (old domain, www/non-www, http) to it with a 301. You are signed in on
   the new address automatically. CLI: `php bin/slate site:url <url> [--no-links] [--no-redirect]`.
+
+## 0.19.0: Connect AI, restore and migrate from the dashboard, official modules out of the box, drip publishing
+- **Drip publishing**: content lists have a new *Schedule* bulk action. Pick how many items go live right away, how many
+  follow per day, the start date and time (site timezone) and the order (as listed, random, by title, oldest or newest
+  first); the rest are scheduled, spread evenly over each day, and go live by themselves. Works on the selected rows or on
+  every row that matches the current filters. Scheduled items show when they go live in the Date column.
+- MCP `create_content` and `update_content` accept `publish_at` (site time such as "2026-12-24 09:00", or ISO 8601 with
+  an offset) to schedule an item.
+- Bulk actions in any list (`ListTable`) can ask for values with `fields` (text, number, date, date-time or a choice);
+  modules get them as `bulk_fields[<action>][<name>]`.
 - **Designed pages** (imported, written by AI or with their own HTML) no longer show their text in the visual editor:
   the edit screen offers *Edit on the page* (opens the live page with the on-page editor) and *Edit as code* (the whole
   page as one HTML document in a real code editor: syntax colours for HTML, CSS and JS, line numbers, *Wrap lines*,

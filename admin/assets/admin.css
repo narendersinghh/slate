@@ -1079,6 +1079,7 @@ ol.steps li { padding-left: 4px; }
 .lt-grip { color: var(--muted); display: flex; }
 .lt-reset { width: 100%; justify-content: center; margin-top: 4px; }
 .lt-card { overflow: hidden; }
+.lt-card:has(.bulk-pop[open]) { overflow: visible; }
 .lt-table th { position: sticky; top: 0; z-index: 2; font-size: 11px; letter-spacing: .06em; padding: 10px 14px; }
 .lt-table thead tr:first-child th:first-child, .lt-table thead tr:first-child th:last-child { border-radius: 0; }
 .lt-table td { padding: 12px 14px; }
@@ -1112,6 +1113,13 @@ ol.steps li { padding-left: 4px; }
 .bulk-select { display: inline-flex; gap: 4px; }
 .bulk-select .input { height: 30px; width: auto; max-width: 200px; background-color: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.14); padding-top: 0; padding-bottom: 0; }
 .bulk-select .input option { color: var(--text); background: var(--surface); }
+.bulk-pop { position: relative; }
+.bulk-pop > summary { list-style: none; cursor: pointer; }
+.bulk-pop > summary::-webkit-details-marker { display: none; }
+.bulk-pop-body { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: 300px; padding: 14px; gap: 10px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg, 0 12px 32px rgba(0,0,0,.18)); }
+.bulk-pop-body .field { display: grid; gap: 4px; }
+.bulk-pop-body .input { width: 100%; }
+.bulk-pop-body .btn-primary { justify-self: start; }
 .bulk-all { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #ddd; }
 .quick-edit { min-width: min(520px, 80vw); }
 .grid-2-tight { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

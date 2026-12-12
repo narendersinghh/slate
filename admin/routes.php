@@ -246,6 +246,20 @@ function admin_dispatch(string $path): void
         }
         $action = (string)input('action');
         $value = (string)(input('bulk_value')[$action] ?? '');
+        if ($action === 'schedule') {
+            // Drip publishing: some now, the rest N a day.
+            Auth::require('publish_posts');
+            $f = (array)(input('bulk_fields')['schedule'] ?? []);
+            $ids = array_values(array_filter($ids, static function ($id) use ($type): bool {
+                $p = Posts::find((int)$id);
+                return $p && $p['type'] === $type && $p['status'] !== 'trash' && admin_can_edit($p);
+            }));
+            $r = Posts::dripSchedule($ids, (int)($f['per_day'] ?? 10), (int)($f['now'] ?? 0), str_replace('T', ' ', (string)($f['start'] ?? '')), (string)($f['order'] ?? 'given'));
+            log_activity('content_drip_scheduled', "$type: {$r['published']} published, {$r['scheduled']} scheduled");
+            Session::flash('success', number_format($r['published']) . ' published now, ' . number_format($r['scheduled']) . ' scheduled'
+                . ($r['last'] ? ' (the last on ' . date('M j, Y H:i', (int)strtotime($r['last'])) . ')' : '') . '.');
+            back();
+        }
         if (in_array($action, ['term_add', 'term_remove', 'author', 'seo_index'], true) && $value === '') {
             Session::flash('error', 'Choose a value from the list first.');
             back();
@@ -1467,7 +1481,8 @@ function admin_content_table(array $def): \Slate\ListTable
         }
         return '<span class="seo-dots" title="' . $score . '/3: meta title, description, image">' . $dots . '</span>' . ($noindex ? ' <span class="pill pill-warn" title="Hidden from search engines">noindex</span>' : '');
     }, 'export' => static fn(array $p) => (($p['seo']['robots_index'] ?? '') === 'noindex' ? 'noindex ' : '') . ((int)!empty($p['seo']['title']) + (int)!empty($p['seo']['description']) + (int)!empty($p['featured_media_id'])) . '/3'];
-    $cols['date'] = ['label' => 'Date', 'sort' => 'published_at', 'render' => static fn(array $p) => '<span class="cell-date"><small class="muted">' . ($p['status'] === 'publish' ? 'Published' : 'Modified') . '</small>' . e(local_date($p['status'] === 'publish' ? $p['published_at'] : $p['updated_at'])) . '</span>',
+    $cols['date'] = ['label' => 'Date', 'sort' => 'published_at', 'render' => static fn(array $p) => '<span class="cell-date"><small class="muted">' . ($p['status'] === 'publish' ? 'Published' : ($p['status'] === 'scheduled' ? 'Goes live' : 'Modified')) . '</small>'
+        . e(in_array($p['status'], ['publish', 'scheduled'], true) ? local_date($p['published_at'], $p['status'] === 'scheduled' ? 'M j, Y H:i' : null) : local_date($p['updated_at'])) . '</span>',
         'export' => static fn(array $p) => (string)($p['published_at'] ?? '')];
     $cols['updated'] = ['label' => 'Last modified', 'default' => false, 'sort' => 'updated_at', 'render' => static fn(array $p) => e(local_date($p['updated_at'])) . ' <small class="muted">' . e(time_ago($p['updated_at'])) . '</small>', 'export' => static fn(array $p) => (string)$p['updated_at']];
     $cols['created'] = ['label' => 'Created', 'default' => false, 'sort' => 'created_at', 'render' => static fn(array $p) => e(local_date($p['created_at'])), 'export' => static fn(array $p) => (string)$p['created_at']];
@@ -1519,6 +1534,15 @@ function admin_content_table(array $def): \Slate\ListTable
         $bulk = [];
         if (Auth::can('publish_posts')) {
             $bulk['publish'] = 'Publish';
+            $tzNow = new \DateTimeImmutable('tomorrow 09:00', new \DateTimeZone((string)Options::get('timezone', 'UTC') ?: 'UTC'));
+            $bulk['schedule'] = ['label' => 'Schedule', 'apply' => 'Schedule', 'help' => 'Publish some now and the rest a few a day, spread evenly over each day.',
+                'confirm' => 'Publish and schedule the selected items? Items already published get new publish dates.',
+                'fields' => [
+                    'now' => ['label' => 'Publish now', 'type' => 'number', 'value' => 0, 'min' => 0, 'help' => 'How many go live right away.'],
+                    'per_day' => ['label' => 'Then per day', 'type' => 'number', 'value' => 10, 'min' => 1, 'max' => 1000],
+                    'start' => ['label' => 'Starting', 'type' => 'datetime-local', 'value' => $tzNow->format('Y-m-d\\TH:i'), 'help' => 'Site time (' . (Options::get('timezone', 'UTC') ?: 'UTC') . ').'],
+                    'order' => ['label' => 'Order', 'type' => 'select', 'value' => 'given', 'options' => ['given' => 'As listed', 'random' => 'Random', 'title' => 'By title', 'oldest' => 'Oldest first', 'newest' => 'Newest first']],
+                ]];
         }
         $bulk['draft'] = 'Move to draft';
         $termOpts = [];

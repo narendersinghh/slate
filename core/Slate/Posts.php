@@ -329,6 +329,58 @@ final class Posts
         return (int)$id;
     }
 
+    /**
+     * Drip-publish: publish the first $publishNow items right away, then schedule the rest $perDay a day, spread evenly
+     * over each day from $start (a local date-time in the site's timezone, e.g. "2026-12-06 09:00"; empty = now).
+     * Items keep the given order ('random' shuffles them first, the same way each time for the same ids).
+     * @param int[] $ids
+     * @return array{published:int, scheduled:int, last:?string} last = local date-time of the last scheduled item
+     */
+    public static function dripSchedule(array $ids, int $perDay, int $publishNow = 0, string $start = '', string $order = 'given'): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        $perDay = max(1, min(1000, $perDay));
+        $publishNow = max(0, $publishNow);
+        if ($order === 'random') {
+            usort($ids, static fn(int $a, int $b) => strcmp(md5('drip' . $a), md5('drip' . $b)));
+        } elseif (in_array($order, ['title', 'oldest', 'newest'], true) && $ids) {
+            [$in, $params] = DB::in($ids);
+            $sql = match ($order) {
+                'title' => 'title ASC, id ASC',
+                'oldest' => 'COALESCE(published_at, created_at) ASC, id ASC',
+                default => 'COALESCE(published_at, created_at) DESC, id DESC',
+            };
+            $ids = array_map('intval', DB::col("SELECT id FROM {{posts}} WHERE id IN ($in) ORDER BY $sql", $params));
+        }
+        $tz = new \DateTimeZone((string)Options::get('timezone', 'UTC') ?: 'UTC');
+        try {
+            $from = trim($start) !== '' ? new \DateTimeImmutable(trim($start), $tz) : new \DateTimeImmutable('now', $tz);
+        } catch (\Throwable) {
+            $from = new \DateTimeImmutable('now', $tz);
+        }
+        $minNext = new \DateTimeImmutable('+2 minutes', $tz);
+        if ($from < $minNext) {
+            $from = $minNext;
+        }
+        $step = intdiv(86400, $perDay);
+        $published = $scheduled = 0;
+        $last = null;
+        foreach ($ids as $i => $id) {
+            if ($i < $publishNow) {
+                self::save(['status' => 'publish', 'published_at' => now()], $id);
+                $published++;
+                continue;
+            }
+            $k = $i - $publishNow;
+            $at = $from->modify('+' . intdiv($k, $perDay) . ' days')->modify('+' . (($k % $perDay) * $step) . ' seconds');
+            $last = $at->format('Y-m-d H:i');
+            self::save(['status' => 'publish', 'published_at' => $at->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')], $id);
+            $scheduled++;
+        }
+        PageCache::clear();
+        return ['published' => $published, 'scheduled' => $scheduled, 'last' => $last];
+    }
+
     public static function delete(int $id, bool $force = false): void
     {
         $post = self::find($id);

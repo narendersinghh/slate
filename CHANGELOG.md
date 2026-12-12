@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased: Connect AI, restore and migrate from the dashboard, official modules out of the box
+- **Tag Manager and GA4 IDs** can be pasted as the whole snippet or in lower case: the ID (GTM-XXXX, G-XXXX) is taken
+  from it instead of the save failing with *invalid format*. The tracking toggle explains that signed-in team members
+  don't see the codes in View source.
+- **Site-wide noindex is shown where it overrides**: the SEO panel of each item (Advanced) and SEO › Content types warn
+  when the whole website is set to noindex, with a link to SEO › Indexing.
 - **Website address can be changed in the dashboard** (Settings › General › Website address): add https or www, or
   move to another domain. *Check* confirms the new address already reaches this site (hosting, DNS, SSL) and counts the
   saved items that still use the old one; *Change address* makes a database backup, rewrites those links (content,

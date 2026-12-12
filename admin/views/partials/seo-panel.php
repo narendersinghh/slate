@@ -75,6 +75,9 @@ $ogm = $seo['og_image'] ? Media::find((int)$seo['og_image']) : null;
     </div>
 
     <div data-tab-panel="seo-advanced" hidden>
+      <?php if (\Slate\Options::get('seo_noindex_site')): ?>
+        <div class="alert alert-error"><?= icon('alert', 16) ?><span>The whole website is set to noindex, so this page is hidden from search engines whatever is chosen here. <a href="<?= e(\Slate\Settings::url('seo', 'indexing')) ?>">Turn it off in SEO › Indexing</a>.</span></div>
+      <?php endif; ?>
       <div class="grid-form">
         <div class="field">
           <label>Search engine indexing</label>

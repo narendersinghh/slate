@@ -193,14 +193,16 @@ final class Settings
 
             'integrations' => ['label' => 'Integrations', 'icon' => 'plug', 'description' => 'Analytics, verification, custom code, webhooks and the REST API.', 'sections' => [
                 'analytics' => ['label' => 'Analytics & tracking', 'fields' => [
-                    ['key' => 'gtm_id', 'type' => 'text', 'label' => 'Google Tag Manager container ID', 'placeholder' => 'GTM-XXXXXXX', 'default' => '', 'pattern' => '^GTM-[A-Z0-9]+$'],
-                    ['key' => 'ga4_id', 'type' => 'text', 'label' => 'Google Analytics 4 measurement ID', 'placeholder' => 'G-XXXXXXXXXX', 'default' => '', 'pattern' => '^G-[A-Z0-9]+$',
+                    ['key' => 'gtm_id', 'type' => 'text', 'label' => 'Google Tag Manager container ID', 'placeholder' => 'GTM-XXXXXXX', 'default' => '', 'pattern' => '^GTM-[A-Z0-9]+$', 'extract' => 'GTM-[A-Z0-9]+',
+                        'help' => 'The ID or the whole snippet from Tag Manager: both the <head> script and the <body> noscript are added to every page.'],
+                    ['key' => 'ga4_id', 'type' => 'text', 'label' => 'Google Analytics 4 measurement ID', 'placeholder' => 'G-XXXXXXXXXX', 'default' => '', 'pattern' => '^G-[A-Z0-9]+$', 'extract' => 'G-[A-Z0-9]+',
                         'help' => 'Leave empty if GA4 is already loaded through Tag Manager.'],
                     ['key' => 'meta_pixel_id', 'type' => 'text', 'label' => 'Meta (Facebook) Pixel ID', 'default' => '', 'pattern' => '^\d+$'],
                     ['key' => 'clarity_id', 'type' => 'text', 'label' => 'Microsoft Clarity project ID', 'default' => '', 'pattern' => '^[a-z0-9]+$'],
                     ['key' => 'linkedin_partner_id', 'type' => 'text', 'label' => 'LinkedIn Insight partner ID', 'default' => '', 'pattern' => '^\d+$'],
                     ['key' => 'adsense_client', 'type' => 'text', 'label' => 'Google AdSense publisher ID', 'placeholder' => 'ca-pub-XXXXXXXX', 'default' => ''],
-                    ['key' => 'tracking_skip_logged_in', 'type' => 'toggle', 'label' => 'Do not load tracking for signed-in team members', 'default' => true],
+                    ['key' => 'tracking_skip_logged_in', 'type' => 'toggle', 'label' => 'Do not load tracking for signed-in team members', 'default' => true,
+                        'help' => 'While on, the tracking codes are left out of the pages you view signed in (View source shows a note instead). Check them in a private window.'],
                 ]],
                 'verification' => ['label' => 'Site verification', 'fields' => [
                     ['type' => 'info', 'label' => 'How it works', 'help' => 'Paste only the content="…" value of the meta tag each service gives you.'],
@@ -498,6 +500,11 @@ final class Settings
             }
             if (is_string($value) && !in_array($f['type'], ['code', 'textarea'], true)) {
                 $value = trim($value);
+            }
+            // IDs pasted inside the service's snippet, or in lower case: keep just the ID (e.g. GTM-XXXX from the GTM code).
+            if (!empty($f['extract']) && is_string($value) && $value !== '' && !preg_match('#' . $f['pattern'] . '#', $value)
+                && preg_match('#(?<![A-Z0-9-])' . $f['extract'] . '(?![A-Z0-9])#i', $value, $m)) {
+                $value = strtoupper($m[0]);
             }
             if (!empty($f['pattern']) && is_string($value) && $value !== '' && !preg_match('#' . $f['pattern'] . '#', $value)) {
                 $errors[] = $f['label'] . ' has an invalid format.';

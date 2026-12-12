@@ -3,6 +3,9 @@ use Slate\ContentModel;
 use Slate\Seo;
 ?>
 <div class="card-pad">
+  <?php if (\Slate\Options::get('seo_noindex_site')): ?>
+    <div class="alert alert-error"><?= icon('alert', 16) ?><span>The whole website is set to noindex, which overrides the indexing chosen here and on each item. <a href="<?= e(\Slate\Settings::url('seo', 'indexing')) ?>">Turn it off in SEO › Indexing</a>.</span></div>
+  <?php endif; ?>
   <p class="muted">Defaults for each content type. Individual items can override them in their SEO panel.</p>
   <h3 class="section-title">Post types</h3>
   <div class="table-wrap"><table class="table table-form">

@@ -17,7 +17,7 @@ if ($solo && $tab === 'modules') {
     echo \Slate\AdminUi::header($tabDef['label'], $tabDef['description'] ?? '', $tabDef['icon']);
     $secTabs = [];
     foreach ($tabDef['sections'] as $sk => $sct) {
-        $secTabs[$sk] = [$sct['label'], Settings::url($tab, $sk)];
+        $secTabs[$sk] = [$sct['label'], Settings::url($tab, $sk), $tab === 'logs' && $sk === 'errors' ? (\Slate\ErrorLog::counts()['open'] ?: null) : null];
     }
     echo \Slate\AdminUi::tabs($secTabs, $section);
 }

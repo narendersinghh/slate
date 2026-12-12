@@ -162,6 +162,7 @@ final class Mcp
             return self::error($id, $e->getCode(), $e->getMessage());
         } catch (\Throwable $e) {
             error_log('Slate MCP: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+            ErrorLog::exception($e, 'AI app request (' . $method . ')');
             return self::error($id, -32603, 'Internal error' . (SLATE_DEBUG ? ': ' . $e->getMessage() : '.'));
         }
     }

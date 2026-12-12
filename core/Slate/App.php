@@ -61,6 +61,9 @@ final class App
         if ($path === Cron::webPath()) {
             Cron::handleWeb();
         }
+        if ($path === ErrorLog::PATH) {
+            ErrorLog::receive(); // JavaScript errors from browsers (Logs › Error logs)
+        }
         $admin = admin_slug();
         if ($path === "/$admin" || str_starts_with($path, "/$admin/")) {
             // Wrong host or address for the dashboard: indistinguishable from any missing page.

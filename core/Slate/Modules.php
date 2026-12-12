@@ -186,6 +186,7 @@ final class Modules
             self::fail($slug, $e->getMessage(), $e->getFile(), $e->getLine());
         } catch (\Throwable $e) {
             error_log("Slate module $slug failed: " . $e->getMessage());
+            ErrorLog::exception($e, "Module $slug failed to load");
         } finally {
             self::$loading = null;
         }
@@ -258,6 +259,7 @@ final class Modules
     {
         $short = str_replace(SLATE_ROOT, '', $file);
         error_log("Slate module $slug was deactivated: $message in $short:$line");
+        ErrorLog::capture(['type' => 'fatal', 'message' => "Module $slug was switched off automatically: $message", 'file' => $file, 'line' => $line]);
         if (!DB::connected()) {
             return;
         }

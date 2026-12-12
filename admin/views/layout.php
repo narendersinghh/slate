@@ -24,6 +24,7 @@ $navItem = static function (string $href, string $iconName, string $label, bool 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<?= \Slate\ErrorLog::script('admin') ?>
 <title><?= e(($title ?? 'Dashboard') . ' ‹ ' . Options::get('site_title') . ' · Slate') ?></title>
 <link rel="preload" href="<?= e(url('admin/assets/fonts/inter.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="<?= e(url('admin/assets/fonts/instrument-serif.woff2')) ?>" as="font" type="font/woff2" crossorigin>
@@ -175,6 +176,14 @@ window.SLATE = <?= json_encode([
       <?php endif; ?>
       <?php if (Auth::can('manage_users')): ?>
         <?= $navItem(admin_url('users'), 'users', 'Users', $is('/users')) ?>
+      <?php endif; ?>
+      <?php if (admin_can_settings('logs')): $logOpen = \Slate\ErrorLog::counts()['open']; $lt = \Slate\Settings::tabs()['logs']; ?>
+        <div class="nav-group<?= $is('/logs') ? ' open' : '' ?>" data-nav-group="logs">
+          <?= $navItem(\Slate\Settings::url('logs'), $lt['icon'], $lt['label'], $is('/logs'), ($logOpen ? '<span class="nav-count" title="' . $logOpen . ' open error' . ($logOpen === 1 ? '' : 's') . '">' . ($logOpen > 99 ? '99+' : $logOpen) . '</span>' : '') . '<button type="button" class="nav-toggle" data-nav-toggle aria-label="Show logs menu">' . icon('chevron-down', 14) . '</button>') ?>
+          <div class="nav-sub">
+            <?php foreach ($lt['sections'] as $lk => $ls): ?><a href="<?= e(\Slate\Settings::url('logs', $lk)) ?>" class="<?= $is('/logs/' . $lk) ? 'active' : '' ?>"><?= e($ls['label']) ?><?= $lk === 'errors' && $logOpen ? ' <span class="nav-count">' . ($logOpen > 99 ? '99+' : $logOpen) . '</span>' : '' ?></a><?php endforeach; ?>
+          </div>
+        </div>
       <?php endif; ?>
       <?php $setOpen = $is('/settings'); ?>
       <div class="nav-group<?= $setOpen ? ' open' : '' ?>" data-nav-group="settings">

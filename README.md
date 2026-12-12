@@ -14,7 +14,8 @@ A fast, secure, SEO-first content management system, the flexibility of WordPres
 - **AI assistant**: presets for Anthropic Claude, OpenAI, OpenRouter, Google Gemini, Groq, Mistral, DeepSeek, Ollama or any OpenAI-compatible endpoint. Improve/shorten/expand/fix text, generate FAQs, drafts, SEO meta, excerpts and image alt text.
 - **Frontend editing**: logged-in editors click *Edit on page* to change titles, content, text and image fields right on the live site.
 - **Speed**: one query loads all settings + content model; custom fields live on the row (no meta joins); full-page static cache serves visitors with **zero** database queries; HTML minification; lazy images with width/height.
-- **Security**: Argon2id passwords, login rate-limiting & lockout, TOTP two-factor auth, custom admin URL, CSRF protection on every write, strict session handling, security headers/HSTS, upload MIME validation & no-execute uploads folder, encrypted secrets (API keys, 2FA), HTML sanitizer for non-admin roles, activity log.
+- **Security**: Argon2id passwords, login rate-limiting & lockout, TOTP two-factor auth, custom admin URL, CSRF protection on every write, strict session handling, security headers/HSTS, upload MIME validation & no-execute uploads folder, encrypted secrets (API keys, 2FA), HTML sanitizer for non-admin roles.
+- **Logs**: activity log (who did what, by user and role, "3 min ago") and error log (server errors, code conflicts and visitors' JavaScript errors, grouped with counts); bulk resolve and download as a TXT report for a developer; retention settings.
 - **Roles**: Administrator, Editor, Author, Contributor, Subscriber with granular capabilities.
 - **Revisions**: compare any saved version with the current one and restore it.
 - **Email**: SMTP or server mail for password resets, forms and modules; forgot-password by email.
@@ -88,7 +89,7 @@ php -S localhost:8000 dev-server.php
 | Post types / taxonomies / custom fields | Sidebar → Content model |
 | Everything else (SEO, integrations, menus, media optimization, cache, security, AI, updates) | **Settings** → top tabs → left sections |
 
-Settings tabs: **General** (identity, homepage, permalinks, locale, users) · **SEO** (titles, indexing, per-type defaults, sitemap, robots.txt, schema, social, redirects) · **Integrations** (Google, other services, custom code) · **Media** · **Appearance** (theme, menus) · **Performance** · **Security** · **AI** · **System** (updates, maintenance, info).
+Settings tabs: **General** (identity, homepage, permalinks, locale, users) · **SEO** (titles, indexing, per-type defaults, sitemap, robots.txt, schema, social, redirects) · **Integrations** (Google, other services, custom code) · **Media** · **Appearance** (theme, menus) · **Performance** · **Security** · **Logs** (activity, errors, log settings) · **AI** · **System** (updates, maintenance, info).
 
 ## Project structure
 

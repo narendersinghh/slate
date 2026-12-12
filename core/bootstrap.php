@@ -6,7 +6,7 @@
 declare(strict_types=1);
 
 const SLATE_VERSION = '0.18.0';
-const SLATE_DB_VERSION = 4;
+const SLATE_DB_VERSION = 5;
 const SLATE_MIN_PHP = '8.2.0';
 
 define('SLATE_ROOT', dirname(__DIR__));
@@ -45,3 +45,4 @@ error_reporting(E_ALL);
 ini_set('display_errors', SLATE_DEBUG ? '1' : '0');
 ini_set('log_errors', '1');
 ini_set('error_log', SLATE_CONTENT . '/slate-error.log');
+Slate\ErrorLog::register(); // Logs › Error logs (also keeps writing content/slate-error.log)

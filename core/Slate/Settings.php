@@ -249,7 +249,7 @@ final class Settings
                 ]],
             ]],
 
-            'security' => ['label' => 'Security', 'icon' => 'shield', 'description' => 'Sign-in protection, dashboard address, headers and the activity log.', 'sections' => [
+            'security' => ['label' => 'Security', 'icon' => 'shield', 'description' => 'Sign-in protection, dashboard address and headers.', 'sections' => [
                 'check' => ['label' => 'Overview', 'render' => 'security-check'],
                 'login' => ['label' => 'Sign-in & sessions', 'fields' => [
                     ['key' => 'security_max_attempts', 'type' => 'number', 'label' => 'Failed attempts before lockout', 'default' => 5, 'min' => 3, 'max' => 50],
@@ -270,8 +270,23 @@ final class Settings
                     ['key' => 'security_hsts', 'type' => 'toggle', 'label' => 'HSTS (Strict-Transport-Security)', 'help' => 'Only enable when the whole site works over HTTPS.', 'default' => false],
                     ['key' => 'security_trust_proxy', 'type' => 'toggle', 'label' => 'Behind a proxy / CDN (trust X-Forwarded-For)', 'default' => false],
                 ]],
-                'activity' => ['label' => 'Activity log', 'render' => 'activity', 'fields' => [
-                    ['key' => 'activity_keep_days', 'type' => 'number', 'label' => 'Keep activity for (days)', 'default' => 180, 'min' => 7, 'max' => 3650],
+            ]],
+
+            'logs' => ['label' => 'Logs', 'icon' => 'activity', 'description' => 'What everyone did on the site, and every error the site or a visitor\'s browser ran into.', 'sections' => [
+                'activity' => ['label' => 'Activity logs'],
+                'errors' => ['label' => 'Error logs'],
+                'settings' => ['label' => 'Log settings', 'fields' => [
+                    ['type' => 'heading', 'label' => 'How long logs are kept', 'help' => 'Older entries are deleted automatically once a day.'],
+                    ['key' => 'activity_keep_days', 'type' => 'select', 'label' => 'Keep activity logs for', 'default' => '180', 'options' => ['7' => '7 days', '14' => '14 days', '30' => '30 days', '60' => '60 days', '90' => '90 days', '180' => '6 months', '365' => '1 year', '730' => '2 years', '1825' => '5 years', '0' => 'Forever']],
+                    ['key' => 'error_keep_days', 'type' => 'select', 'label' => 'Keep error logs for', 'default' => '90', 'options' => ['7' => '7 days', '14' => '14 days', '30' => '30 days', '60' => '60 days', '90' => '90 days', '180' => '6 months', '365' => '1 year', '730' => '2 years', '1825' => '5 years', '0' => 'Forever'],
+                        'help' => 'Counted from the last time an error happened, so errors that keep coming back are never deleted.'],
+                    ['type' => 'heading', 'label' => 'What is recorded'],
+                    ['key' => 'error_log_enabled', 'type' => 'toggle', 'label' => 'Record errors', 'default' => true,
+                        'help' => 'Fatal errors, exceptions, warnings and code conflicts on the server, and failures of scheduled tasks, modules, the API and AI apps.'],
+                    ['key' => 'error_log_js', 'type' => 'toggle', 'label' => 'Record browser (JavaScript) errors', 'default' => true, 'show_if' => 'error_log_enabled=1',
+                        'help' => 'Errors in the browsers of visitors and team members, on the website and in the dashboard. Browser extensions and other sites\' scripts are left out.'],
+                    ['key' => 'error_log_notices', 'type' => 'toggle', 'label' => 'Also record PHP notices and deprecation messages', 'default' => false, 'show_if' => 'error_log_enabled=1',
+                        'help' => 'Useful while a developer is fixing things; usually too noisy to keep on.'],
                 ]],
             ]],
 
@@ -353,7 +368,7 @@ final class Settings
     }
 
     /** Groups with their own place in the sidebar (tab => base address) instead of living under Settings. */
-    public const STANDALONE = ['seo' => 'seo', 'appearance' => 'design', 'ai' => 'ai', 'modules' => 'm'];
+    public const STANDALONE = ['seo' => 'seo', 'appearance' => 'design', 'ai' => 'ai', 'logs' => 'logs', 'modules' => 'm'];
 
     /** Address of a settings section, wherever it lives (Settings, or its own page such as SEO). */
     public static function url(string $tab, ?string $section = null): string
@@ -376,7 +391,7 @@ final class Settings
         'general/writing' => 'content/writing', 'general/email' => 'email/delivery', 'media/optimization' => 'content/optimization',
         'media/uploads' => 'content/uploads', 'integrations/google' => 'integrations/analytics', 'integrations/other' => 'integrations/verification',
         'media' => 'content/optimization', 'email' => 'email/delivery', 'appearance/design' => 'appearance/styles',
-        'integrations/mcp' => 'ai/connect',
+        'integrations/mcp' => 'ai/connect', 'security/activity' => 'logs/activity',
     ];
 
     /**

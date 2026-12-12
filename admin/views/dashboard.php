@@ -121,7 +121,7 @@ if (Auth::can('use_ai') && Auth::can('edit_posts') && (!$aiReady || $pageCount <
   <?php endif; ?>
 
   <section class="card">
-    <div class="card-head"><h2>Activity</h2></div>
+    <div class="card-head"><h2>Activity</h2><?php if (admin_can_settings('logs')): ?><a class="btn btn-ghost btn-sm" href="<?= e(\Slate\Settings::url('logs', 'activity')) ?>">View all</a><?php endif; ?></div>
     <?php if (!$activity): ?>
       <div class="card-pad muted">No activity yet.</div>
     <?php else: ?>

@@ -48,6 +48,7 @@ final class Backup
             @unlink(self::DIR . "/site-$stamp-db.sql.gz");
             @unlink(self::DIR . "/site-$stamp-files.zip");
             error_log('Slate backup failed: ' . $e->getMessage());
+            ErrorLog::exception($e, 'Backup failed');
             return ['ok' => false, 'error' => $e->getMessage()];
         }
         if ($note !== '') {

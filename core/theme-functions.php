@@ -65,7 +65,7 @@ function can_frontend_edit(): bool
 /** Everything that belongs in <head>: SEO meta, schema, analytics, custom code. */
 function slate_head(): void
 {
-    echo Seo::head(), "\n";
+    echo \Slate\ErrorLog::script('frontend'), Seo::head(), "\n";
     $ownDesign = \Slate\HtmlPages::$rendering;
     if (!$ownDesign) {
         echo \Slate\DesignSystem::head(), "\n"; // imported/AI pages keep exactly their own styles

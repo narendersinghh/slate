@@ -162,13 +162,16 @@ function time_ago(?string $utc): string
     if (!$utc) {
         return '-';
     }
-    $diff = time() - strtotime($utc . ' UTC');
+    $diff = max(0, time() - strtotime($utc . ' UTC'));
+    $ago = static fn(int $n, string $unit): string => $n . ' ' . $unit . ($n === 1 || in_array($unit, ['min', 'hr', 'wk', 'mo', 'yr'], true) ? '' : 's') . ' ago';
     return match (true) {
         $diff < 60 => 'just now',
-        $diff < 3600 => floor($diff / 60) . 'm ago',
-        $diff < 86400 => floor($diff / 3600) . 'h ago',
-        $diff < 604800 => floor($diff / 86400) . 'd ago',
-        default => local_date($utc),
+        $diff < 3600 => $ago((int)floor($diff / 60), 'min'),
+        $diff < 86400 => $ago((int)floor($diff / 3600), 'hr'),
+        $diff < 604800 => $ago((int)floor($diff / 86400), 'day'),
+        $diff < 2592000 => $ago((int)floor($diff / 604800), 'wk'),
+        $diff < 31536000 => $ago((int)floor($diff / 2592000), 'mo'),
+        default => $ago((int)floor($diff / 31536000), 'yr'),
     };
 }
 
@@ -192,8 +195,10 @@ function str_limit(string $text, int $limit = 160): string
 function log_activity(string $action, string $object = ''): void
 {
     try {
+        $user = Auth::user();
         DB::insert('activity_log', [
-            'user_id' => Auth::id() ?: null,
+            'user_id' => $user['id'] ?? null,
+            'role' => (string)($user['role'] ?? ''),
             'action' => $action,
             'object' => mb_substr($object, 0, 191),
             'ip' => Auth::ip(),
@@ -202,6 +207,22 @@ function log_activity(string $action, string $object = ''): void
     } catch (Throwable) {
         // Never break a request because logging failed.
     }
+}
+
+/**
+ * Record a problem in Logs › Error logs (for modules and themes): a caught exception, or a message.
+ *   log_error($e);  log_error($e, 'Stock sync');  log_error('Payment provider answered 500', ['file' => __FILE__, 'line' => __LINE__]);
+ */
+function log_error(Throwable|string $error, string|array $context = ''): void
+{
+    if ($error instanceof Throwable) {
+        \Slate\ErrorLog::exception($error, is_string($context) ? $context : '');
+        return;
+    }
+    $c = is_array($context) ? $context : [];
+    $bt = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0] ?? [];
+    \Slate\ErrorLog::capture(['type' => (string)($c['type'] ?? 'exception'), 'message' => $error,
+        'file' => (string)($c['file'] ?? $bt['file'] ?? ''), 'line' => (int)($c['line'] ?? $bt['line'] ?? 0)]);
 }
 
 /** Render an admin view inside the admin layout. */

@@ -24,6 +24,8 @@ if ($canSettings) {
     $add($maint ? 'warn' : 'ok', 'monitor', 'Website', $maint ? 'Maintenance mode, visitors see a notice' : 'Online for everyone', admin_url('settings/system/maintenance'), 'maintenance_mode', !$maint);
     $cache = (bool)Options::get('cache_pages', true);
     $add($cache ? 'ok' : 'info', 'zap', 'Page cache', $cache ? 'On, pages load instantly' : 'Off, every page is built live', admin_url('settings/performance/cache'), 'cache_pages', $cache);
+    $errs = \Slate\ErrorLog::counts()['open'];
+    $add($errs ? 'warn' : 'ok', 'alert', 'Errors', $errs ? number_format($errs) . ' open error' . ($errs === 1 ? '' : 's') . ' to look at' : 'No open errors', \Slate\Settings::url('logs', 'errors'));
     $smtp = (string)Options::get('smtp_host') !== '' && Options::get('mail_transport', 'auto') !== 'php';
     $add($smtp ? 'ok' : 'info', 'mail', 'Email delivery', $smtp ? 'SMTP · ' . Options::get('smtp_host') : 'Server mail (add SMTP for best delivery)', admin_url('settings/email/delivery'));
 }

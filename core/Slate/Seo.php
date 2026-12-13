@@ -180,7 +180,7 @@ final class Seo
             'home' => self::vars((string)Options::get('seo_home_title', '%site% %sep% %tagline%')),
             'single' => self::postTitle($c['post']),
             'term' => self::vars(($c['term']['seo']['title'] ?? '') ?: (self::taxDefaults($c['term']['taxonomy'])['title_template'] ?: $global), ['%title%' => $c['term']['name']]),
-            'archive' => self::vars($global, ['%title%' => $c['title'] ?? '']),
+            'archive' => self::vars(($c['seo']['title'] ?? '') ?: $global, ['%title%' => $c['title'] ?? '']),
             'search' => self::vars($global, ['%title%' => 'Search results for “' . ($c['query'] ?? '') . '”']),
             '404' => self::vars($global, ['%title%' => 'Page not found']),
             default => (string)Options::get('site_title'),
@@ -216,6 +216,7 @@ final class Seo
                 ?: (self::taxDefaults($c['term']['taxonomy'])['description_template'] !== ''
                     ? strtr(self::taxDefaults($c['term']['taxonomy'])['description_template'], ['%title%' => $c['term']['name'], '%term%' => $c['term']['name']])
                     : ($auto ? str_limit(self::stripCodes((string)$c['term']['description']), 158) : '')),
+            'archive' => (string)($c['seo']['description'] ?? ''),
             default => '',
         };
         return Hooks::filter('seo_description', self::vars($d), $c);

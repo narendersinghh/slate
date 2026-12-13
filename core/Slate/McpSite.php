@@ -370,6 +370,15 @@ final class McpSite
                 'remove' => ['type' => 'array', 'maxItems' => 100, 'items' => $str(200, '', 1), 'description' => 'head/foot: item ids to remove ("#3" for the 4th item without id).'],
                 'undo' => ['type' => 'boolean', 'description' => 'Put the previous version back instead of editing.']], ['part']),
             'handler' => [self::class, 'toolEditSitePart']];
+        $t['clean_page_assets'] = ['group' => 'Appearance', 'title' => 'Remove captured stylesheets or styles from every page', 'write' => true, 'cap' => 'manage_settings',
+            'description' => 'Site Mirror sites keep, per page and per listing, the stylesheets and inline styles captured from the previous site (_wpm_css, _wpm_style). '
+                . 'Remove ones that are no longer needed from all of them at once: stylesheets by address (e.g. /content/assets/core/css/dist/block-library/style.min.css), '
+                . 'styles by their id (the name in their /*# sourceURL=… */ comment, e.g. wp-emoji-styles-inline-css). Without apply: how many pages carry them. '
+                . 'With apply:true they are removed and the page cache is cleared. For the site-wide head use edit_site_part (part head).',
+            'inputSchema' => self::obj(['stylesheets' => ['type' => 'array', 'maxItems' => 50, 'items' => $str(500, '', 1)],
+                'styles' => ['type' => 'array', 'maxItems' => 50, 'items' => $str(200, '', 1)],
+                'apply' => ['type' => 'boolean', 'description' => 'Remove them (default false: only count).']]),
+            'handler' => [self::class, 'toolCleanPageAssets']];
         $t['replace_urls'] = ['group' => 'Content', 'title' => 'Search and replace links', 'write' => true, 'cap' => 'manage_settings',
             'description' => 'Change one address to another in content (content, excerpts, term descriptions), custom fields, SEO data (canonical, schema) and menus, '
                 . 'e.g. a moved section (/blog/ → /articles/) or another domain (https://old.example.com → https://www.example.com). Matches http and https, with or without www, '
@@ -1548,6 +1557,82 @@ final class McpSite
         Options::set('wpm_site', $site);
         PageCache::clear();
         return ['part' => $part, 'changed' => true, 'length' => strlen(self::sitePartText($site, $part)), 'earlier_versions' => count($versions[$part])];
+    }
+
+    /** Captured page assets without the given stylesheets (by path) and inline styles (by sourceURL id). */
+    private static function stripPageAssets(array $f, array $sheets, array $styles): array
+    {
+        if (isset($f['_wpm_css']) && is_array($f['_wpm_css'])) {
+            $f['_wpm_css'] = array_values(array_filter($f['_wpm_css'], static fn($h) => !in_array((string)parse_url((string)$h, PHP_URL_PATH), $sheets, true)));
+        }
+        if (isset($f['_wpm_style']) && is_string($f['_wpm_style']) && $styles) {
+            $parts = preg_split('#(/\*\# sourceURL=([^*]+?) \*/)#', $f['_wpm_style'], -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$f['_wpm_style']];
+            $out = '';
+            for ($i = 0; $i < count($parts); $i += 3) {
+                $css = $parts[$i];
+                $id = isset($parts[$i + 2]) ? trim($parts[$i + 2]) : null;
+                if ($id !== null && in_array($id, $styles, true)) {
+                    continue; // this block and its sourceURL comment
+                }
+                $out .= $css . ($id !== null ? $parts[$i + 1] : '');
+            }
+            $f['_wpm_style'] = trim($out) === '' ? '' : $out;
+        }
+        return $f;
+    }
+
+    public static function toolCleanPageAssets(array $a): array
+    {
+        $sheets = array_values(array_filter(array_map(static fn($h) => (string)parse_url(trim((string)$h), PHP_URL_PATH), (array)($a['stylesheets'] ?? []))));
+        $styles = array_values(array_filter(array_map(static fn($s) => trim((string)$s), (array)($a['styles'] ?? []))));
+        if (!$sheets && !$styles) {
+            throw new ToolError('Name stylesheets (addresses) or styles (ids) to remove.');
+        }
+        $apply = !empty($a['apply']);
+        $needles = array_merge($sheets, array_map(static fn($s) => 'sourceURL=' . $s, $styles));
+        $where = implode(' OR ', array_map(static fn($n) => "fields LIKE :n$n", array_keys($needles)));
+        // Loose match in SQL ("/" may be stored as "\/" in the JSON column; "_" matches any character), exact check below.
+        $params = [];
+        foreach ($needles as $n => $needle) {
+            $params["n$n"] = '%' . str_replace('/', '%', $needle) . '%';
+        }
+        $pages = 0;
+        $ids = [];
+        foreach (DB::all("SELECT id FROM {{posts}} WHERE $where", $params) as $r) {
+            $ids[(int)$r['id']] = true;
+        }
+        foreach (array_keys($ids) as $id) {
+            $row = DB::row('SELECT fields FROM {{posts}} WHERE id = :id', ['id' => $id]);
+            $f = json_decode((string)($row['fields'] ?? ''), true);
+            if (!is_array($f)) {
+                continue;
+            }
+            $new = self::stripPageAssets($f, $sheets, $styles);
+            if ($new !== $f) {
+                $pages++;
+                if ($apply) {
+                    DB::query('UPDATE {{posts}} SET fields = :f WHERE id = :id', ['f' => json_encode($new, JSON_UNESCAPED_UNICODE), 'id' => $id]);
+                }
+            }
+        }
+        $listings = 0;
+        foreach (glob(SLATE_CONTENT . '/wpm/archive/*.assets.html') ?: [] as $file) {
+            $f = json_decode((string)file_get_contents($file), true);
+            if (!is_array($f)) {
+                continue;
+            }
+            $new = self::stripPageAssets($f, $sheets, $styles);
+            if ($new !== $f) {
+                $listings++;
+                if ($apply) {
+                    file_put_contents($file, json_encode($new, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+                }
+            }
+        }
+        if ($apply && ($pages || $listings)) {
+            PageCache::clear();
+        }
+        return ['applied' => $apply, 'pages' => $pages, 'listings' => $listings];
     }
 
     public static function toolRequestIndexing(array $a): array

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- New AI tool `clean_page_assets`: removes captured stylesheets (by address) or inline styles (by id) from every Site Mirror page
+  and listing in one go, e.g. WordPress block-library CSS or emoji styles left from the previous site. Counts first, applies on request.
+
 ## 0.29.0: bulk reads, request limit, colour utilities
 - **Bulk reads for AI tools:** `get_content` takes `ids` (up to 100 items in one request) and `parts` (only fields, only SEO…),
   so bulk work over thousands of items needs a few dozen requests instead of thousands.

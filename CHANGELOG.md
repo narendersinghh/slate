@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.26.0: theme folder rename
 - **Site Mirror theme folder renamed** from `themes/wp-mirror` to `themes/mirror` (its files are served from `/themes/mirror/`).
   Sites using it move over on their own after the update.
 

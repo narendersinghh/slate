@@ -133,6 +133,16 @@ final class Seo
         return (array)Hooks::filter('seo_variables', $v, $kind, $object, $sub);
     }
 
+    /**
+     * Example values for live previews: token => example. Includes the aliases templates may use that are not offered as
+     * buttons (%sitename%, %sitedesc%, %page%), so a preview never shows a raw %token% that the page itself fills in.
+     */
+    public static function previewMap(array $variables): array
+    {
+        $map = array_map(static fn($v) => (string)($v[1] ?? ''), $variables);
+        return $map + ['%sitename%' => (string)Options::get('site_title'), '%sitedesc%' => (string)Options::get('tagline'), '%page%' => ''];
+    }
+
     /** What a term page shows when its own SEO fields are empty: the taxonomy templates, or the term description. */
     public static function termDefaults(array $term): array
     {

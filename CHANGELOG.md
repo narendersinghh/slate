@@ -6,6 +6,10 @@
   Settings › Logo in place of the old site's name: the first link to the homepage whose text is the site name, or that
   already holds an image, gets the logo, keeps its link and an accessible name. The default theme uses the header
   height too. New theme helper `site_logo('header'|'footer')`.
+- **Edit the imported header and footer.** Template tags now work in the Site Mirror header and footer (`{{site.name}}`,
+  `{{{component:NAME}}}`, `{{menu:primary}}` and tags from modules), and connected AI apps can read and change that
+  markup with `get_site_parts` and `edit_site_part` (exact text replacements; the last 20 versions are kept and
+  `undo` puts the previous one back; the page cache is cleared).
 - **Settings › Appearance › Custom CSS.** CSS for this website only, printed last in `<head>` so it can adjust imported
   and theme styles. Tags are removed, so it holds CSS and nothing else; connected AI apps can read and change it with
   `get_settings` / `update_settings` (`custom_css`). Scripts and other HTML stay in Integrations › Custom code.

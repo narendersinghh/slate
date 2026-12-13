@@ -351,6 +351,20 @@ final class McpSite
                 . '("post:12", "term:5"). Some pages are noindexed on purpose (thank-you pages, landing pages for ads): ask the user before applying.',
             'inputSchema' => self::obj(['apply' => ['type' => 'boolean', 'description' => 'Reset them (default false: only list).'],
                 'items' => ['type' => 'array', 'maxItems' => 500, 'items' => ['type' => 'string', 'pattern' => '^(post|term):[0-9]+$']]])];
+        $t['get_site_parts'] = ['group' => 'Appearance', 'title' => 'Read the imported header or footer', 'cap' => 'manage_settings',
+            'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            'description' => 'The markup of the header or footer captured from the previous site (Site Mirror theme), printed around every page. '
+                . 'Change it with edit_site_part. Not available on sites without an imported design.',
+            'inputSchema' => self::obj(['part' => ['type' => 'string', 'enum' => ['header', 'footer']]], ['part']),
+            'handler' => [self::class, 'toolGetSiteParts']];
+        $t['edit_site_part'] = ['group' => 'Appearance', 'title' => 'Edit the imported header or footer', 'write' => true, 'cap' => 'manage_settings',
+            'description' => 'Change the imported (Site Mirror) header or footer by replacing text, like editing a file: each old_text must occur exactly once (include enough '
+                . 'surrounding markup). Template tags are rendered there: {{site.name}}, {{{component:NAME}}}, {{menu:primary}} and tags from modules. Settings › Logo still '
+                . 'replaces the old site name. Every save keeps the previous version (20 kept): undo:true puts the last one back. The page cache is cleared.',
+            'inputSchema' => self::obj(['part' => ['type' => 'string', 'enum' => ['header', 'footer']],
+                'edits' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 50, 'items' => self::obj(['old_text' => $str(20000, '', 1), 'new_text' => $str(20000)], ['old_text', 'new_text'])],
+                'undo' => ['type' => 'boolean', 'description' => 'Put the previous version back instead of editing.']], ['part']),
+            'handler' => [self::class, 'toolEditSitePart']];
         $t['replace_urls'] = ['group' => 'Content', 'title' => 'Search and replace links', 'write' => true, 'cap' => 'manage_settings',
             'description' => 'Change one address to another in content (content, excerpts, term descriptions), custom fields, SEO data (canonical, schema) and menus, '
                 . 'e.g. a moved section (/blog/ → /articles/) or another domain (https://old.example.com → https://www.example.com). Matches http and https, with or without www, '
@@ -1419,6 +1433,59 @@ final class McpSite
         }
         $n = Seo::resetRobots(isset($a['items']) ? (array)$a['items'] : null);
         return ['applied' => true, 'reset' => $n, 'remaining' => Seo::robotsOverrides(1)['total']];
+    }
+
+    public static function toolGetSiteParts(array $a): array
+    {
+        $part = ($a['part'] ?? '') === 'footer' ? 'footer' : 'header';
+        $site = (array)(Options::get('wpm_site') ?: []);
+        if (trim((string)($site[$part] ?? '')) === '') {
+            throw new ToolError("This site has no imported $part (it is drawn by the theme).");
+        }
+        $versions = (array)(Options::get('wpm_site_versions') ?: []);
+        return ['part' => $part, 'html' => (string)$site[$part], 'length' => strlen((string)$site[$part]), 'earlier_versions' => count((array)($versions[$part] ?? []))];
+    }
+
+    public static function toolEditSitePart(array $a): array
+    {
+        $part = ($a['part'] ?? '') === 'footer' ? 'footer' : 'header';
+        $site = (array)(Options::get('wpm_site') ?: []);
+        $html = (string)($site[$part] ?? '');
+        if (trim($html) === '') {
+            throw new ToolError("This site has no imported $part (it is drawn by the theme).");
+        }
+        $versions = (array)(Options::get('wpm_site_versions') ?: []);
+        $list = array_values((array)($versions[$part] ?? []));
+        if (!empty($a['undo'])) {
+            if (!$list) {
+                throw new ToolError("No earlier version of the $part to put back.");
+            }
+            $site[$part] = (string)array_pop($list);
+            $versions[$part] = $list;
+            Options::set('wpm_site', $site);
+            Options::set('wpm_site_versions', $versions);
+            PageCache::clear();
+            return ['part' => $part, 'undone' => true, 'earlier_versions' => count($list)];
+        }
+        $new = $html;
+        foreach ((array)($a['edits'] ?? []) as $i => $ed) {
+            $old = (string)($ed['old_text'] ?? '');
+            $n = $old === '' ? 0 : substr_count($new, $old);
+            if ($n !== 1) {
+                throw new ToolError('Edit ' . ($i + 1) . ': old_text occurs ' . $n . ' times in the ' . $part . '; it must occur exactly once. Nothing was changed.');
+            }
+            $new = str_replace($old, (string)($ed['new_text'] ?? ''), $new);
+        }
+        if ($new === $html) {
+            return ['part' => $part, 'changed' => false];
+        }
+        $list[] = $html;
+        $versions[$part] = array_slice($list, -20);
+        $site[$part] = $new;
+        Options::set('wpm_site_versions', $versions);
+        Options::set('wpm_site', $site);
+        PageCache::clear();
+        return ['part' => $part, 'changed' => true, 'length' => strlen($new), 'earlier_versions' => count($versions[$part])];
     }
 
     public static function toolRequestIndexing(array $a): array

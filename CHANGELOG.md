@@ -1,8 +1,6 @@
 # Changelog
 
 ## Unreleased
-- **hreflang.** Indexable pages print `<link rel="alternate" hreflang>` for the site language and x-default (SEO › Titles:
-  "Output hreflang tags", on by default). Modules add regional versions of a page with the filter `seo_hreflang`.
 - **Site Mirror theme folder renamed** from `themes/wp-mirror` to `themes/mirror` (its files are served from `/themes/mirror/`).
   Sites using it move over on their own after the update.
 

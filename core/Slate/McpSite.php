@@ -235,7 +235,7 @@ final class McpSite
         // -------------------------------------------------------------- templates
         $t['save_template'] = ['group' => 'Templates', 'title' => 'Create or change a template', 'write' => true, 'cap' => 'manage_content_model',
             'description' => 'Create a site template or change one by id (send only what changes; the previous HTML/CSS is kept as a version, undo_template puts it back). '
-                . 'kind/target: single/<post type> (every item of a type; single/<type>__<slug> for one item), archive/<post type> (listing), term/<taxonomy> (term archive), special/404 or special/search. '
+                . 'kind/target: single/<post type> (every item of a type; single/<type>__<slug> for one item), archive/<post type> (listing), term/<taxonomy> (term archive), special/404, special/search or special/<module page> (list_templates › special_pages). '
                 . 'Only one template per kind/target is active: enabled:true switches the others off. inside_theme:true renders it between the theme header and footer. '
                 . 'Without html, a new template starts from Slate\'s starter for that kind. HTML uses template tags, not PHP: {{title}} {{{content}}} {{excerpt}} {{url}} {{date}} {{image}} {{image_url}} '
                 . '{{field:name}} {{{field:name}}} {{field:photo|image}} {{terms:category}} {{#if field:name}}…{{else}}…{{/if}} {{#each field:repeater}}{{item:sub}}{{/each}} '
@@ -423,7 +423,7 @@ final class McpSite
             . "(plan_site has ready-made CSS for the common ones). Then audit_design_system and fix its errors and warnings. Everything after this uses these classes and variables, so the site stays consistent.\n"
             . "4. **Content model.** save_post_type for each kind of item (services, projects, team, products), save_taxonomy for groupings, save_field_group for custom fields "
             . "(text, image, repeater, relation, select…). Field names become {{field:name}} in templates.\n"
-            . "5. **Templates and reusable parts.** save_template with kind single (one item), archive (listing of a type), term (a taxonomy archive), special 404/search. Use template tags, not PHP: "
+            . "5. **Templates and reusable parts.** save_template with kind single (one item), archive (listing of a type), term (a taxonomy archive), special 404/search or a module page. Use template tags, not PHP: "
             . "{{title}}, {{{content}}}, {{field:price}}, {{field:photo|image}}, {{#each field:faq}}{{item:question}}{{/each}}, {{#posts}}…{{/posts}}, "
             . "{{#query type=service limit=3}}<a href=\"{{url}}\">{{title}}</a>{{/query}}, {{menu:primary}}, {{site.name}}. Set enabled:true to make it live. "
             . "undo_template reverts a change. Sections that repeat across pages (call-to-action band, testimonials, footer CTA) become reusable components, and popups are made "
@@ -949,7 +949,7 @@ final class McpSite
             'single' => ContentModel::type($base) ? null : "Unknown post type “{$base}”.",
             'archive' => ContentModel::type($target) ? null : "Unknown post type “{$target}”.",
             'term' => ContentModel::taxonomy($target) ? null : "Unknown taxonomy “{$target}”.",
-            'special' => isset(Templates::SPECIAL[$target]) ? null : 'Special templates are "404" or "search".',
+            'special' => isset(Templates::specials()[$target]) ? null : 'Special templates: ' . implode(', ', array_map(static fn($k) => '"' . $k . '"', array_keys(Templates::specials()))) . '.',
             default => 'Unknown kind.',
         };
     }

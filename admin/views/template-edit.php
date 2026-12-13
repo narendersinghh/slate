@@ -52,7 +52,7 @@ if (str_contains((string)$t['target'], '__')) {
     $targets .= '<optgroup label="One item"><option value="' . e($t['target']) . '" selected>' . e(Templates::label('single', (string)$t['target'])) . '</option></optgroup>';
 }
 $targets .= '<optgroup label="Special">';
-foreach (Templates::SPECIAL as $k => $l) {
+foreach (Templates::specials() as $k => $l) {
     $targets .= '<option value="' . e($k) . '"' . ($t['target'] === $k ? ' selected' : '') . '>' . e($l) . '</option>';
 }
 $targets .= '</optgroup>';

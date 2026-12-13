@@ -10,7 +10,7 @@ namespace Slate;
  *   single  : <post type>   e.g. single/product, single/page, single/post
  *   archive : <post type>   listing at /products/, blog listing (post)
  *   term    : <taxonomy>    e.g. term/category, term/brand
- *   special : 404 | search
+ *   special : 404 | search, and pages that modules register (filter template_special_pages)
  *
  * Tags (all output is HTML-escaped unless written with triple braces {{{ }}}):
  *   {{title}} {{{content}}} {{excerpt}} {{url}} {{date}} {{date:Y-m-d}} {{modified}} {{author}} {{image}} {{image:thumb}} {{image_url}} {{id}} {{slug}} {{type}}
@@ -24,6 +24,7 @@ namespace Slate;
  *   {{field:name|terms}} (taxonomy field: linked term names)
  *   {{site.name}} {{site.tagline}} {{site.url}} {{year}}  {{menu:primary}}  {{{breadcrumbs}}}  {{{pagination}}}
  *   {{archive.title}} {{{archive.description}}} {{archive.count}}
+ *   {{data.key}} {{#each data.list}} {{item.name}} {{/each}} {{#if data.key}}  (values a module passes to its own special page)
  *   {{edit:title}} {{edit:content}} {{edit:field:name}}   (editable on the live site for team members)
  *   {{#if field:name}} … {{else}} … {{/if}}   {{#unless …}} … {{/unless}}
  *   {{#each field:repeater}} {{item:sub}} {{{item:sub}}} {{index}} {{/each}}
@@ -48,6 +49,29 @@ final class Templates
 {
     public const KINDS = ['single' => 'Single item', 'archive' => 'Archive / listing', 'term' => 'Taxonomy archive', 'special' => 'Special page'];
     public const SPECIAL = ['404' => 'Not found (404)', 'search' => 'Search results'];
+
+    /**
+     * Special pages: 404, search, and pages modules render through a template when one exists (filter
+     * template_special_pages: key => ['label', 'help', 'icon', 'starter', 'tags']). key => definition.
+     */
+    public static function specialPages(): array
+    {
+        $out = ['404' => ['label' => self::SPECIAL['404'], 'help' => 'Shown when an address does not exist', 'icon' => 'alert'],
+            'search' => ['label' => self::SPECIAL['search'], 'help' => 'Results of a site search', 'icon' => 'search']];
+        foreach ((array)Hooks::filter('template_special_pages', []) as $k => $d) {
+            if (is_string($k) && preg_match('/^[a-z0-9][a-z0-9-]{0,60}$/', $k) && !isset($out[$k]) && is_array($d)) {
+                $out[$k] = ['label' => (string)($d['label'] ?? ucfirst($k)), 'help' => (string)($d['help'] ?? ''), 'icon' => (string)($d['icon'] ?? 'file'),
+                    'starter' => (string)($d['starter'] ?? ''), 'tags' => (string)($d['tags'] ?? '')];
+            }
+        }
+        return $out;
+    }
+
+    /** key => label of every special page. */
+    public static function specials(): array
+    {
+        return array_map(static fn($d) => $d['label'], self::specialPages());
+    }
     private const MAX_DEPTH = 8;
 
     private static int $depth = 0;
@@ -209,7 +233,7 @@ final class Templates
             'single' => (ContentModel::type($target)['singular'] ?? ucfirst($target)) . ', single',
             'archive' => (ContentModel::type($target)['plural'] ?? ucfirst($target)) . ', archive',
             'term' => (ContentModel::taxonomy($target)['singular'] ?? ucfirst($target)) . ', archive',
-            default => self::SPECIAL[$target] ?? ucfirst($target),
+            default => self::specials()[$target] ?? ucfirst($target),
         };
     }
 
@@ -847,6 +871,9 @@ final class Templates
         if (str_starts_with($expr, 'archive.')) {
             return $ctx['archive'][substr($expr, 8)] ?? null;
         }
+        if (str_starts_with($expr, 'data.')) {
+            return self::path($ctx['data'] ?? null, substr($expr, 5));
+        }
         return match ($expr) {
             'title' => $post['title'] ?? null, 'content' => $post['content'] ?? null, 'excerpt' => $post ? Posts::excerpt($post) : null,
             'image' => $post['featured_media_id'] ?? null, 'posts' => $ctx['result']['items'] ?? [], 'item' => $ctx['item'] ?? null,
@@ -933,6 +960,9 @@ final class Templates
         if (str_starts_with($key, 'archive.')) {
             $v = $ctx['archive'][substr($key, 8)] ?? '';
             return $raw ? (string)$v : e($v);
+        }
+        if (str_starts_with($key, 'data.')) {
+            return self::format(self::path($ctx['data'] ?? null, substr($key, 5)), $filter, $raw);
         }
         // Tags provided by modules, e.g. {{ll:flag}}; they return ready HTML.
         $v = Hooks::filter('template_tag', null, (string)$name, (string)$arg, $ctx, $raw, $filter);
@@ -1023,6 +1053,9 @@ final class Templates
             }
             $lines[] = "</article>";
             return implode("\n", $lines) . "\n";
+        }
+        if ($kind === 'special' && ($own = self::specialPages()[$target]['starter'] ?? '') !== '') {
+            return $own;
         }
         if ($kind === 'archive' || $kind === 'term' || ($kind === 'special' && $target === 'search')) {
             $head = $kind === 'term' ? "  <h1>{{archive.title}}</h1>\n  {{#if archive.description}}<div class=\"lead\">{{{archive.description}}}</div>{{/if}}" : "  <h1>{{archive.title}}</h1>";

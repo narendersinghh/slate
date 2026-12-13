@@ -3,6 +3,9 @@
 ## Unreleased
 - **Privacy policy page.** Settings › General › Homepage & reading › "Privacy policy page". Templates link to it with
   `{{site.privacy_url}}` and modules with `privacy_url()`; it is chosen by page, so the link follows a new address.
+- **Fix: term counts.** A category's or term's number of items now updates when a post is published, scheduled, published
+  on schedule or trashed, not only when its terms change. A daily job recounts everything, which also corrects counts
+  that went stale before.
 
 ## 0.24.0: links follow address changes
 - **Links follow address changes.** When a published page, post or term gets a new slug or parent, every link to its old address

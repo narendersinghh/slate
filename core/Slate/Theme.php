@@ -8,10 +8,38 @@ final class Theme
 {
     private static ?array $meta = null;
 
+    /** Old theme folder names => current ones. */
+    private const RENAMED = ['wp-mirror' => 'mirror'];
+
     public static function active(): string
     {
         $t = (string)Options::get('theme', 'default');
+        if (isset(self::RENAMED[$t])) {
+            $t = self::renamed($t);
+        }
         return preg_match('/^[a-z0-9_-]+$/', $t) && is_dir(SLATE_THEMES . '/' . $t) ? $t : 'default';
+    }
+
+    /**
+     * A theme whose folder was renamed: an update made by an older Slate does not copy the new folder, so the old one is
+     * moved into place here, and the setting follows. Returns the name to use.
+     */
+    private static function renamed(string $old): string
+    {
+        $new = self::RENAMED[$old];
+        $from = SLATE_THEMES . '/' . $old;
+        $to = SLATE_THEMES . '/' . $new;
+        if (!is_dir($to) && is_dir($from) && !@rename($from, $to)) {
+            return $old; // cannot move it: keep using the old folder
+        }
+        if (is_dir($to)) {
+            if (is_dir($from)) {
+                Updater::rrmdir($from);
+            }
+            Options::set('theme', $new);
+            return $new;
+        }
+        return $old;
     }
 
     public static function path(string $file = ''): string

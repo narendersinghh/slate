@@ -6,6 +6,8 @@
   links to pages below it follow, and the old address redirects with a 301. Automatic redirects step aside when new content
   takes the old address. Settings › General › Permalinks › "Update links when an address changes" (on by default).
   New action `url_changed` for modules.
+- **Fix:** Search and replace links (`replace_urls`) failed with an internal error on MySQL: one SQL placeholder was used
+  several times, which native prepared statements reject.
 
 ## 0.23.0: hooks for cookie consent modules
 - **Hooks for cookie consent modules.** `tracking_prelude` prints code before the trackers (Google consent mode defaults go

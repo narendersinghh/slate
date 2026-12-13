@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.30.0: clean_page_assets
 - New AI tool `clean_page_assets`: removes captured stylesheets (by address) or inline styles (by id) from every Site Mirror page
   and listing in one go, e.g. WordPress block-library CSS or emoji styles left from the previous site. Counts first, applies on request.
 

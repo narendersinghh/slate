@@ -1,5 +1,8 @@
 # Changelog
 
+
+## 0.21.1
+- SEO › Content types: the title preview in each row is plain text, not link blue.
 ## 0.21.0: simpler SEO › Content types with module extension points
 - **SEO › Content types, redesigned.** A short explainer shows where a page's title comes from (the page's own SEO, then
   this screen, then the site default). Each content type and taxonomy is one row with its title preview and indexing

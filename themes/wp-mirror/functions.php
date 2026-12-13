@@ -39,6 +39,19 @@ function wpm_with_logo(string $html, string $where): string
         }, $html);
 }
 
+/**
+ * The imported header or footer as printed: template tags in it are rendered ({{site.name}}, {{{component:…}}}, tags
+ * from modules), then Settings › Logo replaces the old site name. Edit the markup with the edit_site_part tool.
+ */
+function wpm_part(string $where): string
+{
+    $html = (string)(wpm_site()[$where] ?? '');
+    if ($html !== '' && str_contains($html, '{{')) {
+        $html = \Slate\Templates::render($html, ['post' => post()]);
+    }
+    return wpm_with_logo($html, $where);
+}
+
 /** Print captured <link>/<style>/<script> entries. */
 function wpm_assets(array $items): void
 {

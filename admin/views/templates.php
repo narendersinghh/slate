@@ -24,8 +24,8 @@ foreach (ContentModel::taxonomies() as $slug => $tax) {
         $groups['Categories and tags'][] = ['term', $slug, $tax['singular'] . ' page', 'Items in one ' . strtolower($tax['singular']) . ' (/' . trim((string)$tax['rewrite'], '/') . '/…)', 'tag'];
     }
 }
-foreach (Templates::SPECIAL as $k => $label) {
-    $groups['Special pages'][] = ['special', $k, $label, $k === '404' ? 'Shown when an address does not exist' : 'Results of a site search', $k === '404' ? 'alert' : 'search'];
+foreach (Templates::specialPages() as $k => $d) {
+    $groups['Special pages'][] = ['special', $k, $d['label'], $d['help'], $d['icon']];
 }
 $active = count(array_filter($templates, static fn($t) => !empty($t['enabled'])));
 $ai = \Slate\Ai::enabled() && \Slate\Auth::can('use_ai');

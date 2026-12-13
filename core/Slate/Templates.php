@@ -22,7 +22,7 @@ namespace Slate;
  *   {{item.fields.color}} (dotted paths into loop items)   filters: |slug |pad2 |host |strip |upper |number |texturize (curly quotes)
  *   Modules add their own tags and blocks (hooks "template_tag", "template_lookup", "template_block").
  *   {{field:name|terms}} (taxonomy field: linked term names)
- *   {{site.name}} {{site.tagline}} {{site.url}} {{year}}  {{menu:primary}}  {{{breadcrumbs}}}  {{{pagination}}}
+ *   {{site.name}} {{site.tagline}} {{site.url}} {{site.privacy_url}} {{year}}  {{menu:primary}}  {{{breadcrumbs}}}  {{{pagination}}}
  *   {{archive.title}} {{{archive.description}}} {{archive.count}}
  *   {{data.key}} {{#each data.list}} {{item.name}} {{/each}} {{#if data.key}}  (values a module passes to its own special page)
  *   {{edit:title}} {{edit:content}} {{edit:field:name}}   (editable on the live site for team members)
@@ -954,7 +954,7 @@ final class Templates
         }
         if (str_starts_with($key, 'site.')) {
             return e(match (substr($key, 5)) {
-                'name' => site_name(), 'tagline' => site_tagline(), 'url' => url(), default => '',
+                'name' => site_name(), 'tagline' => site_tagline(), 'url' => url(), 'privacy_url' => privacy_url(), default => '',
             });
         }
         if (str_starts_with($key, 'archive.')) {

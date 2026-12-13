@@ -627,10 +627,8 @@ final class ModuleInstaller
         if (!self::zipModule($slug, $file)) {
             return null;
         }
-        $all = glob(self::BACKUPS . "/$slug-*.zip") ?: [];
-        usort($all, static fn($a, $b) => filemtime($b) <=> filemtime($a));
-        foreach (array_slice($all, 5) as $old) {
-            @unlink($old);
+        foreach (array_slice(self::backups($slug), self::KEEP_BACKUPS) as $old) {
+            @unlink(self::BACKUPS . '/' . $old['file']);
         }
         return $file;
     }
@@ -691,15 +689,46 @@ final class ModuleInstaller
     }
 
     /** Backups of a module, newest first: [file, version, time]. */
+    /** Previous versions kept per module. */
+    public const KEEP_BACKUPS = 5;
+
+    /**
+     * A module's backups, newest first. Names are "<slug>-<version>-<stamp>.zip"; the version starts with a digit, so
+     * "shop" never claims the backups of "shop-extras".
+     */
     public static function backups(string $slug): array
     {
         $out = [];
         foreach (glob(self::BACKUPS . "/$slug-*.zip") ?: [] as $f) {
-            if (preg_match('/^' . preg_quote($slug, '/') . '-(.+)-(\d{8}-\d{6})\.zip$/', basename($f), $m)) {
-                $out[] = ['file' => basename($f), 'version' => $m[1], 'time' => filemtime($f)];
+            if (preg_match('/^' . preg_quote($slug, '/') . '-(\d[\w.]*(?:-[\w.]+)*?)-(\d{8}-\d{6})\.zip$/', basename($f), $m)
+                && !self::ownedByLonger($slug, basename($f))) {
+                $out[] = ['file' => basename($f), 'version' => $m[1], 'time' => (int)filemtime($f), 'size' => (int)filesize($f)];
             }
         }
         usort($out, static fn($a, $b) => $b['time'] <=> $a['time']);
         return $out;
+    }
+
+    /** True when the file belongs to another installed module whose slug starts with this one ("foo-2" vs "foo"). */
+    private static function ownedByLonger(string $slug, string $file): bool
+    {
+        foreach (array_keys(Modules::all()) as $other) {
+            if (str_starts_with((string)$other, $slug . '-') && preg_match('/^' . preg_quote((string)$other, '/') . '-\d[\w.-]*-\d{8}-\d{6}\.zip$/', $file)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Delete one backup of a module by file name, or all of them with '*'. Returns how many were deleted. */
+    public static function deleteBackup(string $slug, string $file): int
+    {
+        $n = 0;
+        foreach (self::backups($slug) as $b) {
+            if ($file === '*' || $b['file'] === basename($file)) {
+                $n += @unlink(self::BACKUPS . '/' . $b['file']) ? 1 : 0;
+            }
+        }
+        return $n;
     }
 }

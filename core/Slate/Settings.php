@@ -44,6 +44,8 @@ final class Settings
                     ['key' => 'front_page_id', 'type' => 'select', 'label' => 'Homepage', 'default' => 0, 'options' => 'pages', 'show_if' => 'front_page=page'],
                     ['key' => 'posts_page_id', 'type' => 'select', 'label' => 'Posts page', 'default' => 0, 'options' => 'pages', 'show_if' => 'front_page=page'],
                     ['key' => 'posts_per_page', 'type' => 'number', 'label' => 'Items per page', 'default' => 10, 'min' => 1, 'max' => 100],
+                    ['key' => 'privacy_page_id', 'type' => 'select', 'label' => 'Privacy policy page', 'default' => 0, 'options' => 'pages',
+                        'help' => 'Cookie banners, forms and templates link to it ({{site.privacy_url}}). Chosen by page, so links follow if its address changes.'],
                 ]],
                 'permalinks' => ['label' => 'Permalinks', 'fields' => [
                     ['key' => 'permalink_post', 'type' => 'select', 'label' => 'Post URL structure', 'default' => '/%slug%/', 'options' => [

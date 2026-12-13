@@ -666,6 +666,15 @@ function admin_dispatch(string $path): void
         Session::flash($res['ok'] ? 'success' : 'error', $res['ok'] ? "Uploaded as {$res['name']}. Use Restore on it below." : $res['error']);
         redirect($backupsUrl . ($res['ok'] ? '#backup-' . $res['stamp'] : ''));
     });
+    $r->post('/system/updates/backups/delete', static function () {
+        Auth::require('manage_updates');
+        $n = \Slate\Updater::deleteBackup(input('all') ? '*' : basename((string)input('file', '')));
+        if ($n) {
+            log_activity('core_backups_deleted', (string)$n);
+        }
+        Session::flash($n ? 'success' : 'error', $n ? ($n === 1 ? 'Backup deleted.' : "$n backups deleted.") : 'Nothing was deleted.');
+        redirect(admin_url('settings/system/updates'));
+    });
     $r->post('/system/backups/fetch', static function () use ($backupsUrl) {
         Auth::require('manage_updates');
         $res = \Slate\Backup::fetch((string)input('backup_url', ''));
@@ -1132,6 +1141,17 @@ function admin_dispatch(string $path): void
         Auth::require('manage_modules');
         $res = ModuleInstaller::delete($slugOr404($slug), (bool)input('purge'));
         $moduleDone($res, 'Module deleted. A backup was kept in content/backups/modules/.');
+    });
+    $r->post('/modules/{slug}/backups/delete', static function (string $slug) use ($slugOr404) {
+        Auth::require('manage_modules');
+        $slugOr404($slug);
+        $file = input('all') ? '*' : basename((string)input('file', ''));
+        $n = ModuleInstaller::deleteBackup($slug, $file);
+        if ($n) {
+            log_activity('module_backups_deleted', "$slug: $n");
+        }
+        Session::flash($n ? 'success' : 'error', $n ? ($n === 1 ? 'Backup deleted.' : "$n backups deleted.") : 'Nothing was deleted.');
+        redirect(admin_url("modules/$slug/check"));
     });
     $r->post('/modules/{slug}/restore', static function (string $slug) use ($moduleDone, $slugOr404) {
         Auth::require('manage_modules');

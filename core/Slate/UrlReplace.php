@@ -15,7 +15,7 @@ final class UrlReplace
     public const AREAS = ['content' => 'Content', 'fields' => 'Custom fields', 'seo' => 'SEO', 'menus' => 'Menus'];
 
     /** @return array{ok:bool, error?:string, from?:string, to?:string, total?:int, areas?:array, items?:array, more?:int, backup?:string} */
-    public static function run(string $from, string $to, bool $apply = false, ?array $areas = null, bool $backup = true): array
+    public static function run(string $from, string $to, bool $apply = false, ?array $areas = null, bool $makeBackup = true): array
     {
         $areas = array_values(array_intersect($areas ?: array_keys(self::AREAS), array_keys(self::AREAS)));
         $m = self::matcher($from, $to);
@@ -24,7 +24,7 @@ final class UrlReplace
         }
         @set_time_limit(0);
         $backup = null;
-        if ($apply && $backup) {
+        if ($apply && $makeBackup) {
             $b = Backup::create(false, 'Before replacing ' . $m['from'] . ' with ' . $m['to']);
             if (!$b['ok']) {
                 return ['ok' => false, 'error' => 'Could not make a safety backup first, nothing was changed: ' . $b['error']];

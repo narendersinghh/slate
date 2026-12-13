@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- **Hooks for cookie consent modules.** `tracking_prelude` prints code before the trackers (Google consent mode defaults go
+  there), and `tracking_consent_gate` holds the Meta pixel, Microsoft Clarity and AdSense until a consent module runs them.
+  Nothing changes on sites without such a module.
+
 ## 0.22.0: module pages can use templates
 - **Module pages can use templates.** A module can register its own special page (filter `template_special_pages`); it
   appears under Templates › Special pages and in `list_templates` (`special_pages`), and a template for it receives the

@@ -159,6 +159,26 @@ final class Terms
         }
     }
 
+    /** Recount every term the given posts are in (after a status change: publish, schedule, trash). */
+    public static function recountPosts(array $postIds): void
+    {
+        $postIds = array_values(array_unique(array_filter(array_map('intval', $postIds))));
+        if (!$postIds) {
+            return;
+        }
+        [$in, $params] = DB::in($postIds);
+        self::recount(array_map('intval', DB::col("SELECT DISTINCT term_id FROM {{term_relationships}} WHERE post_id IN ($in)", $params)));
+        self::$byTax = [];
+    }
+
+    /** Recount all terms (daily job, and a safety net for counts written before status changes were counted). */
+    public static function recountAll(): void
+    {
+        DB::query("UPDATE {{terms}} SET count = (SELECT COUNT(*) FROM {{term_relationships}} tr INNER JOIN {{posts}} p ON p.id = tr.post_id
+                   WHERE tr.term_id = {{terms}}.id AND p.status = 'publish')");
+        self::$byTax = [];
+    }
+
     public static function recount(array $termIds): void
     {
         foreach (array_unique($termIds) as $tid) {

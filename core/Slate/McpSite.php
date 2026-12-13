@@ -42,7 +42,7 @@ final class McpSite
     private const SETTINGS = [
         'general' => ['identity', 'reading', 'permalinks', 'locale'],
         'content' => ['writing', 'optimization', 'uploads'],
-        'appearance' => ['theme'],
+        'appearance' => ['theme', 'css'],
         'seo' => ['titles', 'indexing', 'sitemap', 'robots', 'schema', 'social'],
         'integrations' => ['analytics', 'verification'],
         'performance' => ['cache', 'output'],

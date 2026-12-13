@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.21.0: simpler SEO › Content types with module extension points
 - **SEO › Content types, redesigned.** A short explainer shows where a page's title comes from (the page's own SEO, then
   this screen, then the site default). Each content type and taxonomy is one row with its title preview and indexing
   state; open it to edit the templates next to a search-result preview, with character counts. Variable buttons insert

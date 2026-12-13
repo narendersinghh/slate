@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- **Links follow address changes.** When a published page, post or term gets a new slug or parent, every link to its old address
+  (content, custom fields, SEO, menus, templates, components, popups, imported header and footer, redirect targets) is updated,
+  links to pages below it follow, and the old address redirects with a 301. Automatic redirects step aside when new content
+  takes the old address. Settings › General › Permalinks › "Update links when an address changes" (on by default).
+  New action `url_changed` for modules.
+
 ## 0.23.0: hooks for cookie consent modules
 - **Hooks for cookie consent modules.** `tracking_prelude` prints code before the trackers (Google consent mode defaults go
   there), and `tracking_consent_gate` holds the Meta pixel, Microsoft Clarity and AdSense until a consent module runs them.

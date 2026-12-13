@@ -92,6 +92,8 @@ final class Terms
             'fields' => json_encode($data['fields'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'seo' => json_encode($data['seo'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         ];
+        $before = $id ? DB::row('SELECT * FROM {{terms}} WHERE id = :id', ['id' => (int)$id]) : null;
+        $oldPath = $before ? parse_url(self::link($before, true), PHP_URL_PATH) : null;
         if ($id) {
             DB::update('terms', $row, ['id' => $id]);
         } else {
@@ -99,6 +101,13 @@ final class Terms
         }
         unset(self::$byTax[$taxonomy]);
         PageCache::clear();
+        if ($oldPath && ($after = DB::row('SELECT * FROM {{terms}} WHERE id = :id', ['id' => (int)$id]))
+            && ($newPath = parse_url(self::link($after, true), PHP_URL_PATH)) && $newPath !== $oldPath) {
+            LinkKeeper::moved((string)$oldPath, (string)$newPath);
+        }
+        if (!empty($after) || ($after = DB::row('SELECT * FROM {{terms}} WHERE id = :id', ['id' => (int)$id]))) {
+            LinkKeeper::claim(self::link($after, true));
+        }
         Hooks::action('term_saved', (int)$id, $taxonomy, $data);
         return (int)$id;
     }

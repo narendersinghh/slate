@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.0: logo sizes, editable imported header and footer, Custom CSS, clearer SEO screens with module extension points
 - **Logo size, and the logo in imported designs.** Settings › Site identity has *Logo height in the header* and *Logo
   height in the footer* (px; the width follows the image). Site Mirror (imported) headers and footers now show
   Settings › Logo in place of the old site's name: the first link to the homepage whose text is the site name, or that

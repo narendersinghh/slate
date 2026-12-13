@@ -47,9 +47,16 @@ final class UrlReplace
             if (!$flat) {
                 continue;
             }
-            $like = '(' . implode(' OR ', array_map(static fn($c) => "LOWER($c) LIKE :n", $flat)) . ')';
+            // One placeholder per column: MySQL's native prepared statements do not allow a name twice.
+            $params = [];
+            $conds = [];
+            foreach (array_values($flat) as $i => $c) {
+                $conds[] = "LOWER($c) LIKE :n$i";
+                $params["n$i"] = '%' . $m['needle'] . '%';
+            }
+            $like = '(' . implode(' OR ', $conds) . ')';
             $sel = $table === 'posts' ? 'id, type, title, ' : 'id, taxonomy, name AS title, ';
-            foreach (DB::all("SELECT $sel" . implode(', ', $flat) . " FROM {{{$table}}} WHERE $like ORDER BY id", ['n' => '%' . $m['needle'] . '%']) as $row) {
+            foreach (DB::all("SELECT $sel" . implode(', ', $flat) . " FROM {{{$table}}} WHERE $like ORDER BY id", $params) as $row) {
                 $set = [];
                 $hit = [];
                 foreach ($use as $a => $cs) {

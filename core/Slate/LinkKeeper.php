@@ -24,6 +24,17 @@ final class LinkKeeper
             || !Hooks::filter('link_keeper_enabled', true, $old, $new)) {
             return ['changed' => 0];
         }
+        try {
+            return self::apply($old, $new);
+        } catch (\Throwable $e) {
+            // Never stop a save: the address change itself has already happened.
+            log_activity('links_kept_failed', "$old → $new: " . $e->getMessage());
+            return ['changed' => 0, 'error' => $e->getMessage()];
+        }
+    }
+
+    private static function apply(string $old, string $new): array
+    {
         $r = UrlReplace::run($old, $new, true, null, false);
         $total = (int)($r['total'] ?? 0);
         foreach (['templates', 'components', 'popups', 'wpm_site'] as $opt) {

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.28.0: Site Mirror head editing
 - **Site Mirror head, foot and body classes are editable** with the AI tools `get_site_parts` / `edit_site_part`
   (parts `head`, `foot`, `body_class`; `remove` drops head or foot items by id), with the same 20 versions and undo as the header and footer.
   For cleaning up what was captured from the previous site (unused styles and scripts).

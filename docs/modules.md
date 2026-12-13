@@ -113,6 +113,9 @@ Hooks::add('module_updated_my-shop', fn(string $from, string $to) => null);
 | `post_saved`, `post_deleted`, `media_uploaded` | action | react to changes |
 | `settings_tabs`, `settings_saved` | filter / action | add settings screens |
 | `seo_title`, `seo_description`, `seo_robots`, `seo_head`, `seo_schema`, `seo_schema_node` | filter | SEO output |
+| `seo_variables` | filter | `[token => [label, example]]`, `$kind` ('post'/'term'), `$object`, `$sub` (type or taxonomy): extra template variables, offered as insert buttons and filled in the previews; fill them on the page with `seo_title` / `seo_description` |
+| `seo_panel_tabs` | filter | `[key => ['label' => …, 'render' => fn(): string]]`, `$kind`, `$object`: extra tabs in the SEO panel of posts and terms; their inputs are posted with the form |
+| `term_saved` | action | `$id`, `$taxonomy`, `$data`: after a term is created or changed (dashboard and MCP) |
 | `template_tag`, `template_lookup`, `template_block` | filter | add `{{tags}}`, conditions and `{{#blocks}}` to Templates |
 | `template_block_args` | filter | `($schema, $name, $args)`: describe a `{{#block}}`'s settings so team members can change them on the page (List settings); return `['label' => …, 'args' => ['key' => ['label' => …, 'type' => select\|number\|toggle\|text\|date\|taxonomy\|post_type\|terms, 'options' => [value => label], 'taxonomy_arg' => 'taxonomy']]]` |
 | `design_system_css` | filter | CSS variables of the design system |

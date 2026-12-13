@@ -425,9 +425,27 @@
     const pageTitle = $('[data-title]');
     const excerpt = $('textarea[name=excerpt]');
     const site = $('[data-serp-site]').textContent;
-    const sep = '–';
+    const sep = panel.dataset.seoSep || '-';
+    let seoVarMap = {};
+    try { seoVarMap = JSON.parse(panel.dataset.seoVars || '{}'); } catch (e) { seoVarMap = {}; }
     const textOf = (html) => { const d = document.createElement('div'); d.innerHTML = html; return (d.innerText || d.textContent || '').replace(/\s+/g, ' ').trim(); };
-    const applyVars = (t) => t.replace(/%title%/g, pageTitle?.value || '').replace(/%site%|%sitename%/g, site).replace(/%sep%/g, sep).replace(/%tagline%/g, '').replace(/%year%/g, new Date().getFullYear()).replace(/\s+/g, ' ').trim();
+    // Variables: the page title live, the rest from the examples the server sent (core and module variables alike).
+    const applyVars = (t) => {
+      let s = t.replace(/%title%|%term%/g, pageTitle?.value || '').replace(/%sitename%/g, site).replace(/%sep%/g, sep);
+      Object.keys(seoVarMap).forEach((k) => { if (k !== '%title%' && k !== '%term%') s = s.split(k).join(seoVarMap[k]); });
+      return s.replace(/\s+/g, ' ').replace(new RegExp('^(\\s*' + sep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*)+|(\\s*' + sep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*)+$', 'g'), '').trim();
+    };
+    // Variable buttons insert their token where the cursor is in their field.
+    $$('[data-seo-var]', panel).forEach((b) => b.addEventListener('click', () => {
+      const field = $('#' + b.closest('[data-seo-vars-for]').dataset.seoVarsFor);
+      if (!field) return;
+      const tok = b.dataset.seoVar, a = field.selectionStart ?? field.value.length, z = field.selectionEnd ?? a;
+      const before = field.value.slice(0, a), pad = before && !/\s$/.test(before) ? ' ' : '';
+      field.value = before + pad + tok + field.value.slice(z);
+      const pos = a + pad.length + tok.length;
+      field.focus(); field.setSelectionRange(pos, pos);
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }));
     const counter = (input, max) => {
       const c = $('[data-counter-for="' + input.id + '"]');
       if (!c) return;
@@ -440,7 +458,8 @@
       const t = applyVars(tpl) || site;
       if (!seoTitle.value) seoTitle.placeholder = t;
       const contentText = mainEditor ? textOf(mainEditor.store.value) : '';
-      const desc = seoDesc.value || (excerpt?.value || '') || contentText.slice(0, 158);
+      const descTpl = panel.dataset.seoDescTemplate || '';
+      const desc = applyVars(seoDesc.value) || (descTpl ? applyVars(descTpl) : '') || (panel.dataset.seoDescAuto || '') || (excerpt?.value || '') || contentText.slice(0, 158);
       $('[data-serp-title]').textContent = t.length > 62 ? t.slice(0, 60) + '…' : t;
       $('[data-serp-desc]').textContent = desc || 'Add a meta description to control how this page appears in search results.';
       counter(seoTitle, 60);

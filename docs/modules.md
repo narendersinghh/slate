@@ -265,3 +265,8 @@ Hooks::add('module_health_my-shop', fn($result) => \Slate\Options::get('my_shop_
 
 Command line: `php bin/slate module:list | module:make <slug> | module:install <url|zip> | module:activate <slug> |
 module:deactivate <slug> | module:update <slug> [--approve] | module:check <slug> | module:export <slug> | module:delete <slug>`.
+
+## Site pages modules link to
+
+`privacy_url()` returns the address of the privacy policy page chosen under Settings › General › Homepage & reading
+(empty when none is set). Templates use `{{site.privacy_url}}`. Link to it instead of a fixed path such as `/privacy-policy/`.

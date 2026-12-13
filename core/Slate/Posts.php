@@ -330,6 +330,9 @@ final class Posts
             LinkKeeper::claim(self::permalink(self::find((int)$id), true));
         }
         Hooks::action('post_saved', $id, $row, (bool)$existing);
+        if ($existing && ($existing['status'] ?? null) !== $row['status']) {
+            Terms::recountPosts([(int)$id]);
+        }
         if (($existing['status'] ?? null) !== $row['status']) {
             Hooks::action('post_status_changed', (int)$id, $existing['status'] ?? null, $row['status']);
         }
@@ -396,6 +399,7 @@ final class Posts
         }
         if (!$force && $post['status'] !== 'trash') {
             DB::update('posts', ['status' => 'trash', 'updated_at' => now()], ['id' => $id]);
+            Terms::recountPosts([$id]);
         } else {
             $termIds = DB::col('SELECT term_id FROM {{term_relationships}} WHERE post_id = :id', ['id' => $id]);
             DB::delete('term_relationships', ['post_id' => $id]);
@@ -423,6 +427,7 @@ final class Posts
         }
         [$in, $params] = DB::in(array_map('intval', $ids));
         DB::query("UPDATE {{posts}} SET status = 'publish' WHERE status = 'scheduled' AND id IN ($in)", $params);
+        Terms::recountPosts(array_map('intval', $ids));
         self::flush();
         PageCache::clear();
         Hooks::action('scheduled_published', array_map('intval', $ids));

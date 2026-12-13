@@ -23,6 +23,7 @@ final class Cron
     {
         $jobs = [
             'publish_scheduled' => ['every' => 60, 'label' => 'Publish scheduled content', 'run' => [Posts::class, 'publishScheduled']],
+            'term_counts' => ['every' => 86400, 'label' => 'Recount how many published items each category, tag and term has', 'run' => [Terms::class, 'recountAll']],
             'cleanup' => ['every' => 86400, 'label' => 'Clean up old login attempts, activity and error logs, and temporary files', 'run' => [self::class, 'cleanup']],
             'backup' => ['every' => 3600, 'label' => 'Automatic backups (Settings › System › Backups)', 'run' => [Backup::class, 'scheduled']],
             // Twice a day: refresh the module registries, then install updates safely (backup, verify, roll back on failure).

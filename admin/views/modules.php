@@ -397,12 +397,17 @@ echo \Slate\AdminUi::header('Modules', 'Add features to your site from a registr
   </div>
   <?php if ($backups): ?>
   <div class="card">
-    <div class="card-head"><h2><?= icon('refresh', 18) ?> Previous versions</h2></div>
+    <div class="card-head"><h2><?= icon('refresh', 18) ?> Previous versions</h2>
+      <form method="post" action="<?= e(admin_url("modules/$slug/backups/delete")) ?>"><?= csrf_field() ?><input type="hidden" name="all" value="1">
+        <button class="btn btn-sm btn-danger" data-confirm="Delete all <?= count($backups) ?> backups of this module? They cannot be restored afterwards.">Delete all</button></form></div>
+    <p class="card-pad muted small">The <?= \Slate\ModuleInstaller::KEEP_BACKUPS ?> newest versions are kept; older ones are removed at each update.</p>
     <ul class="list">
       <?php foreach ($backups as $b): ?>
-        <li><span class="list-main"><span><strong>v<?= e($b['version']) ?></strong><small><?= e(local_date(gmdate('Y-m-d H:i:s', $b['time']))) ?></small></span></span>
+        <li><span class="list-main"><span><strong>v<?= e($b['version']) ?></strong><small><?= e(local_date(gmdate('Y-m-d H:i:s', $b['time']))) ?> · <?= e(format_bytes($b['size'] ?? 0)) ?></small></span></span>
           <form method="post" action="<?= e(admin_url("modules/$slug/restore")) ?>"><?= csrf_field() ?><input type="hidden" name="file" value="<?= e($b['file']) ?>">
-            <button class="btn btn-sm" data-confirm="Put v<?= e($b['version']) ?> back in place of the current files?"<?= $locked !== '' ? ' disabled' : '' ?>>Restore</button></form></li>
+            <button class="btn btn-sm" data-confirm="Put v<?= e($b['version']) ?> back in place of the current files?"<?= $locked !== '' ? ' disabled' : '' ?>>Restore</button></form>
+          <form method="post" action="<?= e(admin_url("modules/$slug/backups/delete")) ?>"><?= csrf_field() ?><input type="hidden" name="file" value="<?= e($b['file']) ?>">
+            <button class="btn btn-sm btn-ghost" data-confirm="Delete the backup of v<?= e($b['version']) ?>? It cannot be restored afterwards."><?= icon('trash', 14) ?> Delete</button></form></li>
       <?php endforeach; ?>
     </ul>
   </div>

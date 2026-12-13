@@ -9,8 +9,7 @@ if (!$info || ($info['channel'] ?? 'stable') !== $channel) {
 $available = $info && Updater::available($info);
 $label = $available ? Updater::label($info) : '';
 $commit = Updater::installedCommit();
-$backups = glob(SLATE_CONTENT . '/backups/slate-*.zip') ?: [];
-rsort($backups);
+$backups = Updater::backups();
 ?>
 <div class="card-pad stack">
   <?php if (Updater::isGitDeploy()): ?>
@@ -47,6 +46,14 @@ rsort($backups);
     The updater replaces <code><?= e(implode(', ', Updater::CORE_PATHS)) ?></code> and never touches <code>config.php</code>, <code>content/</code>, <code>modules/</code> or other themes.
   </div>
   <?php if ($backups): ?>
-    <div><strong class="small-label">Core backups</strong><ul class="list list-compact"><?php foreach (array_slice($backups, 0, 5) as $b): ?><li><span class="list-main"><?= icon('box', 14) ?> <code><?= e(basename($b)) ?></code></span><small class="muted"><?= e(format_bytes(filesize($b))) ?></small></li><?php endforeach; ?></ul></div>
+    <div class="stack-sm">
+      <div class="row-between"><strong class="small-label">Core backups</strong>
+        <form method="post" action="<?= e(admin_url('system/updates/backups/delete')) ?>"><?= csrf_field() ?><input type="hidden" name="all" value="1">
+          <button class="btn btn-sm btn-danger" data-confirm="Delete all <?= count($backups) ?> core backups? An update can then not be rolled back from them.">Delete all</button></form></div>
+      <p class="muted small">Made before each update. The <?= Updater::KEEP_BACKUPS ?> newest are kept.</p>
+      <ul class="list list-compact"><?php foreach ($backups as $b): ?><li><span class="list-main"><?= icon('box', 14) ?> <code><?= e($b['file']) ?></code></span><small class="muted"><?= e(format_bytes($b['size'])) ?></small>
+        <form method="post" action="<?= e(admin_url('system/updates/backups/delete')) ?>"><?= csrf_field() ?><input type="hidden" name="file" value="<?= e($b['file']) ?>">
+          <button class="btn btn-sm btn-ghost" data-confirm="Delete <?= e($b['file']) ?>?"><?= icon('trash', 14) ?> Delete</button></form></li><?php endforeach; ?></ul>
+    </div>
   <?php endif; ?>
 </div>

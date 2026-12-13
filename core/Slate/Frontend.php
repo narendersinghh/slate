@@ -124,7 +124,8 @@ final class Frontend
         if (Options::get('front_page') === 'page' && ($pp = (int)Options::get('posts_page_id')) && ($postsPage = Posts::find($pp))
             && rtrim(parse_url(Posts::permalink($postsPage), PHP_URL_PATH), '/') === rtrim(url($path), '/')) {
             $result = Posts::query(self::$listQuery = ['type' => 'post', 'page' => $page, 'with_terms' => true]);
-            Seo::$ctx = ['kind' => 'archive', 'title' => $postsPage['title'], 'url' => Posts::permalink($postsPage, true), 'page' => $page, 'type' => 'post'];
+            Seo::$ctx = ['kind' => 'archive', 'title' => $postsPage['title'], 'url' => Posts::permalink($postsPage, true), 'page' => $page, 'type' => 'post',
+                'seo' => (array)($postsPage['seo'] ?? [])]; // the posts page's own SEO title and description apply
             self::output('archive', ['result' => $result, 'title' => $postsPage['title'], 'type' => ContentModel::type('post')], ['archive-post', 'home', 'archive']);
             return;
         }

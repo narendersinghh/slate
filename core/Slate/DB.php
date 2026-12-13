@@ -41,7 +41,20 @@ final class DB
                 $cfg['name'] ?? ''
             );
             $options[PDO::ATTR_PERSISTENT] = !empty($cfg['persistent']);
-            self::$pdo = new PDO($dsn, $cfg['user'] ?? '', $cfg['pass'] ?? '', $options);
+            // A busy server refuses connections for a moment ("too many connections", a restarting socket): wait a
+            // little and try again before giving up, so a burst of visitors or a search engine crawl gets pages, not errors.
+            for ($try = 1; ; $try++) {
+                try {
+                    self::$pdo = new PDO($dsn, $cfg['user'] ?? '', $cfg['pass'] ?? '', $options);
+                    break;
+                } catch (\PDOException $e) {
+                    $code = (int)($e->errorInfo[1] ?? 0) ?: (int)preg_replace('/\D/', '', (string)$e->getCode());
+                    if ($try >= 4 || !in_array($code, [1040, 1203, 2002, 2006, 2013], true)) {
+                        throw $e;
+                    }
+                    usleep((int)(150000 * $try * $try + random_int(0, 100000)));
+                }
+            }
             self::$pdo->exec("SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci, sql_mode = 'STRICT_ALL_TABLES'");
         }
     }

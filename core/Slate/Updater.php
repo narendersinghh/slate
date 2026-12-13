@@ -280,14 +280,19 @@ final class Updater
                 }
                 $dest = SLATE_ROOT . '/' . $p;
                 if (is_dir($src)) {
+                    // Copy next to the live folder first, then swap the two by renaming: requests during an update
+                    // never meet a half-copied or missing folder (e.g. "Failed opening admin/api.php").
+                    self::rrmdir($dest . '.new');
                     self::rrmdir($dest . '.old');
+                    self::copyDir($src, $dest . '.new');
                     if (is_dir($dest)) {
                         rename($dest, $dest . '.old');
                     }
-                    self::copyDir($src, $dest);
+                    rename($dest . '.new', $dest);
                     self::rrmdir($dest . '.old');
                 } else {
-                    copy($src, $dest);
+                    copy($src, $dest . '.new');
+                    rename($dest . '.new', $dest);
                 }
             }
         } catch (\Throwable $e) {

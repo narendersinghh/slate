@@ -26,8 +26,18 @@ final class App
             DB::connect(SLATE_CONFIG['db']);
         } catch (\Throwable $e) {
             error_log('Slate DB: ' . $e->getMessage());
+            PageCache::serveStale(); // the last good copy of the page, when there is one
+            // Otherwise a short "try again" page. 503 + Retry-After tells search engines it is temporary (nothing is
+            // indexed or dropped); noindex and no-store keep the page itself out of indexes and caches.
             http_response_code(503);
-            exit(SLATE_DEBUG ? 'Database error: ' . e($e->getMessage()) : 'The site is temporarily unavailable. Please try again shortly.');
+            header('Retry-After: 30');
+            header('Cache-Control: no-store');
+            header('Content-Type: text/html; charset=utf-8');
+            $msg = SLATE_DEBUG ? 'Database error: ' . e($e->getMessage()) : 'The site is temporarily unavailable. Please try again in a moment.';
+            exit('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+                . '<meta name="robots" content="noindex"><title>Temporarily unavailable</title></head>'
+                . '<body style="font-family:system-ui,sans-serif;max-width:560px;margin:15vh auto;padding:0 20px;line-height:1.5">'
+                . '<h1 style="font-size:1.4rem">Back in a moment</h1><p>' . $msg . '</p></body></html>');
         }
         Options::load();
         Schema::migrate();

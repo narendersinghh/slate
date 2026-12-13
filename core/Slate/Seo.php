@@ -180,7 +180,7 @@ final class Seo
             'home' => self::vars((string)Options::get('seo_home_title', '%site% %sep% %tagline%')),
             'single' => self::postTitle($c['post']),
             'term' => self::vars(($c['term']['seo']['title'] ?? '') ?: (self::taxDefaults($c['term']['taxonomy'])['title_template'] ?: $global), ['%title%' => $c['term']['name']]),
-            'archive' => self::vars($global, ['%title%' => $c['title'] ?? '']),
+            'archive' => self::vars(($c['seo']['title'] ?? '') ?: $global, ['%title%' => $c['title'] ?? '']),
             'search' => self::vars($global, ['%title%' => 'Search results for “' . ($c['query'] ?? '') . '”']),
             '404' => self::vars($global, ['%title%' => 'Page not found']),
             default => (string)Options::get('site_title'),
@@ -216,6 +216,7 @@ final class Seo
                 ?: (self::taxDefaults($c['term']['taxonomy'])['description_template'] !== ''
                     ? strtr(self::taxDefaults($c['term']['taxonomy'])['description_template'], ['%title%' => $c['term']['name'], '%term%' => $c['term']['name']])
                     : ($auto ? str_limit(self::stripCodes((string)$c['term']['description']), 158) : '')),
+            'archive' => (string)($c['seo']['description'] ?? ''),
             default => '',
         };
         return Hooks::filter('seo_description', self::vars($d), $c);
@@ -633,7 +634,8 @@ final class Seo
                     $p = $p['parent_id'] ? Posts::find((int)$p['parent_id']) : null;
                 }
                 $crumbs = array_merge($crumbs, $chain);
-            } elseif (!empty($type['has_archive']) && $post['type'] !== 'post' && $type['rewrite'] !== '') {
+            } elseif (!empty($type['has_archive']) && $post['type'] !== 'post' && $type['rewrite'] !== '' && !str_contains($type['rewrite'], '%')) {
+                // (an address base with a placeholder, e.g. "%nationality%/profile", has no archive page of its own)
                 $crumbs[] = ['label' => $type['plural'], 'url' => site_url(Posts::trail('/' . $type['rewrite']))];
             }
             if (!self::isFrontPage($post)) {
@@ -654,7 +656,8 @@ final class Seo
         } elseif ($c['kind'] === 'archive') {
             $crumbs[] = ['label' => $c['title'] ?? '', 'url' => $c['url'] ?? ''];
         }
-        return $crumbs;
+        // Modules adjust the trail of their own pages (e.g. a country level): [['label' => …, 'url' => …], …]
+        return (array)Hooks::filter('seo_breadcrumbs', $crumbs, $c);
     }
 
     private static function trackingAllowed(): bool

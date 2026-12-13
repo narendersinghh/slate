@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- **Site Mirror head, foot and body classes are editable** with the AI tools `get_site_parts` / `edit_site_part`
+  (parts `head`, `foot`, `body_class`; `remove` drops head or foot items by id), with the same 20 versions and undo as the header and footer.
+  For cleaning up what was captured from the previous site (unused styles and scripts).
+
 ## 0.27.0: busy database fallback, SEO fixes
 - **Busy database no longer breaks pages.** A refused MySQL connection ("too many connections", a restarting socket) is
   retried up to 4 times with short waits. If it still fails, an anonymous visitor gets the last cached copy of the page

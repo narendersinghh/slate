@@ -352,18 +352,22 @@ final class McpSite
                 . '("post:12", "term:5"). Some pages are noindexed on purpose (thank-you pages, landing pages for ads): ask the user before applying.',
             'inputSchema' => self::obj(['apply' => ['type' => 'boolean', 'description' => 'Reset them (default false: only list).'],
                 'items' => ['type' => 'array', 'maxItems' => 500, 'items' => ['type' => 'string', 'pattern' => '^(post|term):[0-9]+$']]])];
-        $t['get_site_parts'] = ['group' => 'Appearance', 'title' => 'Read the imported header or footer', 'cap' => 'manage_settings',
+        $t['get_site_parts'] = ['group' => 'Appearance', 'title' => 'Read the imported header, footer or site head', 'cap' => 'manage_settings',
             'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
-            'description' => 'The markup of the header or footer captured from the previous site (Site Mirror theme), printed around every page. '
-                . 'Change it with edit_site_part. Not available on sites without an imported design.',
-            'inputSchema' => self::obj(['part' => ['type' => 'string', 'enum' => ['header', 'footer']]], ['part']),
+            'description' => 'What the Site Mirror theme prints around every page, captured from the previous site: header or footer (markup), head or foot (the '
+                . 'stylesheets, styles and scripts of <head> and the end of <body>: items with t css|style|js|inline, id, href/src, css/js), body_class (classes of <body>). '
+                . 'Change them with edit_site_part. Not available on sites without an imported design.',
+            'inputSchema' => self::obj(['part' => ['type' => 'string', 'enum' => ['header', 'footer', 'head', 'foot', 'body_class']]], ['part']),
             'handler' => [self::class, 'toolGetSiteParts']];
-        $t['edit_site_part'] = ['group' => 'Appearance', 'title' => 'Edit the imported header or footer', 'write' => true, 'cap' => 'manage_settings',
-            'description' => 'Change the imported (Site Mirror) header or footer by replacing text, like editing a file: each old_text must occur exactly once (include enough '
-                . 'surrounding markup). Template tags are rendered there: {{site.name}}, {{{component:NAME}}}, {{menu:primary}} and tags from modules. Settings › Logo still '
-                . 'replaces the old site name. Every save keeps the previous version (20 kept): undo:true puts the last one back. The page cache is cleared.',
-            'inputSchema' => self::obj(['part' => ['type' => 'string', 'enum' => ['header', 'footer']],
-                'edits' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 50, 'items' => self::obj(['old_text' => $str(20000, '', 1), 'new_text' => $str(20000)], ['old_text', 'new_text'])],
+        $t['edit_site_part'] = ['group' => 'Appearance', 'title' => 'Edit the imported header, footer or site head', 'write' => true, 'cap' => 'manage_settings',
+            'description' => 'Change an imported (Site Mirror) part by replacing text, like editing a file: each old_text must occur exactly once (include enough '
+                . 'surrounding text). header/footer: markup; template tags are rendered there ({{site.name}}, {{{component:NAME}}}, {{menu:primary}}, tags from modules) and '
+                . 'Settings › Logo still replaces the old site name. head/foot: the JSON text get_site_parts returns (one item per entry); remove: ids of items to drop '
+                . '(an item without id: "#" and its position). body_class: the class list. Every save keeps the previous version (20 kept): undo:true puts the last one back. '
+                . 'The page cache is cleared.',
+            'inputSchema' => self::obj(['part' => ['type' => 'string', 'enum' => ['header', 'footer', 'head', 'foot', 'body_class']],
+                'edits' => ['type' => 'array', 'maxItems' => 50, 'items' => self::obj(['old_text' => $str(20000, '', 1), 'new_text' => $str(20000)], ['old_text', 'new_text'])],
+                'remove' => ['type' => 'array', 'maxItems' => 100, 'items' => $str(200, '', 1), 'description' => 'head/foot: item ids to remove ("#3" for the 4th item without id).'],
                 'undo' => ['type' => 'boolean', 'description' => 'Put the previous version back instead of editing.']], ['part']),
             'handler' => [self::class, 'toolEditSitePart']];
         $t['replace_urls'] = ['group' => 'Content', 'title' => 'Search and replace links', 'write' => true, 'cap' => 'manage_settings',
@@ -1437,23 +1441,60 @@ final class McpSite
         return ['applied' => true, 'reset' => $n, 'remaining' => Seo::robotsOverrides(1)['total']];
     }
 
+    private const SITE_PARTS = ['header', 'footer', 'head', 'foot', 'body_class'];
+
+    /** A Site Mirror part as editable text: markup, the class list, or the asset list as JSON (one item per entry). */
+    private static function sitePartText(array $site, string $part): string
+    {
+        if ($part === 'head' || $part === 'foot') {
+            return (string)json_encode(array_values((array)($site[$part] ?? [])), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        }
+        return (string)($site[$part] ?? '');
+    }
+
+    /** Text back into the stored value; asset lists must stay valid items. */
+    private static function sitePartValue(string $part, string $text): mixed
+    {
+        if ($part !== 'head' && $part !== 'foot') {
+            return $part === 'body_class' ? trim((string)preg_replace('/\s+/', ' ', $text)) : $text;
+        }
+        $list = json_decode($text, true);
+        if (!is_array($list) || !array_is_list($list)) {
+            throw new ToolError("The $part is no longer a valid JSON list after these edits. Nothing was changed.");
+        }
+        foreach ($list as $n => $item) {
+            if (!is_array($item) || !in_array($item['t'] ?? '', ['css', 'style', 'js', 'inline'], true)) {
+                throw new ToolError("Item " . ($n + 1) . " of the $part must be an object with t css, style, js or inline. Nothing was changed.");
+            }
+        }
+        return $list;
+    }
+
     public static function toolGetSiteParts(array $a): array
     {
-        $part = ($a['part'] ?? '') === 'footer' ? 'footer' : 'header';
+        $part = in_array($a['part'] ?? '', self::SITE_PARTS, true) ? $a['part'] : 'header';
         $site = (array)(Options::get('wpm_site') ?: []);
-        if (trim((string)($site[$part] ?? '')) === '') {
+        if (!$site || (in_array($part, ['header', 'footer'], true) && trim((string)($site[$part] ?? '')) === '')) {
             throw new ToolError("This site has no imported $part (it is drawn by the theme).");
         }
         $versions = (array)(Options::get('wpm_site_versions') ?: []);
-        return ['part' => $part, 'html' => (string)$site[$part], 'length' => strlen((string)$site[$part]), 'earlier_versions' => count((array)($versions[$part] ?? []))];
+        $out = ['part' => $part];
+        if ($part === 'head' || $part === 'foot') {
+            $out['items'] = array_map(static fn($it, $n) => ['n' => $n, 't' => $it['t'] ?? '', 'id' => $it['id'] ?? '', 'url' => $it['href'] ?? $it['src'] ?? '',
+                'bytes' => strlen((string)($it['css'] ?? $it['js'] ?? ''))], array_values((array)($site[$part] ?? [])), array_keys(array_values((array)($site[$part] ?? []))));
+            $out['json'] = self::sitePartText($site, $part);
+        } else {
+            $out['html'] = self::sitePartText($site, $part);
+        }
+        return $out + ['length' => strlen(self::sitePartText($site, $part)), 'earlier_versions' => count((array)($versions[$part] ?? []))];
     }
 
     public static function toolEditSitePart(array $a): array
     {
-        $part = ($a['part'] ?? '') === 'footer' ? 'footer' : 'header';
+        $part = in_array($a['part'] ?? '', self::SITE_PARTS, true) ? $a['part'] : 'header';
         $site = (array)(Options::get('wpm_site') ?: []);
-        $html = (string)($site[$part] ?? '');
-        if (trim($html) === '') {
+        $text = self::sitePartText($site, $part);
+        if (!$site || (in_array($part, ['header', 'footer'], true) && trim($text) === '')) {
             throw new ToolError("This site has no imported $part (it is drawn by the theme).");
         }
         $versions = (array)(Options::get('wpm_site_versions') ?: []);
@@ -1462,14 +1503,14 @@ final class McpSite
             if (!$list) {
                 throw new ToolError("No earlier version of the $part to put back.");
             }
-            $site[$part] = (string)array_pop($list);
+            $site[$part] = self::sitePartValue($part, (string)array_pop($list));
             $versions[$part] = $list;
             Options::set('wpm_site', $site);
             Options::set('wpm_site_versions', $versions);
             PageCache::clear();
             return ['part' => $part, 'undone' => true, 'earlier_versions' => count($list)];
         }
-        $new = $html;
+        $new = $text;
         foreach ((array)($a['edits'] ?? []) as $i => $ed) {
             $old = (string)($ed['old_text'] ?? '');
             $n = $old === '' ? 0 : substr_count($new, $old);
@@ -1478,16 +1519,35 @@ final class McpSite
             }
             $new = str_replace($old, (string)($ed['new_text'] ?? ''), $new);
         }
-        if ($new === $html) {
+        $value = self::sitePartValue($part, $new);
+        if (!empty($a['remove'])) {
+            if (!is_array($value)) {
+                throw new ToolError('remove only applies to head and foot. Nothing was changed.');
+            }
+            $drop = array_map('strval', (array)$a['remove']);
+            $found = [];
+            $value = array_values(array_filter($value, static function ($it, $n) use ($drop, &$found) {
+                $key = (string)($it['id'] ?? '') !== '' ? (string)$it['id'] : '#' . $n;
+                if (in_array($key, $drop, true)) {
+                    $found[] = $key;
+                    return false;
+                }
+                return true;
+            }, ARRAY_FILTER_USE_BOTH));
+            if ($missing = array_diff($drop, $found)) {
+                throw new ToolError('Not in the ' . $part . ': ' . implode(', ', $missing) . '. Nothing was changed.');
+            }
+        }
+        if ($value === ($site[$part] ?? ($part === 'body_class' ? '' : []))) {
             return ['part' => $part, 'changed' => false];
         }
-        $list[] = $html;
+        $list[] = $text;
         $versions[$part] = array_slice($list, -20);
-        $site[$part] = $new;
+        $site[$part] = $value;
         Options::set('wpm_site_versions', $versions);
         Options::set('wpm_site', $site);
         PageCache::clear();
-        return ['part' => $part, 'changed' => true, 'length' => strlen($new), 'earlier_versions' => count($versions[$part])];
+        return ['part' => $part, 'changed' => true, 'length' => strlen(self::sitePartText($site, $part)), 'earlier_versions' => count($versions[$part])];
     }
 
     public static function toolRequestIndexing(array $a): array

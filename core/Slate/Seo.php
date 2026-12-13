@@ -633,7 +633,8 @@ final class Seo
                     $p = $p['parent_id'] ? Posts::find((int)$p['parent_id']) : null;
                 }
                 $crumbs = array_merge($crumbs, $chain);
-            } elseif (!empty($type['has_archive']) && $post['type'] !== 'post' && $type['rewrite'] !== '') {
+            } elseif (!empty($type['has_archive']) && $post['type'] !== 'post' && $type['rewrite'] !== '' && !str_contains($type['rewrite'], '%')) {
+                // (an address base with a placeholder, e.g. "%nationality%/profile", has no archive page of its own)
                 $crumbs[] = ['label' => $type['plural'], 'url' => site_url(Posts::trail('/' . $type['rewrite']))];
             }
             if (!self::isFrontPage($post)) {
@@ -654,7 +655,8 @@ final class Seo
         } elseif ($c['kind'] === 'archive') {
             $crumbs[] = ['label' => $c['title'] ?? '', 'url' => $c['url'] ?? ''];
         }
-        return $crumbs;
+        // Modules adjust the trail of their own pages (e.g. a country level): [['label' => …, 'url' => …], …]
+        return (array)Hooks::filter('seo_breadcrumbs', $crumbs, $c);
     }
 
     private static function trackingAllowed(): bool

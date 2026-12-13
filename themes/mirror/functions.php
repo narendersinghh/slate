@@ -68,8 +68,16 @@ function wpm_assets(array $items): void
                 break;
             case 'inline':
                 $type = (string)($a['type'] ?? '');
+                $js = (string)$a['js'];
+                // WordPress's "<handle>-js-before/after" snippets use the script of that handle (jQuery, wp.i18n…). When a
+                // visitor's browser blocks or fails to load it, they would throw "jQuery is not defined": run them guarded.
+                // (Snippets declaring let/const/class stay as they are, a block would hide those names.)
+                if (preg_match('/-js-(before|after)$/', (string)($a['id'] ?? '')) && ($type === '' || $type === 'text/javascript')
+                    && !preg_match('/(^|[;{}\s])(let|const|class)\s/', $js)) {
+                    $js = "try{\n" . $js . "\n}catch(e){}";
+                }
                 echo '<script' . (!empty($a['id']) ? ' id="' . e($a['id']) . '"' : '') . ($type !== '' && $type !== 'text/javascript' ? ' type="' . e($type) . '"' : '') . '>'
-                    . str_ireplace('</script', '<\/script', (string)$a['js']) . '</script>', "\n";
+                    . str_ireplace('</script', '<\/script', $js) . '</script>', "\n";
                 break;
         }
     }

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.24.0: links follow address changes
 - **Links follow address changes.** When a published page, post or term gets a new slug or parent, every link to its old address
   (content, custom fields, SEO, menus, templates, components, popups, imported header and footer, redirect targets) is updated,
   links to pages below it follow, and the old address redirects with a 301. Automatic redirects step aside when new content

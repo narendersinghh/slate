@@ -621,8 +621,8 @@ label.check { display: flex; gap: 8px; align-items: center; font-size: 13.5px; c
 .seo-type-head:hover .seo-type-name strong { color: var(--accent-text); }
 .seo-type-name strong { display: block; font-size: 14px; }
 .seo-type-name code { font-size: 11.5px; color: var(--muted); }
-.seo-type-peek { color: #1a0dab; font: 14px/1.35 Arial, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-[data-mode="dark"] .seo-type-peek, [data-mode="dark"] .seo-serp-title { color: #8ab4f8; }
+.seo-type-peek { color: var(--text-2); font: 13.5px/1.35 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+[data-mode="dark"] .seo-serp-title { color: #8ab4f8; }
 .seo-type-flags { display: flex; gap: 6px; }
 .seo-flag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; font: 500 11.5px/20px var(--font); white-space: nowrap; }
 .seo-flag.is-on { background: var(--success-soft); color: var(--success); }

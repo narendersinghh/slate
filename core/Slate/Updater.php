@@ -352,13 +352,39 @@ final class Updater
             }
         }
         $zip->close();
-        // Keep the 5 newest backups.
-        $all = glob($dir . '/slate-*.zip') ?: [];
-        usort($all, static fn($a, $b) => filemtime($b) <=> filemtime($a));
-        foreach (array_slice($all, 5) as $old) {
-            @unlink($old);
+        // Keep the newest few.
+        foreach (array_slice(self::backups(), self::KEEP_BACKUPS) as $old) {
+            @unlink(SLATE_CONTENT . '/backups/' . $old['file']);
         }
         return ['ok' => true, 'file' => $file];
+    }
+
+    /** Core backups kept after an update. */
+    public const KEEP_BACKUPS = 5;
+
+    /** Core backups made before updates, newest first: [file, version, time, size]. */
+    public static function backups(): array
+    {
+        $out = [];
+        foreach (glob(SLATE_CONTENT . '/backups/slate-*.zip') ?: [] as $f) {
+            if (preg_match('/^slate-(\d[\w.-]*)-(\d{8}-\d{6})\.zip$/', basename($f), $m)) {
+                $out[] = ['file' => basename($f), 'version' => $m[1], 'time' => (int)filemtime($f), 'size' => (int)filesize($f)];
+            }
+        }
+        usort($out, static fn($a, $b) => $b['time'] <=> $a['time']);
+        return $out;
+    }
+
+    /** Delete one core backup by file name, or all of them with '*'. Returns how many were deleted. */
+    public static function deleteBackup(string $file): int
+    {
+        $n = 0;
+        foreach (self::backups() as $b) {
+            if ($file === '*' || $b['file'] === basename($file)) {
+                $n += @unlink(SLATE_CONTENT . '/backups/' . $b['file']) ? 1 : 0;
+            }
+        }
+        return $n;
     }
 
     public static function restore(string $file): bool

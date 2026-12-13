@@ -13,7 +13,7 @@
 <header class="site-header">
   <div class="wrap header-inner">
     <a class="site-brand" href="<?= e(home_url()) ?>" rel="home">
-      <?php if ($logo = (int)option('site_logo')): ?><?= image($logo, ['class' => 'site-logo', 'alt' => site_name(), 'loading' => 'eager', 'size' => 'thumb']) ?><?php else: ?><span class="site-mark" aria-hidden="true"></span><?php endif; ?>
+      <?php if (option('site_logo')): ?><?= site_logo('header', ['size' => 'thumb']) ?><?php else: ?><span class="site-mark" aria-hidden="true"></span><?php endif; ?>
       <span class="site-name"><?= e(site_name()) ?></span>
     </a>
     <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav" onclick="var n=document.getElementById('site-nav');var o=n.classList.toggle('open');this.setAttribute('aria-expanded',o)"><span></span><span class="sr-only">Menu</span></button>

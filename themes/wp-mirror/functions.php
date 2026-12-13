@@ -13,6 +13,32 @@ function wpm_site(): array
     return Options::get('wpm_site') ?: ['head' => [], 'foot' => [], 'header' => '', 'footer' => '', 'popups' => [], 'body_class' => '', 'lang' => 'en', 'wrap_open' => '', 'wrap_close' => ''];
 }
 
+/**
+ * Settings › Logo in the imported header or footer. The captured markup prints the old site's name as a link to the
+ * homepage; when a logo is set, the first such link whose text is the site name (or that already holds an image)
+ * shows the logo instead, at the logo height set for the header or the footer. The link keeps an accessible name.
+ */
+function wpm_with_logo(string $html, string $where): string
+{
+    if ($html === '' || !(int)Options::get('site_logo', 0)) {
+        return $html;
+    }
+    $logo = site_logo($where);
+    $name = mb_strtolower(trim(html_entity_decode(site_name(), ENT_QUOTES, 'UTF-8')));
+    $home = preg_quote(rtrim(home_url(), '/'), '#');
+    $done = false;
+    return (string)preg_replace_callback('#(<a\b[^>]*\bhref=(["\'])(?:' . $home . ')?/?\2[^>]*>)(.*?)</a>#is',
+        static function (array $m) use ($logo, $name, &$done): string {
+            $text = mb_strtolower(trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($m[3]), ENT_QUOTES, 'UTF-8'))));
+            if ($done || ($text !== $name && stripos($m[3], '<img') === false)) {
+                return $m[0];
+            }
+            $done = true;
+            $open = preg_replace('#^<a\b#i', '<a data-slate-logo aria-label="' . e(site_name()) . '"', $m[1]);
+            return $open . $logo . '</a>';
+        }, $html);
+}
+
 /** Print captured <link>/<style>/<script> entries. */
 function wpm_assets(array $items): void
 {

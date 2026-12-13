@@ -6,6 +6,7 @@
 - **Fix: term counts.** A category's or term's number of items now updates when a post is published, scheduled, published
   on schedule or trashed, not only when its terms change. A daily job recounts everything, which also corrects counts
   that went stale before.
+- **Fix:** Search and replace links made no safety backup before replacing (since 0.24.0).
 
 ## 0.24.0: links follow address changes
 - **Links follow address changes.** When a published page, post or term gets a new slug or parent, every link to its old address

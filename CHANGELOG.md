@@ -11,6 +11,7 @@
   throws "jQuery is not defined".
 - **Updates:** core folders are copied next to the live ones and swapped by renaming, so no request meets a missing file.
 - **Posts page SEO:** the page chosen as posts page (e.g. /blog/) now uses its own SEO title and meta description.
+- New filter `sitemap_term_urls`: a module can list several addresses for one term in the taxonomy sitemap.
 - Page cache keeps outdated copies for a week as that fallback (a visit still replaces them; sweep removes older ones).
 
 ## 0.26.0: theme folder rename

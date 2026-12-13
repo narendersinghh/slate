@@ -7,6 +7,10 @@
   on schedule or trashed, not only when its terms change. A daily job recounts everything, which also corrects counts
   that went stale before.
 - **Fix:** Search and replace links made no safety backup before replacing (since 0.24.0).
+- **Update backups.** Core and module backups made before updates: the 5 newest are kept, and each can be deleted (or all
+  at once) under Settings › System › Updates and on a module's page.
+- **Fix:** a module's previous versions (and data snapshots) were matched by name prefix, so "shop" also listed, pruned
+  and could restore the backups of "shop-extras".
 
 ## 0.24.0: links follow address changes
 - **Links follow address changes.** When a published page, post or term gets a new slug or parent, every link to its old address

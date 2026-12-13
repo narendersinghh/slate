@@ -996,8 +996,15 @@ final class ModuleUpdater
     /** Keep the two newest data snapshots per module. */
     private function pruneData(): void
     {
-        $all = glob(self::DATA . "/{$this->slug}-*") ?: [];
-        $stamps = array_unique(array_map(static fn($f) => preg_replace('/^.*-(\d{8}-\d{6})-.*$/', '$1', basename($f)), $all));
+        // Only this module's files: "<slug>-<stamp>-…", so "shop" never touches the snapshots of "shop-extras".
+        $re = '/^' . preg_quote($this->slug, '/') . '-(\d{8}-\d{6})-/';
+        $stamps = [];
+        foreach (glob(self::DATA . "/{$this->slug}-*") ?: [] as $f) {
+            if (preg_match($re, basename($f), $m)) {
+                $stamps[] = $m[1];
+            }
+        }
+        $stamps = array_unique($stamps);
         rsort($stamps);
         foreach (array_slice($stamps, 2) as $old) {
             foreach (glob(self::DATA . "/{$this->slug}-$old-*") ?: [] as $f) {

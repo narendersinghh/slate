@@ -58,6 +58,8 @@ final class Settings
                     ['key' => 'permalink_custom', 'type' => 'text', 'label' => 'Custom structure', 'default' => '/%slug%/',
                         'help' => 'Tags: %year% %monthnum% %day% %slug% %id% %category%', 'show_if' => 'permalink_post=custom'],
                     ['key' => 'permalink_trailing_slash', 'type' => 'toggle', 'label' => 'Trailing slash', 'help' => 'URLs end with "/". The other form 301-redirects to this one.', 'default' => true],
+                    ['key' => 'keep_links', 'type' => 'toggle', 'label' => 'Update links when an address changes', 'default' => true,
+                        'help' => 'When a published page, post or term gets a new address, links to it across the site are updated and the old address redirects (301).'],
                     ['type' => 'info', 'label' => 'Custom post types & taxonomies', 'help' => 'Each post type and taxonomy has its own URL base, editable under Content Model.'],
                 ]],
                 'locale' => ['label' => 'Date, time & language', 'fields' => [

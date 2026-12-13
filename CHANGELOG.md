@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.23.0: hooks for cookie consent modules
 - **Hooks for cookie consent modules.** `tracking_prelude` prints code before the trackers (Google consent mode defaults go
   there), and `tracking_consent_gate` holds the Meta pixel, Microsoft Clarity and AdSense until a consent module runs them.
   Nothing changes on sites without such a module.

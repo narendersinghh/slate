@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.31.0: clean pagination
 - **Clean pagination everywhere.** New helpers `page_url($n, $base)` and `current_page()` give every listing one address per
   page (`/blog/`, `/blog/page/2/`); `{{{pagination}}}` uses them. `/…/page/1/` and `?e-page-<id>=N` (page-builder loops on
   imported sites) redirect permanently to the clean address.

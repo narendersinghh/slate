@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **Privacy policy page.** Settings › General › Homepage & reading › "Privacy policy page". Templates link to it with
+  `{{site.privacy_url}}` and modules with `privacy_url()`; it is chosen by page, so the link follows a new address.
+
 ## 0.24.0: links follow address changes
 - **Links follow address changes.** When a published page, post or term gets a new slug or parent, every link to its old address
   (content, custom fields, SEO, menus, templates, components, popups, imported header and footer, redirect targets) is updated,

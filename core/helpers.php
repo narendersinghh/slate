@@ -45,6 +45,14 @@ function site_url(string $path = ''): string
     return $configured . '/' . ltrim($path, '/');
 }
 
+/** Address of the privacy policy page (Settings › General › Homepage & reading), '' when none is set or it is not published. */
+function privacy_url(): string
+{
+    $id = (int)\Slate\Options::get('privacy_page_id', 0);
+    $page = $id ? \Slate\Posts::find($id) : null;
+    return $page && ($page['status'] ?? '') === 'publish' ? \Slate\Posts::permalink($page) : '';
+}
+
 /** Root-relative URL (no scheme/host) for links inside the site. */
 function url(string $path = ''): string
 {

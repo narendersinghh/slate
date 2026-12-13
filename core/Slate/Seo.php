@@ -667,7 +667,19 @@ final class Seo
         if (!self::trackingAllowed()) {
             return '<!-- Tracking disabled for logged-in users -->';
         }
-        $o = [];
+        // A consent module prints its defaults here, before any tracker (e.g. Google consent mode).
+        $o = [(string)Hooks::filter('tracking_prelude', '')];
+        // Trackers without a consent mode of their own can be held until the visitor agrees: tracker => category.
+        // A held tracker is printed as <script type="text/plain" data-slate-consent="category">; the module runs it later.
+        $gate = (array)Hooks::filter('tracking_consent_gate', []);
+        $held = static function (string $tag, string $tracker) use ($gate): string {
+            $cat = (string)($gate[$tracker] ?? '');
+            if ($cat === '' || !preg_match('/^[a-z-]{1,30}$/', $cat)) {
+                return $tag;
+            }
+            return (string)preg_replace('#<script(?![^>]*\bsrc=)([^>]*)>#i', '<script type="text/plain" data-slate-consent="' . $cat . '"$1>',
+                (string)preg_replace('#<script\b([^>]*)\bsrc=#i', '<script type="text/plain" data-slate-consent="' . $cat . '"$1data-src=', $tag));
+        };
         if ($gtm = Options::get('gtm_id')) {
             $o[] = "<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','" . e($gtm) . "');</script>";
         }
@@ -676,15 +688,15 @@ final class Seo
             $o[] = "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','" . e($ga) . "');</script>";
         }
         if ($ads = Options::get('adsense_client')) {
-            $o[] = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' . e($ads) . '" crossorigin="anonymous"></script>';
+            $o[] = $held('<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' . e($ads) . '" crossorigin="anonymous"></script>', 'adsense');
         }
         if ($px = Options::get('meta_pixel_id')) {
-            $o[] = "<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','" . e($px) . "');fbq('track','PageView');</script>";
+            $o[] = $held("<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','" . e($px) . "');fbq('track','PageView');</script>", 'meta_pixel');
         }
         if ($cl = Options::get('clarity_id')) {
-            $o[] = '<script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","' . e($cl) . '");</script>';
+            $o[] = $held('<script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","' . e($cl) . '");</script>', 'clarity');
         }
-        return implode("\n", $o);
+        return implode("\n", array_filter($o));
     }
 
     public static function bodyOpen(): string

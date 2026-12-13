@@ -127,8 +127,6 @@ final class Settings
                     ['key' => 'seo_noindex_authors', 'type' => 'toggle', 'label' => 'Noindex author archives', 'default' => true],
                     ['key' => 'seo_max_snippet', 'type' => 'toggle', 'label' => 'Add max-snippet:-1, max-image-preview:large', 'default' => true],
                     ['key' => 'seo_canonical', 'type' => 'toggle', 'label' => 'Output canonical URLs', 'default' => true],
-                    ['key' => 'seo_hreflang', 'type' => 'toggle', 'label' => 'Output hreflang tags', 'default' => true,
-                        'help' => 'Indexable pages name their language (Settings › General › Site language) and x-default. Modules add regional versions.'],
                 ]],
                 'instant' => ['label' => 'Instant indexing', 'render' => 'seo-indexing',
                     'intro' => 'Tell search engines right away when content is published, updated or deleted, instead of waiting for the next crawl. Nothing is sent while the website is set to noindex, or for items that are noindexed, not public or not published.',

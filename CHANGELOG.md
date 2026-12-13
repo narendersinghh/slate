@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.27.0: busy database fallback, SEO fixes
 - **Busy database no longer breaks pages.** A refused MySQL connection ("too many connections", a restarting socket) is
   retried up to 4 times with short waits. If it still fails, an anonymous visitor gets the last cached copy of the page
   (up to a week old) instead of an error. Only when there is none: a 503 page with a title, `Retry-After: 30`,

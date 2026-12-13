@@ -290,6 +290,23 @@ function editable(string $what, string $tag = 'div', ?array $post = null, array 
     return "<$tag$attrHtml>$value</$tag>";
 }
 
+/**
+ * Address of page $n of a listing: /blog/ for page 1, /blog/page/2/ after that. $base is the listing's path (default: the
+ * current one). Themes and modules build page links with it, so every listing uses the same clean form.
+ */
+function page_url(int $n, ?string $base = null): string
+{
+    $base ??= parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    $base = rtrim((string)preg_replace('#/page/\d+/?$#', '', rtrim($base, '/')), '/');
+    return $base . '/' . ($n > 1 ? 'page/' . $n . '/' : '');
+}
+
+/** Page number of the current listing (1 on its first page). */
+function current_page(): int
+{
+    return Frontend::$page;
+}
+
 /** Numbered pagination for a query result (from page_data('result')). */
 function paginate(?array $result = null): string
 {
@@ -297,10 +314,8 @@ function paginate(?array $result = null): string
     if (!$result || ($result['pages'] ?? 1) <= 1) {
         return '';
     }
-    $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-    $path = preg_replace('#/page/\d+/?$#', '', rtrim($path, '/'));
     $qs = isset($_GET['s']) ? '?s=' . rawurlencode((string)$_GET['s']) : '';
-    $link = static fn(int $n) => ($n === 1 ? ($path ?: '/') . ($path ? '/' : '') : $path . '/page/' . $n . '/') . $qs;
+    $link = static fn(int $n) => page_url($n) . $qs;
     $out = '<nav class="pagination" aria-label="Pagination">';
     $cur = $result['page'];
     if ($cur > 1) {

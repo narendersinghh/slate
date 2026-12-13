@@ -593,6 +593,23 @@ label.check { display: flex; gap: 8px; align-items: center; font-size: 13.5px; c
 .ed-foot { display: flex; justify-content: space-between; padding: 8px 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 
 /* SEO */
+/* SEO variables: click to insert into the field above */
+.seo-vars { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 7px; }
+.seo-vars-label { font-size: 11.5px; color: var(--muted); margin-right: 2px; }
+.seo-var { padding: 2px 9px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text-2); font: 500 12px var(--font); cursor: pointer; line-height: 20px; }
+.seo-var:hover, .seo-var:focus-visible { border-color: var(--o-500); color: var(--text); }
+.seo-panel .help code, .seo-tpl code { font-size: 11.5px; background: var(--surface-3); padding: 1px 6px; border-radius: 6px; }
+/* SEO › Content types: one block per type or taxonomy */
+.seo-tpl-list { display: grid; gap: 12px; margin-bottom: 26px; }
+.seo-tpl { display: grid; grid-template-columns: minmax(150px, 190px) minmax(0, 1fr) minmax(150px, 190px); gap: 18px; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.seo-tpl-name strong { display: block; font-size: 14px; }
+.seo-tpl-name code { font-size: 11.5px; color: var(--muted); }
+.seo-tpl-main { display: grid; gap: 12px; min-width: 0; }
+.seo-tpl-main label, .seo-tpl-side label { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 4px; }
+.seo-tpl-preview { margin-top: 6px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.seo-tpl-preview b { color: var(--text); font-weight: 600; }
+.seo-tpl-side { display: grid; gap: 10px; align-content: start; }
+@media (max-width: 900px) { .seo-tpl { grid-template-columns: 1fr; gap: 12px; } }
 .serp { border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 18px; background: var(--surface-2); font-family: Arial, sans-serif; }
 .serp-site { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text); }
 .serp-site > span:last-child { display: flex; flex-direction: column; line-height: 1.3; }

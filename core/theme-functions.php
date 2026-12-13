@@ -62,6 +62,29 @@ function can_frontend_edit(): bool
     return Auth::can('frontend_edit') && Auth::can('edit_posts') && !\Slate\PageEditor::context();
 }
 
+/**
+ * The site logo (Settings › Site identity › Logo) as an <img>, at the logo height set for the header or the footer.
+ * Empty when no logo is set.
+ */
+function site_logo(string $where = 'header', array $attrs = []): string
+{
+    $id = (int)Options::get('site_logo', 0);
+    if (!$id) {
+        return '';
+    }
+    $h = $where === 'footer' ? (int)Options::get('logo_height_footer', 64) : (int)Options::get('logo_height', 48);
+    $h = max(16, min(320, $h ?: 48));
+    return image($id, $attrs + ['class' => 'site-logo site-logo-' . ($where === 'footer' ? 'footer' : 'header'), 'alt' => site_name(),
+        'loading' => $where === 'footer' ? 'lazy' : 'eager', 'sizes' => null, 'srcset' => null, 'style' => 'height:' . $h . 'px;width:auto;max-width:none;display:block']);
+}
+
+/** Settings › Appearance › Custom CSS, made safe to print inside <style> (no tags). */
+function custom_css(): string
+{
+    $css = trim((string)Options::get('custom_css', ''));
+    return $css === '' ? '' : str_replace('<', '', $css);
+}
+
 /** Everything that belongs in <head>: SEO meta, schema, analytics, custom code. */
 function slate_head(): void
 {
@@ -77,6 +100,9 @@ function slate_head(): void
         echo '<link rel="stylesheet" href="' . e(asset_url('admin/assets/frontend-edit.css')) . '">' . "\n";
     }
     \Slate\Hooks::action('head');
+    if (($css = custom_css()) !== '') {
+        echo '<style id="slate-custom-css">', $css, "</style>\n"; // last, so it can adjust imported and theme styles
+    }
 }
 
 function slate_body_open(): void

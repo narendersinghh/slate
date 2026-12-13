@@ -29,6 +29,9 @@ final class Settings
                     ['key' => 'site_title', 'type' => 'text', 'label' => 'Site title', 'default' => 'My Slate Site'],
                     ['key' => 'tagline', 'type' => 'text', 'label' => 'Tagline', 'default' => 'Just another Slate website'],
                     ['key' => 'site_logo', 'type' => 'media', 'label' => 'Logo', 'default' => null],
+                    ['key' => 'logo_height', 'type' => 'number', 'label' => 'Logo height in the header (px)', 'default' => 48, 'min' => 16, 'max' => 240,
+                        'help' => 'The width follows the image. Imported (Site Mirror) headers show the logo in place of the old site name.'],
+                    ['key' => 'logo_height_footer', 'type' => 'number', 'label' => 'Logo height in the footer (px)', 'default' => 64, 'min' => 16, 'max' => 320],
                     ['key' => 'site_icon', 'type' => 'media', 'label' => 'Site icon (favicon)', 'help' => 'Square image, at least 512×512px.', 'default' => null],
                     ['key' => 'admin_email', 'type' => 'email', 'label' => 'Administration email', 'default' => ''],
                 ]],
@@ -93,6 +96,9 @@ final class Settings
             'appearance' => ['label' => 'Appearance', 'icon' => 'palette', 'description' => 'Colours, fonts, variables and classes of your website, its menus and theme.', 'sections' => [
                 'styles' => ['label' => 'Styles', 'render' => 'design-system'],
                 'menus' => ['label' => 'Menus', 'render' => 'menus'],
+                'css' => ['label' => 'Custom CSS', 'intro' => 'CSS for this website only, printed after every other style so it can adjust imported or theme styles. No HTML or scripts: use Integrations › Custom code for those.', 'fields' => [
+                    ['key' => 'custom_css', 'type' => 'code', 'label' => 'CSS', 'default' => '', 'rows' => 14, 'placeholder' => '.site-header { border-bottom: 1px solid #eee; }'],
+                ]],
                 'theme' => ['label' => 'Theme', 'fields' => [
                     ['key' => 'theme', 'type' => 'select', 'label' => 'Active theme', 'default' => 'default', 'options' => 'themes'],
                     ['key' => 'admin_bar_frontend', 'type' => 'toggle', 'label' => 'Show admin bar on the website when logged in', 'default' => true],

@@ -50,7 +50,7 @@ else:
   </section>
   <?php endif; ?>
   <?php if ($term): ?>
-  <section class="card"><div class="card-pad"><?php $seo = $t['seo']; $kind = 'term'; $previewUrl = Terms::link($term, true); $previewTitle = $term['name'] . ' – ' . site_name(); require __DIR__ . '/partials/seo-panel.php'; ?></div></section>
+  <?php $seo = $t['seo']; $kind = 'term'; $seoObject = $term; $previewUrl = Terms::link($term, true); $previewTitle = $term['name']; require __DIR__ . '/partials/seo-panel.php'; ?>
   <?php endif; ?>
   <div class="save-bar">
     <?php if ($term): ?>

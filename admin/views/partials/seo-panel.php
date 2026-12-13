@@ -12,14 +12,40 @@ use Slate\Seo;
 $seo += ['title' => '', 'description' => '', 'focus_keyword' => '', 'canonical' => '', 'robots_index' => 'default', 'nofollow' => false,
     'og_title' => '', 'og_description' => '', 'og_image' => null, 'schema_type' => '', 'schema_custom' => ''];
 $ogm = $seo['og_image'] ? Media::find((int)$seo['og_image']) : null;
+$seoObject ??= ($kind === 'post' ? ($post ?? null) : null);
+// What the page uses while the fields are empty, and the variables it can use (core ones plus those modules add).
+if ($kind === 'term' && $seoObject) {
+    $seoDef = Seo::termDefaults($seoObject);
+    $titleTemplate = $seoDef['title_template'];
+    $descTemplate = $seoDef['description_template'];
+    $descAuto = $seoDef['description_auto'];
+} else {
+    $titleTemplate = $seoObject && !empty($seoObject['type']) ? (Seo::typeDefaults($seoObject['type'])['title_template'] ?: (string)\Slate\Options::get('seo_title_template'))
+        : (string)\Slate\Options::get('seo_title_template');
+    $descTemplate = '';
+    $descAuto = '';
+}
+$seoVars = Seo::variables($kind, $seoObject);
+$varExamples = array_map(static fn($v) => (string)($v[1] ?? ''), $seoVars);
+// Extra tabs from modules: [key => ['label' => 'Countries', 'render' => fn(): string]].
+$seoTabs = (array)\Slate\Hooks::filter('seo_panel_tabs', [], $kind, $seoObject);
+$varChips = static function (string $for) use ($seoVars): string {
+    $h = '<div class="seo-vars" data-seo-vars-for="' . e($for) . '"><span class="seo-vars-label">Insert</span>';
+    foreach ($seoVars as $tok => [$label, $ex]) {
+        $h .= '<button type="button" class="seo-var" data-seo-var="' . e($tok) . '" title="' . e($label . ($ex !== '' ? ': ' . $ex : '')) . '">' . e($label) . '</button>';
+    }
+    return $h . '</div>';
+};
 ?>
-<section class="card seo-panel" data-seo-panel>
+<section class="card seo-panel" data-seo-panel data-seo-kind="<?= e($kind) ?>" data-seo-sep="<?= e((string)\Slate\Options::get('seo_separator', '-')) ?>"
+  data-seo-vars="<?= e(json_encode($varExamples, JSON_UNESCAPED_UNICODE)) ?>" data-seo-desc-template="<?= e($descTemplate) ?>" data-seo-desc-auto="<?= e($descAuto) ?>">
   <div class="card-head">
     <h2><?= icon('search', 16) ?> SEO</h2>
     <div class="tabs-pill tabs-sm" data-tabs>
       <button type="button" class="active" data-tab="seo-general">General</button>
       <button type="button" data-tab="seo-social">Social</button>
       <button type="button" data-tab="seo-advanced">Advanced</button>
+      <?php foreach ($seoTabs as $key => $tab): ?><button type="button" data-tab="seo-x-<?= e((string)$key) ?>"><?= e((string)($tab['label'] ?? $key)) ?></button><?php endforeach; ?>
     </div>
   </div>
   <div class="card-pad">
@@ -30,13 +56,16 @@ $ogm = $seo['og_image'] ? Media::find((int)$seo['og_image']) : null;
         <div class="serp-desc" data-serp-desc></div>
       </div>
       <div class="field">
-        <label>Meta title <span class="counter" data-counter-for="seo_title" data-max="60"></span></label>
-        <input class="input" name="seo[title]" id="seo_title" value="<?= e($seo['title']) ?>" placeholder="<?= e($previewTitle) ?>" data-template="<?= e((string)\Slate\Options::get('seo_title_template')) ?>">
-        <small class="help">Variables: %title% %site% %sep% %tagline%. Leave empty to use the default template.</small>
+        <label for="seo_title">Meta title <span class="counter" data-counter-for="seo_title" data-max="60"></span></label>
+        <input class="input" name="seo[title]" id="seo_title" value="<?= e($seo['title']) ?>" placeholder="<?= e($previewTitle) ?>" data-template="<?= e($titleTemplate) ?>">
+        <?= $varChips('seo_title') ?>
+        <small class="help">Empty uses the default template: <code><?= e($titleTemplate) ?></code></small>
       </div>
       <div class="field">
-        <label>Meta description <span class="counter" data-counter-for="seo_description" data-max="160"></span></label>
-        <textarea class="input" name="seo[description]" id="seo_description" rows="3" placeholder="Auto-generated from the excerpt/content if empty."><?= e($seo['description']) ?></textarea>
+        <label for="seo_description">Meta description <span class="counter" data-counter-for="seo_description" data-max="160"></span></label>
+        <textarea class="input" name="seo[description]" id="seo_description" rows="3" placeholder="<?= e($kind === 'term' ? ($descTemplate !== '' ? 'Empty uses the description template' : ($descAuto !== '' ? 'Empty uses the description above' : 'Add a description so this page has a summary in search results')) : 'Empty uses the excerpt or the start of the content') ?>"><?= e($seo['description']) ?></textarea>
+        <?= $varChips('seo_description') ?>
+        <?php if ($kind === 'term' && $descTemplate !== ''): ?><small class="help">Empty uses the template: <code><?= e($descTemplate) ?></code></small><?php endif; ?>
       </div>
       <?php if ($kind === 'post'): ?>
       <div class="field">
@@ -110,5 +139,8 @@ $ogm = $seo['og_image'] ? Media::find((int)$seo['og_image']) : null;
       <?php endif; ?>
       <?php endif; ?>
     </div>
+    <?php foreach ($seoTabs as $key => $tab): ?>
+    <div data-tab-panel="seo-x-<?= e((string)$key) ?>" hidden><?= is_callable($tab['render'] ?? null) ? (string)($tab['render'])() : '' ?></div>
+    <?php endforeach; ?>
   </div>
 </section>

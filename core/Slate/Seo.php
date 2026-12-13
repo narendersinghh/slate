@@ -57,6 +57,7 @@ final class Seo
     {
         return [
             'title_template' => trim(strip_tags((string)($d['title_template'] ?? ''))),
+            'description_template' => trim(preg_replace('/\s+/u', ' ', strip_tags((string)($d['description_template'] ?? '')))),
             'robots' => ($d['robots'] ?? 'index') === 'noindex' ? 'noindex' : 'index',
             'schema' => array_key_exists($d['schema'] ?? '', self::SCHEMA_TYPES) ? $d['schema'] : 'WebPage',
             'sitemap' => !empty($d['sitemap']),
@@ -77,7 +78,7 @@ final class Seo
         foreach ($taxonomies as $slug => $d) {
             if (ContentModel::taxonomy((string)$slug)) {
                 $c = self::cleanTypeSettings((array)$d);
-                $taxes[$slug] = ['title_template' => $c['title_template'], 'robots' => $c['robots'], 'sitemap' => $c['sitemap']];
+                $taxes[$slug] = ['title_template' => $c['title_template'], 'description_template' => $c['description_template'], 'robots' => $c['robots'], 'sitemap' => $c['sitemap']];
             }
         }
         Options::set('seo_taxonomies', $taxes);
@@ -112,7 +113,33 @@ final class Seo
     public static function taxDefaults(string $tax): array
     {
         $all = Options::get('seo_taxonomies') ?: [];
-        return ($all[$tax] ?? []) + ['title_template' => '', 'robots' => $tax === 'tag' ? 'noindex' : 'index', 'sitemap' => $tax !== 'tag'];
+        return ($all[$tax] ?? []) + ['title_template' => '', 'description_template' => '', 'robots' => $tax === 'tag' ? 'noindex' : 'index', 'sitemap' => $tax !== 'tag'];
+    }
+
+    /**
+     * Template variables offered in SEO panels and SEO settings: token => [label, example]. $kind 'post' or 'term', $object the item
+     * being edited (or null), $sub its post type or taxonomy. Modules add their own with the seo_variables filter (and fill them
+     * in on the page with the seo_title / seo_description filters).
+     */
+    public static function variables(string $kind, ?array $object = null, string $sub = ''): array
+    {
+        $title = (string)($object['title'] ?? $object['name'] ?? ($kind === 'term' ? 'Term name' : 'Page title'));
+        $v = ['%title%' => ['Title', $title], '%site%' => ['Site name', (string)Options::get('site_title')], '%sep%' => ['Separator', (string)Options::get('seo_separator', '-')],
+            '%tagline%' => ['Tagline', (string)Options::get('tagline')], '%year%' => ['Year', date('Y')]];
+        if ($kind === 'term') {
+            $v['%term%'] = ['Term name', $title];
+        }
+        $sub = $sub !== '' ? $sub : (string)($object['taxonomy'] ?? $object['type'] ?? '');
+        return (array)Hooks::filter('seo_variables', $v, $kind, $object, $sub);
+    }
+
+    /** What a term page shows when its own SEO fields are empty: the taxonomy templates, or the term description. */
+    public static function termDefaults(array $term): array
+    {
+        $d = self::taxDefaults((string)$term['taxonomy']);
+        return ['title_template' => $d['title_template'] ?: (string)Options::get('seo_title_template', '%title% %sep% %site%'),
+            'description_template' => (string)$d['description_template'],
+            'description_auto' => str_limit(self::stripCodes((string)($term['description'] ?? '')), 158)];
     }
 
     public static function vars(string $template, array $extra = []): string
@@ -175,7 +202,10 @@ final class Seo
             'single' => ($c['post']['seo']['description'] ?? '') ?: (self::isFrontPage($c['post']) && Options::get('seo_home_description')
                 ? (string)Options::get('seo_home_description')
                 : ($auto ? self::excerpt($c['post'], 158) : '')),
-            'term' => ($c['term']['seo']['description'] ?? '') ?: ($auto ? str_limit(self::stripCodes((string)$c['term']['description']), 158) : ''),
+            'term' => ($c['term']['seo']['description'] ?? '')
+                ?: (self::taxDefaults($c['term']['taxonomy'])['description_template'] !== ''
+                    ? strtr(self::taxDefaults($c['term']['taxonomy'])['description_template'], ['%title%' => $c['term']['name'], '%term%' => $c['term']['name']])
+                    : ($auto ? str_limit(self::stripCodes((string)$c['term']['description']), 158) : '')),
             default => '',
         };
         return Hooks::filter('seo_description', self::vars($d), $c);

@@ -99,6 +99,7 @@ final class Terms
         }
         unset(self::$byTax[$taxonomy]);
         PageCache::clear();
+        Hooks::action('term_saved', (int)$id, $taxonomy, $data);
         return (int)$id;
     }
 

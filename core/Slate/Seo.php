@@ -57,6 +57,7 @@ final class Seo
     {
         return [
             'title_template' => trim(strip_tags((string)($d['title_template'] ?? ''))),
+            'description_template' => trim(preg_replace('/\s+/u', ' ', strip_tags((string)($d['description_template'] ?? '')))),
             'robots' => ($d['robots'] ?? 'index') === 'noindex' ? 'noindex' : 'index',
             'schema' => array_key_exists($d['schema'] ?? '', self::SCHEMA_TYPES) ? $d['schema'] : 'WebPage',
             'sitemap' => !empty($d['sitemap']),
@@ -77,7 +78,7 @@ final class Seo
         foreach ($taxonomies as $slug => $d) {
             if (ContentModel::taxonomy((string)$slug)) {
                 $c = self::cleanTypeSettings((array)$d);
-                $taxes[$slug] = ['title_template' => $c['title_template'], 'robots' => $c['robots'], 'sitemap' => $c['sitemap']];
+                $taxes[$slug] = ['title_template' => $c['title_template'], 'description_template' => $c['description_template'], 'robots' => $c['robots'], 'sitemap' => $c['sitemap']];
             }
         }
         Options::set('seo_taxonomies', $taxes);
@@ -112,7 +113,7 @@ final class Seo
     public static function taxDefaults(string $tax): array
     {
         $all = Options::get('seo_taxonomies') ?: [];
-        return ($all[$tax] ?? []) + ['title_template' => '', 'robots' => $tax === 'tag' ? 'noindex' : 'index', 'sitemap' => $tax !== 'tag'];
+        return ($all[$tax] ?? []) + ['title_template' => '', 'description_template' => '', 'robots' => $tax === 'tag' ? 'noindex' : 'index', 'sitemap' => $tax !== 'tag'];
     }
 
     public static function vars(string $template, array $extra = []): string
@@ -175,7 +176,10 @@ final class Seo
             'single' => ($c['post']['seo']['description'] ?? '') ?: (self::isFrontPage($c['post']) && Options::get('seo_home_description')
                 ? (string)Options::get('seo_home_description')
                 : ($auto ? self::excerpt($c['post'], 158) : '')),
-            'term' => ($c['term']['seo']['description'] ?? '') ?: ($auto ? str_limit(self::stripCodes((string)$c['term']['description']), 158) : ''),
+            'term' => ($c['term']['seo']['description'] ?? '')
+                ?: (self::taxDefaults($c['term']['taxonomy'])['description_template'] !== ''
+                    ? strtr(self::taxDefaults($c['term']['taxonomy'])['description_template'], ['%title%' => $c['term']['name'], '%term%' => $c['term']['name']])
+                    : ($auto ? str_limit(self::stripCodes((string)$c['term']['description']), 158) : '')),
             default => '',
         };
         return Hooks::filter('seo_description', self::vars($d), $c);

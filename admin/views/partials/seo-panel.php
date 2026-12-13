@@ -26,7 +26,7 @@ if ($kind === 'term' && $seoObject) {
     $descAuto = '';
 }
 $seoVars = Seo::variables($kind, $seoObject);
-$varExamples = array_map(static fn($v) => (string)($v[1] ?? ''), $seoVars);
+$varExamples = Seo::previewMap($seoVars);
 // Extra tabs from modules: [key => ['label' => 'Countries', 'render' => fn(): string]].
 $seoTabs = (array)\Slate\Hooks::filter('seo_panel_tabs', [], $kind, $seoObject);
 $varChips = static function (string $for) use ($seoVars): string {

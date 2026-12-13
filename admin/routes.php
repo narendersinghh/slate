@@ -1988,7 +1988,11 @@ function admin_save_user(bool $profile): void
 
 function admin_save_seo_types(): void
 {
-    \Slate\Seo::saveTypeSettings((array)input('seo_types', []), (array)input('seo_taxonomies', []));
+    $types = (array)input('seo_types', []);
+    $taxonomies = (array)input('seo_taxonomies', []);
+    \Slate\Seo::saveTypeSettings($types, $taxonomies);
+    // Modules that add fields to this screen (seo_type_settings_extra) save them here, from $_POST.
+    \Slate\Hooks::action('seo_types_saved', $types, $taxonomies);
 }
 
 function admin_save_redirects(): void

@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Bulk reads for AI tools:** `get_content` takes `ids` (up to 100 items in one request) and `parts` (only fields, only SEO…),
+  so bulk work over thousands of items needs a few dozen requests instead of thousands.
+- AI request limit raised from 120 to 240 per minute per key (still adjustable with the `mcp_rate_limit` filter).
 - Design system colour utilities are `.text-{colour}` / `.bg-{colour}` only; the WordPress-style aliases
   `.has-{colour}-color` / `.has-{colour}-background-color` are no longer printed on every page.
 

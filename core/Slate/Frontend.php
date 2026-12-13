@@ -6,6 +6,9 @@ namespace Slate;
 /** Resolves public URLs to content and renders them through the active theme. */
 final class Frontend
 {
+    /** Page number of the current listing (/blog/page/3/ → 3); read it with current_page(). */
+    public static int $page = 1;
+
     /** The query behind the current archive / term / search list (see output()). */
     private static ?array $listQuery = null;
     /** Globals available to templates. */
@@ -38,11 +41,13 @@ final class Frontend
             }
         }
         self::$resolving = true;
+        self::cleanPageRedirect($path);
         $page = 1;
         if (preg_match('#^(.*?)/page/(\d+)$#', $path, $m)) {
             $path = $m[1] ?: '/';
             $page = max(1, (int)$m[2]);
         }
+        self::$page = $page;
 
         // Virtual files.
         if ($path === '/robots.txt') {
@@ -299,6 +304,32 @@ final class Frontend
         ob_start();
         Theme::wrap($html);
         self::finish((string)ob_get_clean());
+    }
+
+    /**
+     * One address per listing page: /blog/, /blog/page/2/ … (page_url()). Other spellings answer with a permanent redirect:
+     * /blog/page/1/ (the first page) and ?e-page-<id>=N, the pagination of page-builder loops on imported sites.
+     */
+    private static function cleanPageRedirect(string $path): void
+    {
+        if (!in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+            return;
+        }
+        $q = $_GET;
+        $n = null;
+        foreach (array_keys($q) as $k) {
+            if (preg_match('/^e-page-[a-z0-9]+$/', (string)$k)) {
+                $n = max(1, (int)$q[$k]);
+                unset($q[$k]);
+            }
+        }
+        if (preg_match('#^(.*?)/page/1$#', $path, $m)) {
+            [$path, $n] = [$m[1] ?: '/', 1];
+        } elseif ($n === null) {
+            return;
+        }
+        $path = (string)preg_replace('#/page/\d+$#', '', $path);
+        redirect(page_url($n, $path) . ($q ? '?' . http_build_query($q) : ''), 301);
     }
 
     private static function output(string $kind, array $vars, array $candidates = []): void

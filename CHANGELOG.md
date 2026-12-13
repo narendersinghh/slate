@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+- **SEO › Content types, redesigned.** A short explainer shows where a page's title comes from (the page's own SEO, then
+  this screen, then the site default). Each content type and taxonomy is one row with its title preview and indexing
+  state; open it to edit the templates next to a search-result preview, with character counts. Variable buttons insert
+  into the field you selected. The sitemap switch no longer overlaps its label.
+- Previews in the SEO panel and settings fill in `%sitename%`, `%sitedesc%` and `%page%` too.
+- **Module extension points:** `seo_type_settings_extra` (add a section inside a row of SEO › Content types) and the
+  `seo_types_saved` action (save it). Module fields marked `data-seo-insert` receive the variable buttons.
+- Custom CSS can be read and changed by connected AI apps (`custom_css` in `get_settings` / `update_settings`), as announced in 0.20.0.
+
 ## 0.20.0: logo sizes, editable imported header and footer, Custom CSS, clearer SEO screens with module extension points
 - **Logo size, and the logo in imported designs.** Settings › Site identity has *Logo height in the header* and *Logo
   height in the footer* (px; the width follows the image). Site Mirror (imported) headers and footers now show

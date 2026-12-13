@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- **Bulk reads for AI tools:** `get_content` takes `ids` (up to 100 items in one request) and `parts` (only fields, only SEO…),
+  so bulk work over thousands of items needs a few dozen requests instead of thousands.
+- AI request limit raised from 120 to 240 per minute per key (still adjustable with the `mcp_rate_limit` filter).
+- Design system colour utilities are `.text-{colour}` / `.bg-{colour}` only; the WordPress-style aliases
+  `.has-{colour}-color` / `.has-{colour}-background-color` are no longer printed on every page.
+
 ## 0.28.0: Site Mirror head editing
 - **Site Mirror head, foot and body classes are editable** with the AI tools `get_site_parts` / `edit_site_part`
   (parts `head`, `foot`, `body_class`; `remove` drops head or foot items by id), with the same 20 versions and undo as the header and footer.

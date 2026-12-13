@@ -26,7 +26,7 @@ final class Mcp
 {
     /** Newest first. The client's version is used when it is listed here, otherwise the newest. */
     public const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-    private const RATE_PER_MINUTE = 120;
+    private const RATE_PER_MINUTE = 240;
     private const MAX_BODY = 12 * 1024 * 1024;
     private const MAX_HTML = 1024 * 1024;
 
@@ -360,9 +360,14 @@ final class Mcp
                     'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'description' => 'Default 20.'],
                     'page' => ['type' => 'integer', 'minimum' => 1],
                 ]]],
-            'get_content' => ['title' => 'Get content item', 'annotations' => $ro,
-                'description' => 'Everything about one item: title, slug, status, content HTML, excerpt, custom fields, terms, SEO, URL, its visual design (if any) and revision count.',
-                'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['id'], 'properties' => ['id' => $id]]],
+            'get_content' => ['title' => 'Get content items', 'annotations' => $ro,
+                'description' => 'Everything about one item (id): title, slug, status, content HTML, excerpt, custom fields, terms, SEO, URL, its visual design (if any) and revision count. '
+                    . 'For many items at once send ids (up to 100) instead: one request returns items[] and missing[] (ids not found or not readable), which keeps bulk work '
+                    . 'within the request limit. parts limits what each item carries (summary always), e.g. ["fields"] or ["content","seo"], for smaller answers.',
+                'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'properties' => ['id' => $id,
+                    'ids' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => ['type' => 'integer', 'minimum' => 1], 'description' => 'Several item ids (instead of id).'],
+                    'parts' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['content', 'excerpt', 'fields', 'terms', 'seo', 'design', 'media', 'revisions']],
+                        'description' => 'Only these parts (default: all).']]]],
             'create_content' => ['title' => 'Create content', 'annotations' => $rw, 'write' => true,
                 'description' => 'Create a new item (post, page or any custom type). It is saved as a DRAFT unless publish is true and the user may publish. For a designed landing page use write_page instead.',
                 'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['type', 'title'], 'properties' => [
@@ -681,7 +686,8 @@ final class Mcp
             'parent_id' => $p['parent_id'] ? (int)$p['parent_id'] : null, 'designed_page' => HtmlPages::active($p)];
     }
 
-    public static function full(array $p): array
+    /** One item for the AI tools; $parts limits the heavy parts (null: all). */
+    public static function full(array $p, ?array $parts = null): array
     {
         $terms = [];
         foreach (Terms::forPosts([(int)$p['id']])[(int)$p['id']] ?? [] as $tax => $list) {
@@ -708,6 +714,20 @@ final class Mcp
         ];
         if ($p['status'] !== 'publish') {
             $out['preview_url'] = Posts::permalink($p, true) . '?preview=' . (int)$p['id'];
+        }
+        if ($parts !== null) {
+            $keep = ['content' => ['content'], 'excerpt' => ['excerpt'], 'fields' => ['fields'], 'terms' => ['terms'], 'seo' => ['seo'],
+                'media' => ['featured_media'], 'revisions' => ['revisions']];
+            foreach ($keep as $part => $keys) {
+                if (!in_array($part, $parts, true)) {
+                    foreach ($keys as $k) {
+                        unset($out[$k]);
+                    }
+                }
+            }
+            if (!in_array('design', $parts, true)) {
+                $b = null;
+            }
         }
         if ($b) {
             $out['design'] = ['source' => $b['source'] ?? 'import', 'head' => (string)($b['head'] ?? ''), 'body' => (string)($b['body'] ?? ''),
@@ -837,7 +857,25 @@ final class Mcp
 
     public static function toolGetContent(array $a): array
     {
-        return self::full(self::findPost((int)$a['id'], false));
+        $parts = isset($a['parts']) ? array_map('strval', (array)$a['parts']) : null;
+        if (empty($a['ids'])) {
+            if (empty($a['id'])) {
+                throw new ToolError('Send id (one item) or ids (up to 100 items).');
+            }
+            return self::full(self::findPost((int)$a['id'], false), $parts);
+        }
+        $ids = array_values(array_unique(array_map('intval', array_slice((array)$a['ids'], 0, 100))));
+        Posts::prime($ids);
+        $items = [];
+        $missing = [];
+        foreach ($ids as $id) {
+            try {
+                $items[] = self::full(self::findPost($id, false), $parts);
+            } catch (ToolError) {
+                $missing[] = $id;
+            }
+        }
+        return ['items' => $items, 'missing' => $missing];
     }
 
     /** A publish_at value (site timezone unless it carries an offset) as a UTC database date-time. */

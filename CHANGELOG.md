@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.22.0: module pages can use templates
 - **Module pages can use templates.** A module can register its own special page (filter `template_special_pages`); it
   appears under Templates › Special pages and in `list_templates` (`special_pages`), and a template for it receives the
   module's values as `{{data.key}}`, `{{#each data.list}}` and `{{#if data.key}}`.

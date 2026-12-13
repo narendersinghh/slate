@@ -1550,7 +1550,7 @@ final class McpSite
             return false;
         }
         $type = (string)($f['type'] ?? 'text');
-        return !in_array($type, ['secret', 'info', 'heading'], true) && ($type !== 'code' || $key === 'seo_robots_txt');
+        return !in_array($type, ['secret', 'info', 'heading'], true) && ($type !== 'code' || in_array($key, ['seo_robots_txt', 'custom_css'], true));
     }
 
     /** Exposed fields: key => [tab, section, field]. */

@@ -115,6 +115,8 @@ Hooks::add('module_updated_my-shop', fn(string $from, string $to) => null);
 | `seo_title`, `seo_description`, `seo_robots`, `seo_head`, `seo_schema`, `seo_schema_node` | filter | SEO output |
 | `seo_variables` | filter | `[token => [label, example]]`, `$kind` ('post'/'term'), `$object`, `$sub` (type or taxonomy): extra template variables, offered as insert buttons and filled in the previews; fill them on the page with `seo_title` / `seo_description` |
 | `seo_panel_tabs` | filter | `[key => ['label' => …, 'render' => fn(): string]]`, `$kind`, `$object`: extra tabs in the SEO panel of posts and terms; their inputs are posted with the form |
+| `seo_type_settings_extra` | filter | `''`, `$kind` (post/term), `$slug`, `$definition`: HTML added inside that type's row in SEO › Content types (inputs are posted with the screen; mark text fields `data-seo-insert` to receive the variable buttons) |
+| `seo_types_saved` | action | `$types`, `$taxonomies`: after SEO › Content types is saved; read your own fields from `$_POST` |
 | `term_saved` | action | `$id`, `$taxonomy`, `$data`: after a term is created or changed (dashboard and MCP) |
 | `template_tag`, `template_lookup`, `template_block` | filter | add `{{tags}}`, conditions and `{{#blocks}}` to Templates |
 | `template_block_args` | filter | `($schema, $name, $args)`: describe a `{{#block}}`'s settings so team members can change them on the page (List settings); return `['label' => …, 'args' => ['key' => ['label' => …, 'type' => select\|number\|toggle\|text\|date\|taxonomy\|post_type\|terms, 'options' => [value => label], 'taxonomy_arg' => 'taxonomy']]]` |

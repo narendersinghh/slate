@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.25.0: privacy page, term counts, update backups
 - **Privacy policy page.** Settings › General › Homepage & reading › "Privacy policy page". Templates link to it with
   `{{site.privacy_url}}` and modules with `privacy_url()`; it is chosen by page, so the link follows a new address.
 - **Fix: term counts.** A category's or term's number of items now updates when a post is published, scheduled, published

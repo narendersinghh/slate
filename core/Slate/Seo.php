@@ -397,6 +397,35 @@ final class Seo
     }
 
     /** Everything printed in <head>. */
+    /**
+     * hreflang alternates (code => absolute URL) for indexable pages: the page in the site language and x-default, both
+     * pointing at its canonical address. Modules add regional versions of the same page with the filter "seo_hreflang"
+     * (for example en-IN and en-US versions); an empty array prints nothing.
+     */
+    public static function hreflang(): array
+    {
+        if (!Options::get('seo_hreflang', true) || str_contains(self::robots(), 'noindex') || !($canonical = self::canonical())) {
+            return [];
+        }
+        $lang = strtolower(trim((string)Options::get('language', 'en'))) ?: 'en';
+        $lang = preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/', $lang) ? $lang : 'en';
+        $list = (array)Hooks::filter('seo_hreflang', [$lang => $canonical, 'x-default' => $canonical], self::$ctx);
+        $out = [];
+        foreach ($list as $code => $href) {
+            $code = (string)$code;
+            if (($code === 'x-default' || preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i', $code)) && preg_match('#^https?://#', (string)$href)) {
+                $out[$code] = (string)$href;
+            }
+        }
+        // x-default last, as search engines list it
+        if (isset($out['x-default'])) {
+            $x = $out['x-default'];
+            unset($out['x-default']);
+            $out['x-default'] = $x;
+        }
+        return count($out) > 1 ? $out : [];
+    }
+
     public static function head(): string
     {
         $h = [];
@@ -409,6 +438,9 @@ final class Seo
         $h[] = '<meta name="robots" content="' . e(self::robots()) . '">';
         if (Options::get('seo_canonical', true) && ($canonical = self::canonical())) {
             $h[] = '<link rel="canonical" href="' . e($canonical) . '">';
+        }
+        foreach (self::hreflang() as $code => $href) {
+            $h[] = '<link rel="alternate" hreflang="' . e($code) . '" href="' . e($href) . '">';
         }
         foreach (['gsc_verification' => 'google-site-verification', 'bing_verification' => 'msvalidate.01',
                      'yandex_verification' => 'yandex-verification', 'pinterest_verification' => 'p:domain_verify'] as $opt => $name) {

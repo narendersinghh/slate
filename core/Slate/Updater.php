@@ -17,7 +17,7 @@ namespace Slate;
 final class Updater
 {
     /** Paths replaced during an update. */
-    public const CORE_PATHS = ['core', 'admin', 'bin', 'docs', 'themes/default', 'themes/wp-mirror', 'index.php', 'config.sample.php', 'README.md', 'CHANGELOG.md', 'nginx.conf.example'];
+    public const CORE_PATHS = ['core', 'admin', 'bin', 'docs', 'themes/default', 'themes/mirror', 'index.php', 'config.sample.php', 'README.md', 'CHANGELOG.md', 'nginx.conf.example'];
     public const CHECK_EVERY = 21600;
 
     private static function headers(): array

@@ -322,6 +322,13 @@ final class Posts
             }
         }
         PageCache::purgeContent(self::find((int)$id), $oldPath ? [$oldPath] : []);
+        if ($existing && ($existing['status'] ?? '') === 'publish' && $row['status'] === 'publish' && $oldPath
+            && ($newPath = parse_url(self::permalink(self::find((int)$id), true), PHP_URL_PATH)) && $newPath !== $oldPath) {
+            LinkKeeper::moved($oldPath, $newPath);
+        }
+        if ($row['status'] === 'publish') {
+            LinkKeeper::claim(self::permalink(self::find((int)$id), true));
+        }
         Hooks::action('post_saved', $id, $row, (bool)$existing);
         if (($existing['status'] ?? null) !== $row['status']) {
             Hooks::action('post_status_changed', (int)$id, $existing['status'] ?? null, $row['status']);

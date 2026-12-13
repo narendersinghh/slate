@@ -1,8 +1,13 @@
 # Changelog
 
+## Unreleased
+- **Module pages can use templates.** A module can register its own special page (filter `template_special_pages`); it
+  appears under Templates › Special pages and in `list_templates` (`special_pages`), and a template for it receives the
+  module's values as `{{data.key}}`, `{{#each data.list}}` and `{{#if data.key}}`.
 
 ## 0.21.1
 - SEO › Content types: the title preview in each row is plain text, not link blue.
+
 ## 0.21.0: simpler SEO › Content types with module extension points
 - **SEO › Content types, redesigned.** A short explainer shows where a page's title comes from (the page's own SEO, then
   this screen, then the site default). Each content type and taxonomy is one row with its title preview and indexing

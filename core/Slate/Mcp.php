@@ -386,7 +386,7 @@ final class Mcp
                     'publish' => ['type' => 'boolean', 'description' => 'Publish as well (only when the user asked for it). Default false.'],
                 ]]],
             'list_templates' => ['title' => 'List templates', 'annotations' => $ro,
-                'description' => 'Site-wide templates (Templates screen): which HTML template renders single items, archives, taxonomy archives, 404 and search, and which are active. Read-only.',
+                'description' => 'Site-wide templates (Templates screen): which HTML template renders single items, archives, taxonomy archives, 404, search and module pages (special_pages), and which are active. Read-only.',
                 'inputSchema' => ['type' => 'object', 'properties' => new \stdClass(), 'additionalProperties' => false]],
             'get_template' => ['title' => 'Get template', 'annotations' => $ro,
                 'description' => 'HTML and CSS of one template (template tags such as {{title}}, {{{content}}}, {{field:name}}, {{#query}}). Read-only.',
@@ -1073,8 +1073,13 @@ final class Mcp
                 'applies_to' => Templates::label($t['kind'], $t['target']), 'active' => !empty($t['enabled']),
                 'inside_theme' => !empty($t['wrap']), 'updated_at' => self::iso($t['updated_at'] ?? null)];
         }
-        return ['items' => $items, 'total' => count($items),
-            'note' => 'Without an active template, items render with the theme. Items with a visual design (write_page) use that design instead of the single template.'];
+        $special = [];
+        foreach (Templates::specialPages() as $k => $d) {
+            $special[] = ['target' => $k, 'label' => $d['label'], 'help' => $d['help']] + (($d['tags'] ?? '') !== '' ? ['tags' => $d['tags']] : []);
+        }
+        return ['items' => $items, 'total' => count($items), 'special_pages' => $special,
+            'note' => 'Without an active template, items render with the theme. Items with a visual design (write_page) use that design instead of the single template. '
+                . 'special_pages lists the targets of kind "special", including pages modules render through a template (their "tags" say which {{data.…}} values they pass).'];
     }
 
     public static function toolGetTemplate(array $a): array

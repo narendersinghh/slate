@@ -6,6 +6,12 @@
   Settings › Logo in place of the old site's name: the first link to the homepage whose text is the site name, or that
   already holds an image, gets the logo, keeps its link and an accessible name. The default theme uses the header
   height too. New theme helper `site_logo('header'|'footer')`.
+- **Clearer SEO panel and SEO › Content types.** The SEO panel shows the template a page falls back to, its preview fills
+  in every variable with an example and uses the site's own separator, and variables are buttons that insert themselves
+  where the cursor is. Term pages no longer show a card inside a card. SEO › Content types lists each type and taxonomy as
+  a block with its templates, a live preview and the indexing options side by side.
+- **SEO extension points for modules.** `seo_variables` (extra template variables, shown in panels and settings),
+  `seo_panel_tabs` (extra tabs in the SEO panel of posts and terms) and the `term_saved` action.
 - **Description template for taxonomies.** SEO › Content types › Taxonomies has a description template next to the title
   template (variables as in titles, plus %title%/%term%), used for term pages that have no description of their own;
   `set_seo_defaults` accepts `description_template`. Modules can add their own variables through the `seo_description` filter.

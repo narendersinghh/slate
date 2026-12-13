@@ -116,6 +116,32 @@ final class Seo
         return ($all[$tax] ?? []) + ['title_template' => '', 'description_template' => '', 'robots' => $tax === 'tag' ? 'noindex' : 'index', 'sitemap' => $tax !== 'tag'];
     }
 
+    /**
+     * Template variables offered in SEO panels and SEO settings: token => [label, example]. $kind 'post' or 'term', $object the item
+     * being edited (or null), $sub its post type or taxonomy. Modules add their own with the seo_variables filter (and fill them
+     * in on the page with the seo_title / seo_description filters).
+     */
+    public static function variables(string $kind, ?array $object = null, string $sub = ''): array
+    {
+        $title = (string)($object['title'] ?? $object['name'] ?? ($kind === 'term' ? 'Term name' : 'Page title'));
+        $v = ['%title%' => ['Title', $title], '%site%' => ['Site name', (string)Options::get('site_title')], '%sep%' => ['Separator', (string)Options::get('seo_separator', '-')],
+            '%tagline%' => ['Tagline', (string)Options::get('tagline')], '%year%' => ['Year', date('Y')]];
+        if ($kind === 'term') {
+            $v['%term%'] = ['Term name', $title];
+        }
+        $sub = $sub !== '' ? $sub : (string)($object['taxonomy'] ?? $object['type'] ?? '');
+        return (array)Hooks::filter('seo_variables', $v, $kind, $object, $sub);
+    }
+
+    /** What a term page shows when its own SEO fields are empty: the taxonomy templates, or the term description. */
+    public static function termDefaults(array $term): array
+    {
+        $d = self::taxDefaults((string)$term['taxonomy']);
+        return ['title_template' => $d['title_template'] ?: (string)Options::get('seo_title_template', '%title% %sep% %site%'),
+            'description_template' => (string)$d['description_template'],
+            'description_auto' => str_limit(self::stripCodes((string)($term['description'] ?? '')), 158)];
+    }
+
     public static function vars(string $template, array $extra = []): string
     {
         // Aliases used by imported SEO templates (e.g. %term%, %sitedesc%).

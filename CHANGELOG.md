@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+- **Busy database no longer breaks pages.** A refused MySQL connection ("too many connections", a restarting socket) is
+  retried up to 4 times with short waits. If it still fails, an anonymous visitor gets the last cached copy of the page
+  (up to a week old) instead of an error. Only when there is none: a 503 page with a title, `Retry-After: 30`,
+  `noindex` and `no-store`, so search engines treat it as temporary.
+- **Breadcrumbs:** a content type whose address has a placeholder (`%nationality%/profile`) no longer adds a
+  broken `/%nationality%/profile/` crumb. New filter `seo_breadcrumbs` lets modules adjust the trail.
+- **Site Mirror:** WordPress `…-js-before/after` snippets run guarded, so a blocked jQuery or wp script no longer
+  throws "jQuery is not defined".
+- **Updates:** core folders are copied next to the live ones and swapped by renaming, so no request meets a missing file.
+- **Posts page SEO:** the page chosen as posts page (e.g. /blog/) now uses its own SEO title and meta description.
+- New filter `sitemap_term_urls`: a module can list several addresses for one term in the taxonomy sitemap.
+- Page cache keeps outdated copies for a week as that fallback (a visit still replaces them; sweep removes older ones).
+
 ## 0.26.0: theme folder rename
 - **Site Mirror theme folder renamed** from `themes/wp-mirror` to `themes/mirror` (its files are served from `/themes/mirror/`).
   Sites using it move over on their own after the update.

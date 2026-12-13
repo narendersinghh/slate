@@ -91,7 +91,10 @@ final class Sitemap
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
         foreach (Terms::all($tax) as $t) {
             if ($t['count'] > 0 && ($t['seo']['robots_index'] ?? 'default') !== 'noindex') {
-                $x[] = '<url><loc>' . e(Terms::link($t, true)) . '</loc></url>';
+                // Modules list every address a term page has (e.g. one per country) with "sitemap_term_urls".
+                foreach ((array)Hooks::filter('sitemap_term_urls', [Terms::link($t, true)], $t) as $u) {
+                    $x[] = '<url><loc>' . e((string)$u) . '</loc></url>';
+                }
             }
         }
         $x[] = '</urlset>';

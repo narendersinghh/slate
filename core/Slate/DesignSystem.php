@@ -413,7 +413,7 @@ final class DesignSystem
         }
         foreach ($ds['colors'] as $c) {
             $id = $c['id'];
-            $css .= ".has-$id-color,.text-$id{color:var(--color-$id)!important}.has-$id-background-color,.bg-$id{background-color:var(--color-$id)!important}";
+            $css .= ".text-$id{color:var(--color-$id)!important}.bg-$id{background-color:var(--color-$id)!important}";
         }
         $resp = ['tablet' => '', 'mobile' => ''];
         foreach ($ds['classes'] as $c) {

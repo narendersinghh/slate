@@ -156,8 +156,7 @@ final class PageCache
             $valid = (int)$m[1] === $gen && ($kind === 'single' || (int)$m[2] === $lgen);
         }
         if (!$valid || filemtime($file) + (int)$cfg['ttl'] < time()) {
-            fclose($fp);
-            @unlink($file);
+            fclose($fp); // kept until the fresh page replaces it (or sweep() removes it): serveStale() may still need it
             return;
         }
         header('Content-Type: text/html; charset=utf-8');
@@ -170,6 +169,32 @@ final class PageCache
         fclose($fp);
         // Keep scheduled tasks running even when every visitor gets cached pages.
         Cron::afterCachedPage();
+        exit;
+    }
+
+    /**
+     * The database is unreachable: give an anonymous visitor the last cached copy of this page, however old, rather
+     * than an error page (stale-if-error). Returns only when there is none.
+     */
+    public static function serveStale(int $maxAge = 604800): void
+    {
+        $cfg = self::config();
+        if (!$cfg || !self::cacheable($cfg)) {
+            return;
+        }
+        $file = self::key();
+        if (!is_file($file) || filemtime($file) + $maxAge < time() || !($fp = @fopen($file, 'rb'))) {
+            return;
+        }
+        fgets($fp, 200); // generation line
+        header('Content-Type: text/html; charset=utf-8');
+        header('Cache-Control: no-cache');
+        if (SLATE_DEBUG) {
+            header('X-Cache: STALE');
+        }
+        self::securityHeaders();
+        fpassthru($fp);
+        fclose($fp);
         exit;
     }
 
@@ -254,7 +279,10 @@ final class PageCache
         Hooks::action('page_cache_purged', $post, $paths);
     }
 
-    /** Background task: delete files from older generations (bounded per run). */
+    /**
+     * Background task: delete files from older generations (bounded per run). Outdated copies younger than a week stay
+     * as the fallback serveStale() gives visitors while the database is unreachable; a visit replaces them anyway.
+     */
     public static function sweep(int $max = 3000): int
     {
         [$gen, $lgen] = self::gens();
@@ -267,7 +295,7 @@ final class PageCache
             }
             $stale = !preg_match('/^<!--sc (\d+) (\d+) (single|listing)-->/', $head, $m)
                 || (int)$m[1] !== $gen || ($m[3] === 'listing' && (int)$m[2] !== $lgen);
-            if ($stale && @unlink($f) && ++$n >= $max) {
+            if ($stale && filemtime($f) < time() - 604800 && @unlink($f) && ++$n >= $max) {
                 break;
             }
         }

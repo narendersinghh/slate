@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **Site Mirror theme folder renamed** from `themes/wp-mirror` to `themes/mirror` (its files are served from `/themes/mirror/`).
+  Sites using it move over on their own after the update.
+
 ## 0.25.0: privacy page, term counts, update backups
 - **Privacy policy page.** Settings › General › Homepage & reading › "Privacy policy page". Templates link to it with
   `{{site.privacy_url}}` and modules with `privacy_url()`; it is chosen by page, so the link follows a new address.

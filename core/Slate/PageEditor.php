@@ -642,7 +642,7 @@ final class PageEditor
         PageCache::skip();
         if ($c['kind'] === 'post' && isset($_GET['se-edit']) && isset(Frontend::$data['post'])) {
             // Editing: show the item's stored content even where a theme shows a saved snapshot of an imported page
-            // until the item changes (wp-mirror). Only this editor's view; saving makes it what visitors get.
+            // until the item changes (Site Mirror theme). Only this editor's view; saving makes it what visitors get.
             Frontend::$data['post']['updated_at'] = gmdate('Y-m-d H:i:s');
         }
         self::$where = $tpl ? 'the “' . (string)$tpl['name'] . '” template (Templates)' : 'the site theme';

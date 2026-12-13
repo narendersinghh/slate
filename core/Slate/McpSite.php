@@ -131,6 +131,7 @@ final class McpSite
             'weight' => ['type' => 'integer', 'minimum' => 100, 'maximum' => 900], 'line' => ['type' => 'number', 'minimum' => 0.8, 'maximum' => 3],
             'tracking' => ['type' => 'number', 'minimum' => -0.2, 'maximum' => 0.5, 'description' => 'em']]);
         $seoType = ['title_template' => $str(200, 'e.g. "%title% %sep% %site%". Variables: %title% %site% %tagline% %sep% %year% %page% %category%.'),
+            'description_template' => $str(500, 'Taxonomies only: meta description of term pages without their own, e.g. "Everything about %title% on %site%." Empty = the term description.'),
             'robots' => ['type' => 'string', 'enum' => ['index', 'noindex']], 'sitemap' => ['type' => 'boolean', 'description' => 'Include in the XML sitemap.']];
         $siteCap = ['manage_menus', 'manage_settings'];
 
@@ -1275,9 +1276,10 @@ final class McpSite
         }
         $types = (array)(Options::get('seo_types') ?: []);
         $taxes = (array)(Options::get('seo_taxonomies') ?: []);
-        $pick = array_intersect_key($a, array_flip(['title_template', 'robots', 'sitemap', 'schema']));
+        $pick = array_intersect_key($a, array_flip(['title_template', 'description_template', 'robots', 'sitemap', 'schema']));
         if ($type !== '') {
             Mcp::type($type);
+            unset($pick['description_template']);
             $types[$type] = $pick + Seo::typeDefaults($type);
         } else {
             self::taxonomyOrFail($tax);

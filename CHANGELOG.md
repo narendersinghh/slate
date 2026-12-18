@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **Error log: no more bot noise.** Browser errors whose stack trace names no script file (only `<anonymous>` frames, code that
+  bots, scrapers and automation tools inject into pages, such as "self.x7k2… is not a function") are no longer logged.
+
 ## 0.32.0: clear leftover custom schema
 - **Leftover schema from a previous site.** New AI tool `clear_custom_schema` lists content with its own custom JSON-LD (often a
   migrated SEO plugin's whole graph) and empties it on request. Custom schema nodes that reuse the `@id` of a node Slate already outputs

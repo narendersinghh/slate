@@ -610,7 +610,20 @@ final class Seo
                     if (in_array($type, ['Article', 'BlogPosting', 'NewsArticle'], true)) {
                         $author = $post['author_id'] ? DB::row('SELECT display_name, username FROM {{users}} WHERE id = :id', ['id' => (int)$post['author_id']]) : null;
                         $node += ['headline' => mb_substr($post['title'], 0, 110), 'datePublished' => $page['datePublished'], 'dateModified' => $page['dateModified'],
-                            'publisher' => ['@id' => $entityId], 'author' => ['@type' => 'Person', 'name' => $author['display_name'] ?? $author['username'] ?? (string)Options::get('site_title')]];
+                            'publisher' => ['@id' => $entityId], 'author' => Options::get('seo_article_author', 'person') === 'organization'
+                                ? ['@id' => $entityId]
+                                : ['@type' => 'Person', 'name' => $author['display_name'] ?? $author['username'] ?? (string)Options::get('site_title')]];
+                        // Section (first category), keywords (tags) and length help search engines classify the article.
+                        $terms = $post['terms'] ?? (Terms::forPosts([(int)$post['id']])[(int)$post['id']] ?? []);
+                        $cats = array_column($terms['category'] ?? [], 'name');
+                        $tags = array_column($terms['tag'] ?? [], 'name');
+                        if ($cats) {
+                            $node['articleSection'] = $cats[0];
+                        }
+                        if ($tags) {
+                            $node['keywords'] = implode(', ', $tags);
+                        }
+                        $node['wordCount'] = str_word_count(strip_tags((string)$post['content']));
                     } else {
                         $node['name'] = $post['title'];
                     }

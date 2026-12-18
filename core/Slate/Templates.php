@@ -23,6 +23,7 @@ namespace Slate;
  *   Modules add their own tags and blocks (hooks "template_tag", "template_lookup", "template_block").
  *   {{field:name|terms}} (taxonomy field: linked term names)
  *   {{site.name}} {{site.tagline}} {{site.url}} {{site.privacy_url}} {{year}}  {{menu:primary}}  {{{breadcrumbs}}}  {{{pagination}}}
+ *   {{{toc}}} {{{toc:4}}} (table of contents from the item's h2 sections; empty below 3, or the given minimum)
  *   {{link:123}} (address of content item 123, follows slug changes)   {{image:thumb|priority}} (main image above the fold)
  *   {{archive.title}} {{{archive.description}}} {{archive.count}}
  *   {{data.key}} {{#each data.list}} {{item.name}} {{/each}} {{#if data.key}}  (values a module passes to its own special page)
@@ -91,7 +92,7 @@ final class Templates
     public static array $items = ['post' => [], 'term' => []];
     private static bool $binding = false;
     private const BUILTIN_TAGS = ['form', 'title', 'content', 'excerpt', 'url', 'link', 'id', 'slug', 'type', 'date', 'modified', 'author', 'image',
-        'image_url', 'index', 'year', 'menu', 'breadcrumbs', 'pagination', 'edit', 'terms', 'field', 'item', 'else'];
+        'image_url', 'index', 'year', 'menu', 'breadcrumbs', 'toc', 'pagination', 'edit', 'terms', 'field', 'item', 'else'];
 
     public static function all(): array
     {
@@ -933,6 +934,8 @@ final class Templates
                 return date('Y');
             case 'menu':
                 return menu((string)$arg, 'menu');
+            case 'toc':
+                return toc($post, ctype_digit((string)$arg) ? (int)$arg : 3);
             case 'breadcrumbs':
                 return breadcrumbs();
             case 'pagination':

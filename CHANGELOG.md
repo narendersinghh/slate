@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.34.0: table of contents, better article schema
+- **Table of contents.** `{{{toc}}}` lists an item's h2 sections with links (nothing when it has fewer than 3; `{{{toc:4}}}`
+  sets the minimum). `toc($post)` does the same in PHP.
+- **Linkable sections.** Headings (h2, h3) in content get an id made from their text when they have none, so every
+  section has its own address (`/post/#why-goals-fail`). Settings › Reading can turn it off (`content_heading_ids`).
+- **Article schema.** Articles and blog posts add `articleSection` (first category), `keywords` (tags) and `wordCount`.
+  SEO › Schema › "Author in article schema" chooses the post author or the organization (for editorial content).
+
 ## 0.33.0: pagination groups, links by id
 - **Pagination in groups.** `{{{pagination}}}` (and `paginate()`) shows a group of page numbers, 5 by default (Settings ›
   Homepage & reading › Page numbers shown). Pages 1 to 4 show 1 to 5; reaching the last number of a group shows the next group

@@ -378,6 +378,54 @@ function paginate(?array $result = null, array $opts = []): string
     return $out . '</nav>';
 }
 
+/**
+ * Gives every h2 and h3 without an id one made from its text (unique in the page), so sections can be linked
+ * (/post/#why-goals-fail) and listed by {{{toc}}}. Ids already in the content are kept.
+ */
+function heading_ids(string $html): string
+{
+    $used = [];
+    preg_match_all('/\bid="([^"]+)"/i', $html, $m);
+    foreach ($m[1] as $id) {
+        $used[$id] = true;
+    }
+    return preg_replace_callback('/<(h[23])(\s[^>]*)?>(.*?)<\/\1>/is', static function ($h) use (&$used) {
+        $attrs = $h[2] ?? '';
+        if (preg_match('/\bid=/i', $attrs)) {
+            return $h[0];
+        }
+        $base = trim((string)preg_replace('/[^a-z0-9]+/', '-', strtolower(html_entity_decode(strip_tags($h[3]), ENT_QUOTES | ENT_HTML5, 'UTF-8'))), '-');
+        $base = mb_substr($base !== '' ? $base : 'section', 0, 60);
+        $id = $base;
+        for ($n = 2; isset($used[$id]); $n++) {
+            $id = $base . '-' . $n;
+        }
+        $used[$id] = true;
+        return '<' . $h[1] . $attrs . ' id="' . e($id) . '">' . $h[3] . '</' . $h[1] . '>';
+    }, $html) ?? $html;
+}
+
+/**
+ * Table of contents of the current item: a list of its h2 sections linking to their ids. Empty when the item has
+ * fewer than $min sections. Templates use {{{toc}}} or {{{toc:4}}} (minimum sections).
+ */
+function toc(?array $post = null, int $min = 3, string $title = 'On this page'): string
+{
+    $post ??= post();
+    if (!$post) {
+        return '';
+    }
+    $html = heading_ids((string)$post['content']);
+    if (!preg_match_all('/<h2\b[^>]*\bid="([^"]+)"[^>]*>(.*?)<\/h2>/is', $html, $m, PREG_SET_ORDER) || count($m) < max(1, $min)) {
+        return '';
+    }
+    $out = '<nav class="toc" aria-label="' . e($title) . '"><p class="toc-title">' . e($title) . '</p><ol>';
+    foreach ($m as $h) {
+        $out .= '<li><a href="#' . e(html_entity_decode($h[1], ENT_QUOTES)) . '">' . e(html_entity_decode(trim(strip_tags($h[2])), ENT_QUOTES | ENT_HTML5, 'UTF-8')) . '</a></li>';
+    }
+    return $out . '</ol></nav>';
+}
+
 function breadcrumbs(string $sep = '/'): string
 {
     $crumbs = Seo::breadcrumbs();
@@ -403,6 +451,9 @@ function the_content(?array $post = null): string
     // A team member editing this item on the page gets the same content with editable ids (every other byte unchanged).
     $stored = \Slate\PageEditor::contentForEditor($post) ?? (string)$post['content'];
     $html = \Slate\Hooks::filter('the_content', $stored, $post);
+    if (Options::get('content_heading_ids', true)) {
+        $html = heading_ids($html);
+    }
     if (Options::get('media_lazy', true)) {
         $html = preg_replace('/<img(?![^>]*\bloading=)/i', '<img loading="lazy" decoding="async"', $html);
     }

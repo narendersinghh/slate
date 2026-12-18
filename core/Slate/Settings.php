@@ -44,6 +44,8 @@ final class Settings
                     ['key' => 'front_page_id', 'type' => 'select', 'label' => 'Homepage', 'default' => 0, 'options' => 'pages', 'show_if' => 'front_page=page'],
                     ['key' => 'posts_page_id', 'type' => 'select', 'label' => 'Posts page', 'default' => 0, 'options' => 'pages', 'show_if' => 'front_page=page'],
                     ['key' => 'posts_per_page', 'type' => 'number', 'label' => 'Items per page', 'default' => 10, 'min' => 1, 'max' => 100],
+                    ['key' => 'pagination_window', 'type' => 'number', 'label' => 'Page numbers shown', 'default' => 5, 'min' => 3, 'max' => 15,
+                        'help' => 'Listings show this many page numbers at a time. Reaching the last one shows the next group, and … links to the pages before or after.'],
                     ['key' => 'privacy_page_id', 'type' => 'select', 'label' => 'Privacy policy page', 'default' => 0, 'options' => 'pages',
                         'help' => 'Cookie banners, forms and templates link to it ({{site.privacy_url}}). Chosen by page, so links follow if its address changes.'],
                 ]],

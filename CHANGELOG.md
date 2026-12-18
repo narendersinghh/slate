@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.32.0: clear leftover custom schema
 - **Leftover schema from a previous site.** New AI tool `clear_custom_schema` lists content with its own custom JSON-LD (often a
   migrated SEO plugin's whole graph) and empties it on request. Custom schema nodes that reuse the `@id` of a node Slate already outputs
   (`#website`, `#organization`, `#webpage`) are now skipped, so Slate's own site name and organization are never contradicted.

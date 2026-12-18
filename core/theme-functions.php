@@ -199,7 +199,10 @@ function media_url(?int $id, string $size = 'full'): string
     return $id ? Media::url($id, $size) : '';
 }
 
-/** Responsive, lazy <img> with alt text and dimensions (prevents layout shift). */
+/**
+ * Responsive, lazy <img> with alt text (from the media library) and dimensions (prevents layout shift).
+ * $attrs: size (full, thumb), priority (true for the main image above the fold: loads first, never lazy), any HTML attribute.
+ */
 function image(?int $id, array $attrs = []): string
 {
     $m = $id ? Media::find($id) : null;
@@ -207,7 +210,11 @@ function image(?int $id, array $attrs = []): string
         return '';
     }
     $size = $attrs['size'] ?? 'full';
-    unset($attrs['size']);
+    $priority = !empty($attrs['priority']);
+    unset($attrs['size'], $attrs['priority']);
+    if ($priority) {
+        $attrs += ['loading' => null, 'fetchpriority' => 'high'];
+    }
     $a = [
         'src' => Media::url($m, $size),
         'alt' => $attrs['alt'] ?? $m['alt'],

@@ -23,6 +23,7 @@ namespace Slate;
  *   Modules add their own tags and blocks (hooks "template_tag", "template_lookup", "template_block").
  *   {{field:name|terms}} (taxonomy field: linked term names)
  *   {{site.name}} {{site.tagline}} {{site.url}} {{site.privacy_url}} {{year}}  {{menu:primary}}  {{{breadcrumbs}}}  {{{pagination}}}
+ *   {{link:123}} (address of content item 123, follows slug changes)   {{image:thumb|priority}} (main image above the fold)
  *   {{archive.title}} {{{archive.description}}} {{archive.count}}
  *   {{data.key}} {{#each data.list}} {{item.name}} {{/each}} {{#if data.key}}  (values a module passes to its own special page)
  *   {{edit:title}} {{edit:content}} {{edit:field:name}}   (editable on the live site for team members)
@@ -89,7 +90,7 @@ final class Templates
     /** Items shown by lists while editing (for "Comes from …" hints): ['post' => [id => true], 'term' => [id => true]]. */
     public static array $items = ['post' => [], 'term' => []];
     private static bool $binding = false;
-    private const BUILTIN_TAGS = ['form', 'title', 'content', 'excerpt', 'url', 'id', 'slug', 'type', 'date', 'modified', 'author', 'image',
+    private const BUILTIN_TAGS = ['form', 'title', 'content', 'excerpt', 'url', 'link', 'id', 'slug', 'type', 'date', 'modified', 'author', 'image',
         'image_url', 'index', 'year', 'menu', 'breadcrumbs', 'pagination', 'edit', 'terms', 'field', 'item', 'else'];
 
     public static function all(): array
@@ -904,6 +905,10 @@ final class Templates
                 return $post ? $esc(Posts::excerpt($post, (int)($arg ?: 160))) : '';
             case 'url':
                 return $post ? e(Posts::permalink($post)) : '';
+            case 'link':
+                // {{link:123}}: address of content item 123 (any type). Links by id keep working when its slug changes.
+                $target = ctype_digit((string)$arg) ? Posts::find((int)$arg) : null;
+                return $target && $target['status'] === 'publish' ? e(Posts::permalink($target)) : '';
             case 'id':
                 return (string)(int)($post['id'] ?? 0);
             case 'slug':
@@ -918,7 +923,8 @@ final class Templates
                 $a = !empty($post['author_id']) ? DB::row('SELECT display_name FROM {{users}} WHERE id = :id', ['id' => (int)$post['author_id']]) : null;
                 return e($a['display_name'] ?? '');
             case 'image':
-                return $post && $post['featured_media_id'] ? image((int)$post['featured_media_id'], ['size' => $arg ?: 'full']) : '';
+                // {{image:size}}; |priority for the main image above the fold (loads first, never lazy). Alt text comes from the media library.
+                return $post && $post['featured_media_id'] ? image((int)$post['featured_media_id'], ['size' => $arg ?: 'full', 'priority' => $filter === 'priority']) : '';
             case 'image_url':
                 return $post && $post['featured_media_id'] ? e(media_url((int)$post['featured_media_id'], $arg ?: 'full')) : '';
             case 'index':

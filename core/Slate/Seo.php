@@ -249,6 +249,12 @@ final class Seo
             case '404':
                 $index = 'noindex';
                 break;
+            case 'archive':
+                // Module pages pass ['seo' => ['description' => …, 'robots_index' => 'noindex']] in Seo::$ctx.
+                if (in_array($c['seo']['robots_index'] ?? '', ['index', 'noindex'], true)) {
+                    $index = $c['seo']['robots_index'];
+                }
+                break;
         }
         if (($c['page'] ?? 1) > 1 && Options::get('seo_noindex_paged')) {
             $index = 'noindex';

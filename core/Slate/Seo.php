@@ -319,6 +319,56 @@ final class Seo
         return $n;
     }
 
+    /**
+     * Content with its own custom JSON-LD (SEO › Custom schema). After a migration this is often the previous SEO plugin's
+     * whole graph (WebSite, Organization, WebPage, Article, author), which repeats and contradicts what Slate already outputs.
+     */
+    public static function customSchemaItems(int $limit = 200): array
+    {
+        $rows = DB::all("SELECT id, type, title, slug, status, seo FROM {{posts}} WHERE seo LIKE '%\"schema_custom\":\"%' AND seo NOT LIKE '%\"schema_custom\":\"\"%' ORDER BY type, title");
+        $items = [];
+        foreach ($rows as $row) {
+            $seo = json_decode((string)$row['seo'], true) ?: [];
+            $json = trim((string)($seo['schema_custom'] ?? ''));
+            if ($json === '') {
+                continue;
+            }
+            if (count($items) < $limit || $limit === 0) {
+                $d = json_decode($json, true);
+                $nodes = is_array($d) ? ($d['@graph'] ?? (array_is_list($d) ? $d : [$d])) : [];
+                $items[] = ['ref' => 'post:' . $row['id'], 'id' => (int)$row['id'], 'type' => $row['type'], 'title' => $row['title'], 'status' => $row['status'],
+                    'schema_types' => array_values(array_unique(array_filter(array_map(static fn($n) => is_array($n) ? implode('/', (array)($n['@type'] ?? '')) : '', (array)$nodes)))),
+                    'bytes' => strlen($json)];
+            }
+        }
+        return ['total' => count(array_filter($rows, static fn($r) => trim((string)((json_decode((string)$r['seo'], true) ?: [])['schema_custom'] ?? '')) !== '')), 'items' => $items];
+    }
+
+    /** Empty the custom JSON-LD of content. $refs: ["post:12"] for only those; null empties every item customSchemaItems() lists. */
+    public static function clearCustomSchema(?array $refs = null): int
+    {
+        $want = $refs === null ? null : array_flip(array_map('strval', $refs));
+        $n = 0;
+        foreach (DB::all("SELECT id, seo FROM {{posts}} WHERE seo LIKE '%\"schema_custom\":\"%'") as $row) {
+            if ($want !== null && !isset($want['post:' . $row['id']])) {
+                continue;
+            }
+            $seo = json_decode((string)$row['seo'], true) ?: [];
+            if (trim((string)($seo['schema_custom'] ?? '')) === '') {
+                continue;
+            }
+            $seo['schema_custom'] = '';
+            DB::update('posts', ['seo' => json_encode($seo, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)], ['id' => $row['id']]);
+            $n++;
+        }
+        if ($n) {
+            Posts::flush();
+            PageCache::clear();
+            log_activity('seo_custom_schema_cleared', $n . ' item' . ($n === 1 ? '' : 's'));
+        }
+        return $n;
+    }
+
     private static ?array $overrideRows = null;
 
     /** [kind, row, seo] of published content and terms whose robots differ from the default of their type (one query each). */
@@ -606,8 +656,11 @@ final class Seo
             $custom = json_decode($c['post']['seo']['schema_custom'], true);
             if (is_array($custom)) {
                 $custom = isset($custom['@graph']) ? $custom['@graph'] : (array_is_list($custom) ? $custom : [$custom]);
+                $own = array_flip(array_filter(array_map(static fn($n) => $n['@id'] ?? '', $graph)));
                 foreach ($custom as $node) {
-                    if (is_array($node)) {
+                    // A node with the @id of one Slate already outputs (#website, #organization, #webpage…) would repeat it with
+                    // other values, typically left over from a migration: Slate's own wins.
+                    if (is_array($node) && !isset($own[$node['@id'] ?? "\0"])) {
                         unset($node['@context']);
                         $graph[] = $node;
                     }

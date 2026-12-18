@@ -230,6 +230,25 @@ final class ErrorLog
             || preg_match('#(chrome|moz|safari(-web)?)-extension://#i', $s)) {
             return false;
         }
+        // Code that bots, scrapers and translation or automation tools inject into the page runs as "<anonymous>": a stack whose
+        // every frame is anonymous points to no file of this site and is nothing the site can fix (e.g. "self.x7k2… is not a function").
+        if (self::injectedOnly($s)) {
+            return false;
+        }
+        return true;
+    }
+
+    /** A stack trace with frames, none of which names a script file (only "<anonymous>" / eval code). */
+    public static function injectedOnly(string $stack): bool
+    {
+        if (!preg_match_all('/^\s*at\s.+$/m', $stack, $m) || !$m[0]) {
+            return false;
+        }
+        foreach ($m[0] as $frame) {
+            if (preg_match('#(https?|file|blob|webpack)://|\.m?js\b#i', $frame)) {
+                return false;
+            }
+        }
         return true;
     }
 

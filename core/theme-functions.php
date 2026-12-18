@@ -307,26 +307,67 @@ function current_page(): int
     return Frontend::$page;
 }
 
-/** Numbered pagination for a query result (from page_data('result')). */
-function paginate(?array $result = null): string
+/**
+ * Numbered pagination for a listing: arrow links, then a group of page numbers ("Page numbers shown" in Settings,
+ * Reading; 5 by default). Pages 1 to 4 show 1-5, reaching the last number of a group shows the next group (5-9, 9-13),
+ * and an ellipsis before or after the group links to the neighbouring pages.
+ *
+ * $result: ['page' => current page, 'pages' => total] (default: the current listing's query result).
+ * $opts:   base   => listing path for the links (default: the current address)
+ *          args   => query arguments every page link keeps, e.g. a listing's filters (search "s" is kept anyway)
+ *          anchor => fragment added to every link, without "#"
+ *          class  => extra classes for the <nav>
+ *          window => page numbers shown (default: the Reading setting)
+ * Modules add arguments to every listing's links with the "pagination_args" filter.
+ */
+function paginate(?array $result = null, array $opts = []): string
 {
     $result ??= page_data('result');
-    if (!$result || ($result['pages'] ?? 1) <= 1) {
+    $pages = (int)($result['pages'] ?? 1);
+    if (!$result || $pages <= 1) {
         return '';
     }
-    $qs = isset($_GET['s']) ? '?s=' . rawurlencode((string)$_GET['s']) : '';
-    $link = static fn(int $n) => page_url($n) . $qs;
-    $out = '<nav class="pagination" aria-label="Pagination">';
-    $cur = $result['page'];
-    if ($cur > 1) {
-        $out .= '<a rel="prev" href="' . e($link($cur - 1)) . '">← Previous</a>';
+    $cur = max(1, min($pages, (int)($result['page'] ?? 1)));
+    $args = (array)($opts['args'] ?? []);
+    if (isset($_GET['s'])) {
+        $args += ['s' => (string)$_GET['s']];
     }
-    for ($i = max(1, $cur - 2); $i <= min($result['pages'], $cur + 2); $i++) {
-        $out .= $i === $cur ? '<span aria-current="page">' . $i . '</span>' : '<a href="' . e($link($i)) . '">' . $i . '</a>';
+    $args = (array)\Slate\Hooks::filter('pagination_args', $args, $result);
+    $qs = $args ? '?' . http_build_query($args) : '';
+    $hash = ($a = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($opts['anchor'] ?? ''))) !== '' ? '#' . $a : '';
+    $base = $opts['base'] ?? null;
+    $link = static fn(int $n): string => e(page_url($n, $base) . $qs . $hash);
+
+    // The group of numbers: consecutive groups share their edge page, so the last number of one group opens the next.
+    $size = max(3, min(15, (int)($opts['window'] ?? Options::get('pagination_window', 5))));
+    $step = $size - 1;
+    $start = 1 + $step * intdiv($cur - 1, $step);
+    $end = min($pages, $start + $step);
+    if ($end - $start < $step) {
+        $start = max(1, $end - $step);
     }
-    if ($cur < $result['pages']) {
-        $out .= '<a rel="next" href="' . e($link($cur + 1)) . '">Next →</a>';
+
+    $arrow = static fn(string $d): string => '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="'
+        . ($d === 'prev' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7') . '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    $class = trim('pagination ' . (string)($opts['class'] ?? ''));
+    $out = '<nav class="' . e($class) . '" aria-label="Pagination">';
+    $out .= $cur > 1
+        ? '<a class="pagination-prev" rel="prev" href="' . $link($cur - 1) . '" aria-label="Previous page">' . $arrow('prev') . '</a>'
+        : '<span class="pagination-prev is-disabled" aria-hidden="true">' . $arrow('prev') . '</span>';
+    if ($start > 1) {
+        $out .= '<a class="pagination-gap" href="' . $link($start - 1) . '" aria-label="Earlier pages">…</a>';
     }
+    for ($i = $start; $i <= $end; $i++) {
+        $out .= $i === $cur
+            ? '<span class="pagination-num is-current" aria-current="page">' . $i . '</span>'
+            : '<a class="pagination-num" href="' . $link($i) . '" aria-label="Page ' . $i . '">' . $i . '</a>';
+    }
+    if ($end < $pages) {
+        $out .= '<a class="pagination-gap" href="' . $link($end + 1) . '" aria-label="More pages">…</a>';
+    }
+    $out .= $cur < $pages
+        ? '<a class="pagination-next" rel="next" href="' . $link($cur + 1) . '" aria-label="Next page">' . $arrow('next') . '</a>'
+        : '<span class="pagination-next is-disabled" aria-hidden="true">' . $arrow('next') . '</span>';
     return $out . '</nav>';
 }
 

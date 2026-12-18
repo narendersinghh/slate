@@ -98,3 +98,6 @@ h1,h2,h3,h4{line-height:1.2;letter-spacing:-.02em;margin:0 0 .5em;font-family:va
   .hero{padding:60px 0 40px}
   .page-header{padding:36px 0 20px}
 }
+.pagination{align-items:center}
+.pagination svg{display:block}
+.pagination .is-disabled{opacity:.35}

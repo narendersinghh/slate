@@ -19,3 +19,6 @@
 .smx-menu{display:flex;gap:18px;list-style:none;margin:0;padding:0}
 .smx-wrap .pagination{display:flex;gap:6px;justify-content:center;padding:30px 0}
 .smx-wrap .pagination a,.smx-wrap .pagination span{padding:8px 14px;border-radius:8px;border:1px solid rgba(0,0,0,.12);text-decoration:none}
+.smx-wrap .pagination{align-items:center}
+.smx-wrap .pagination svg{display:block}
+.smx-wrap .pagination .is-disabled{opacity:.35}

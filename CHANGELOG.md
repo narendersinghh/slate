@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.33.0: pagination groups, links by id
+- **Pagination in groups.** `{{{pagination}}}` (and `paginate()`) shows a group of page numbers, 5 by default (Settings ›
+  Homepage & reading › Page numbers shown). Pages 1 to 4 show 1 to 5; reaching the last number of a group shows the next group
+  (5 to 9, 9 to 13); an ellipsis links to the pages before or after. Previous and next are arrow icons with accessible labels.
+  New options `base`, `args`, `anchor`, `class` and `window`, and the `pagination_args` filter, let modules use core pagination
+  (keeping their filters in page links) instead of their own.
+- **Links by id in templates.** `{{link:123}}` prints the address of content item 123, so template links follow slug changes.
+- **Main image first.** `{{image:size|priority}}` and `image($id, ['priority' => true])` load the image above the fold first
+  (no lazy loading, `fetchpriority="high"`). Alt text always comes from the media library.
+- **Module pages can be noindex.** A module page that sets `Seo::$ctx['seo']['robots_index'] = 'noindex'` gets a noindex robots
+  tag, without a module filter.
 - **Error log: no more bot noise.** Browser errors whose stack trace names no script file (only `<anonymous>` frames, code that
   bots, scrapers and automation tools inject into pages, such as "self.x7k2… is not a function") are no longer logged.
 

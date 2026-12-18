@@ -352,6 +352,13 @@ final class McpSite
                 . '("post:12", "term:5"). Some pages are noindexed on purpose (thank-you pages, landing pages for ads): ask the user before applying.',
             'inputSchema' => self::obj(['apply' => ['type' => 'boolean', 'description' => 'Reset them (default false: only list).'],
                 'items' => ['type' => 'array', 'maxItems' => 500, 'items' => ['type' => 'string', 'pattern' => '^(post|term):[0-9]+$']]])];
+        $t['clear_custom_schema'] = ['group' => 'SEO', 'title' => 'Clear custom schema of items', 'write' => true, 'cap' => 'manage_settings',
+            'description' => 'Content with its own custom JSON-LD (the Custom schema box of SEO). After a migration this is often the previous SEO plugin\'s whole '
+                . 'graph (WebSite, Organization, WebPage, Article, author) repeating what Slate outputs itself. Without apply: how many and which (up to 100) with '
+                . 'their schema types. With apply:true their custom schema is emptied; items: only these refs ("post:12"). Hand-written schema (an FAQ, an event) '
+                . 'may be intended: ask the user before applying.',
+            'inputSchema' => self::obj(['apply' => ['type' => 'boolean', 'description' => 'Empty it (default false: only list).'],
+                'items' => ['type' => 'array', 'maxItems' => 500, 'items' => ['type' => 'string', 'pattern' => '^post:[0-9]+$']]])];
         $t['get_site_parts'] = ['group' => 'Appearance', 'title' => 'Read the imported header, footer or site head', 'cap' => 'manage_settings',
             'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
             'description' => 'What the Site Mirror theme prints around every page, captured from the previous site: header or footer (markup), head or foot (the '
@@ -1448,6 +1455,15 @@ final class McpSite
         }
         $n = Seo::resetRobots(isset($a['items']) ? (array)$a['items'] : null);
         return ['applied' => true, 'reset' => $n, 'remaining' => Seo::robotsOverrides(1)['total']];
+    }
+
+    public static function toolClearCustomSchema(array $a): array
+    {
+        if (empty($a['apply'])) {
+            return Seo::customSchemaItems(100) + ['applied' => false];
+        }
+        $n = Seo::clearCustomSchema(isset($a['items']) ? (array)$a['items'] : null);
+        return ['applied' => true, 'cleared' => $n, 'remaining' => Seo::customSchemaItems(1)['total']];
     }
 
     private const SITE_PARTS = ['header', 'footer', 'head', 'foot', 'body_class'];

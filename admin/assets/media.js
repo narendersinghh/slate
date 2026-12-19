@@ -23,18 +23,22 @@
   class MediaApp {
     constructor(root, opts = {}) {
       this.root = root;
-      this.opts = Object.assign({ mode: 'library', multiple: false, kind: '' }, opts);
+      this.opts = Object.assign({ mode: 'library', multiple: false, kind: '', tab: 'all' }, opts);
+      this.unused = this.opts.mode === 'library' && this.opts.tab === 'unused';
+      this.allIds = [];
+      this.refreshNext = false;
       this.items = [];
       this.page = 1;
       this.pages = 1;
       this.selected = new Map();
       this.current = null;
       this.q = '';
-      this.filter = new URLSearchParams(location.search).get('filter') || this.opts.kind || '';
+      this.filter = this.unused ? 'unused' : (new URLSearchParams(location.search).get('filter') || this.opts.kind || (this.opts.mode === 'library' ? 'image' : ''));
       this.render();
       this.load(true);
     }
     render() {
+      if (this.unused) { this.renderUnused(); return; }
       this.root.innerHTML =
         '<div class="ml-toolbar">' +
         '<div class="search-inline"><input class="input" type="search" placeholder="Search media…" data-q></div>' +
@@ -62,12 +66,111 @@
     async load(reset) {
       if (reset) { this.page = 1; this.items = []; }
       const kind = this.filter;
-      const r = await api('/media?page=' + this.page + '&q=' + encodeURIComponent(this.q) + '&filter=' + encodeURIComponent(kind));
+      if (this.unused && reset) $('[data-total]', this.root).textContent = 'Checking where every image is used…';
+      const r = await api('/media?page=' + this.page + '&q=' + encodeURIComponent(this.q) + '&filter=' + encodeURIComponent(kind) + (this.refreshNext ? '&refresh=1' : ''));
+      this.refreshNext = false;
       if (!r.ok) { toast(r.error || 'Could not load media', 'error'); return; }
       this.items = this.items.concat(r.items);
       this.pages = r.pages;
-      $('[data-total]', this.root).textContent = r.total + ' files';
+      if (this.unused) {
+        this.allIds = r.ids || [];
+        const keep = new Set(this.allIds);
+        Array.from(this.selected.keys()).forEach((id) => { if (!keep.has(id)) this.selected.delete(id); });
+        $('[data-total]', this.root).textContent = r.total ? r.total + ' unused image' + (r.total === 1 ? '' : 's') + ' · ' + r.size_h : '';
+        this.drawActions();
+      } else {
+        $('[data-total]', this.root).textContent = r.total + ' files';
+      }
       this.drawGrid();
+    }
+
+    // ---------- Unused images tab ----------
+    renderUnused() {
+      this.root.innerHTML =
+        '<div class="ml-toolbar">' +
+        '<div class="search-inline"><input class="input" type="search" placeholder="Search unused images…" data-q></div>' +
+        '<span class="muted" data-total></span>' +
+        '<div class="ml-bulk">' +
+        '<button type="button" class="btn btn-sm" data-select-all>Select all</button>' +
+        '<button type="button" class="btn btn-sm btn-ghost" data-clear hidden>Clear selection</button>' +
+        '<button type="button" class="btn btn-sm" data-zip>Download as ZIP</button>' +
+        '<button type="button" class="btn btn-sm btn-danger" data-bulk-del>Delete</button>' +
+        '<button type="button" class="btn btn-sm btn-ghost" data-rescan title="Check usage again">Check again</button></div></div>' +
+        '<div class="ml-layout no-detail" data-layout><div><div class="ml-grid" data-grid></div><div class="ml-more" data-more hidden><button type="button" class="btn">Load more</button></div></div><aside class="ml-detail card" data-detail hidden></aside></div>';
+      $('[data-q]', this.root).addEventListener('input', debounce((e) => { this.q = e.target.value; this.load(true); }, 300));
+      $('[data-more] button', this.root).addEventListener('click', () => { this.page++; this.load(false); });
+      $('[data-grid]', this.root).addEventListener('click', (e) => {
+        const btn = e.target.closest('.ml-item');
+        if (btn) this.select(+btn.dataset.id, true);
+      });
+      $('[data-select-all]', this.root).addEventListener('click', () => {
+        this.allIds.forEach((id) => { if (!this.selected.has(id)) this.selected.set(id, this.items.find((x) => x.id === id) || { id }); });
+        this.drawGrid(); this.drawActions();
+      });
+      $('[data-clear]', this.root).addEventListener('click', () => { this.selected.clear(); this.current = null; this.drawGrid(); this.drawDetail(); this.drawActions(); });
+      $('[data-rescan]', this.root).addEventListener('click', () => { this.refreshNext = true; this.load(true); });
+      $('[data-zip]', this.root).addEventListener('click', () => this.downloadZip(this.targetIds()));
+      $('[data-bulk-del]', this.root).addEventListener('click', () => this.confirmDelete(this.targetIds()));
+    }
+    /** The selected images, or every unused image when none is selected. */
+    targetIds() {
+      return this.selected.size ? Array.from(this.selected.keys()) : this.allIds.slice();
+    }
+    drawActions() {
+      const n = this.selected.size;
+      const all = this.allIds.length;
+      $('[data-clear]', this.root).hidden = !n;
+      $('[data-select-all]', this.root).disabled = !all || n === all;
+      $('[data-zip]', this.root).textContent = n ? 'Download selected as ZIP (' + n + ')' : 'Download all unused as ZIP';
+      $('[data-bulk-del]', this.root).textContent = n ? 'Delete selected (' + n + ')' : 'Delete all unused (' + all + ')';
+      $('[data-zip]', this.root).disabled = $('[data-bulk-del]', this.root).disabled = !(n || all);
+    }
+    downloadZip(ids) {
+      if (!ids.length) return;
+      const f = document.createElement('form');
+      f.method = 'post';
+      f.action = S.api + '/media/unused/zip';
+      f.hidden = true;
+      f.innerHTML = '<input name="_csrf"><input name="ids">';
+      f.elements._csrf.value = S.csrf;
+      f.elements.ids.value = ids.join(',');
+      document.body.appendChild(f);
+      f.submit();
+      setTimeout(() => f.remove(), 1000);
+      toast('Preparing the ZIP of ' + ids.length + ' image' + (ids.length === 1 ? '' : 's') + '. Your download starts when it is ready.', 'success', 6000);
+    }
+    confirmDelete(ids) {
+      if (!ids.length) return;
+      const n = ids.length;
+      const label = n + ' unused image' + (n === 1 ? '' : 's');
+      const body = '<div class="stack-sm"><p>Delete <strong>' + esc(label) + '</strong> permanently? The files are removed from the server and cannot be restored.</p>' +
+        '<p class="muted">Usage is checked again right before deleting: an image that is in use by then is kept. Each deleted file is written to the activity log.</p>' +
+        '<p><button type="button" class="btn btn-sm" data-m-zip>' + 'Download ' + (n === 1 ? 'it' : 'them') + ' as ZIP first</button></p>' +
+        '<label class="check"><input type="checkbox" data-m-ok> I understand that the files are deleted for good</label></div>';
+      const foot = '<button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn btn-primary btn-danger" data-m-del disabled>Delete ' + esc(label) + '</button>';
+      const m = modal({ title: 'Delete unused images', body, foot });
+      $('[data-m-zip]', m).addEventListener('click', () => this.downloadZip(ids));
+      $('[data-m-ok]', m).addEventListener('change', (e) => { $('[data-m-del]', m).disabled = !e.target.checked; });
+      $('[data-m-del]', m).addEventListener('click', async (e) => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        b.classList.add('is-loading');
+        let deleted = 0, kept = 0, failed = '';
+        for (let i = 0; i < ids.length; i += 200) {
+          const r = await api('/media/unused/delete', { body: { ids: ids.slice(i, i + 200), confirm: 'delete' } });
+          if (!r.ok) { failed = r.error || 'Delete failed'; break; }
+          deleted += r.deleted; kept += r.kept;
+          b.textContent = 'Deleting… ' + Math.min(ids.length, i + 200) + ' / ' + ids.length;
+        }
+        m.close();
+        if (failed) toast(failed, 'error', 7000);
+        toast(deleted + ' image' + (deleted === 1 ? '' : 's') + ' deleted' + (kept ? ', ' + kept + ' kept because ' + (kept === 1 ? 'it is' : 'they are') + ' in use now' : '') + '.', deleted ? 'success' : 'error', 7000);
+        this.selected.clear();
+        this.current = null;
+        this.drawDetail();
+        this.refreshNext = true;
+        this.load(true);
+      });
     }
     drawGrid() {
       const grid = $('[data-grid]', this.root);
@@ -80,7 +183,10 @@
     select(id, additive) {
       const m = this.items.find((x) => x.id === id);
       if (!m) return;
-      if (this.opts.mode === 'picker') {
+      if (this.unused) {
+        if (this.selected.has(id)) this.selected.delete(id); else this.selected.set(id, m);
+        this.drawActions();
+      } else if (this.opts.mode === 'picker') {
         if (!this.opts.multiple) this.selected.clear();
         if (this.selected.has(id) && (this.opts.multiple || additive)) this.selected.delete(id); else this.selected.set(id, m);
       } else {
@@ -122,7 +228,7 @@
       $('[data-del]', d).addEventListener('click', async () => {
         if (!confirm('Delete this file permanently? Content that uses it will show a broken image.')) return;
         const r = await api('/media/' + m.id + '/delete', { body: {} });
-        if (r.ok) { this.items = this.items.filter((x) => x.id !== m.id); this.selected.delete(m.id); this.current = null; this.drawGrid(); this.drawDetail(); toast('Deleted'); }
+        if (r.ok) { this.items = this.items.filter((x) => x.id !== m.id); this.allIds = this.allIds.filter((x) => x !== m.id); if (this.unused) this.drawActions(); this.selected.delete(m.id); this.current = null; this.drawGrid(); this.drawDetail(); toast('Deleted'); }
       });
       $('[data-ai-alt]', d)?.addEventListener('click', async (e) => {
         const b = e.currentTarget;
@@ -183,7 +289,7 @@
   // Library page
   const lib = $('[data-media-app]');
   if (lib) {
-    const app = new MediaApp(lib, { mode: 'library' });
+    const app = new MediaApp(lib, { mode: 'library', tab: lib.dataset.tab || 'all' });
     $('[data-upload-input]')?.addEventListener('change', (e) => { app.upload(Array.from(e.target.files)); e.target.value = ''; });
     if (location.hash === '#upload') $('[data-upload-input]')?.click();
   }

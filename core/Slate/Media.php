@@ -237,7 +237,7 @@ final class Media
         PageCache::clear();
     }
 
-    public static function list(int $page = 1, string $search = '', string $kind = '', int $perPage = 40): array
+    public static function list(int $page = 1, string $search = '', string $kind = '', int $perPage = 40, bool $fresh = false): array
     {
         $where = ['1=1'];
         $params = [];
@@ -253,12 +253,107 @@ final class Media
             $where[] = "mime NOT LIKE 'image/%' AND mime NOT LIKE 'video/%'";
         } elseif ($kind === 'noalt') {
             $where[] = "mime LIKE 'image/%' AND alt = ''";
+        } elseif ($kind === 'unused') {
+            return self::listUnused($page, $search, $perPage, $fresh);
         }
         $w = implode(' AND ', $where);
         $total = (int)DB::val("SELECT COUNT(*) FROM {{media}} WHERE $w", $params);
         $offset = (max(1, $page) - 1) * $perPage;
         $items = DB::all("SELECT * FROM {{media}} WHERE $w ORDER BY id DESC LIMIT $perPage OFFSET $offset", $params);
         return ['items' => array_map([self::class, 'toJson'], $items), 'total' => $total, 'pages' => max(1, (int)ceil($total / $perPage))];
+    }
+
+    /** Images used nowhere on the site (MediaUsage), newest first. Page 1 scans again; later pages reuse that scan for 5 minutes. */
+    private static function listUnused(int $page, string $search, int $perPage, bool $fresh): array
+    {
+        $ids = MediaUsage::unusedImageIds($fresh || $page <= 1);
+        $rows = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            [$in, $params] = DB::in($chunk);
+            $sql = "SELECT * FROM {{media}} WHERE id IN ($in)";
+            if ($search !== '') {
+                $sql .= ' AND (title LIKE :q OR original_name LIKE :q2 OR alt LIKE :q3)';
+                $params['q'] = $params['q2'] = $params['q3'] = '%' . $search . '%';
+            }
+            foreach (DB::all($sql, $params) as $r) {
+                $rows[(int)$r['id']] = $r;
+            }
+        }
+        krsort($rows);
+        $total = count($rows);
+        $size = array_sum(array_map(static fn($r) => (int)$r['size'], $rows));
+        $items = array_slice(array_values($rows), (max(1, $page) - 1) * $perPage, $perPage);
+        return ['items' => array_map([self::class, 'toJson'], $items), 'total' => $total, 'pages' => max(1, (int)ceil($total / $perPage)),
+            'ids' => array_keys($rows), 'size' => $size, 'size_h' => format_bytes($size)];
+    }
+
+    /**
+     * Delete images that are used nowhere. Usage is checked again right now (never from an earlier list), so an image
+     * that was put into content meanwhile is kept. $ids: the chosen items, or null for every unused image.
+     * Each file deleted gets an activity log entry ("media_deleted_unused"), plus one summary entry.
+     * @return array{deleted:int, kept:int, size:int, kept_ids:int[]}
+     */
+    public static function deleteUnused(?array $ids, int $limit = 500): array
+    {
+        $unused = array_flip(MediaUsage::unusedImageIds(true));
+        $wanted = $ids === null ? array_keys($unused) : array_values(array_unique(array_filter(array_map('intval', $ids))));
+        $deleted = $size = 0;
+        $kept = [];
+        foreach (array_slice($wanted, 0, $limit) as $id) {
+            $m = self::find($id);
+            if (!$m) {
+                continue;
+            }
+            if (!isset($unused[$id]) || !self::isImage($m)) {
+                $kept[] = $id;
+                continue;
+            }
+            self::delete($id);
+            $deleted++;
+            $size += (int)$m['size'];
+            log_activity('media_deleted_unused', '#' . $id . ' ' . $m['path']);
+        }
+        if ($deleted) {
+            log_activity('media_unused_cleanup', $deleted . ' unused image' . ($deleted === 1 ? '' : 's') . ' deleted (' . format_bytes($size) . ')'
+                . ($kept ? ', ' . count($kept) . ' kept because they are in use' : ''));
+        }
+        MediaUsage::forgetCache();
+        Hooks::action('media_unused_deleted', $deleted, $kept);
+        return ['deleted' => $deleted, 'kept' => count($kept), 'size' => $size, 'kept_ids' => $kept,
+            'more' => max(0, count($wanted) - $limit)];
+    }
+
+    /**
+     * Write a ZIP of the stored files (full size, as served; thumbnails are rebuilt on upload) plus manifest.csv with
+     * id, path, title, alt text and caption, so a file can be uploaded again with its details. Returns the temp file path.
+     */
+    public static function zip(array $ids): string|false
+    {
+        if (!class_exists(\ZipArchive::class)) {
+            return false;
+        }
+        $file = tempnam(sys_get_temp_dir(), 'slate-media-');
+        $zip = new \ZipArchive();
+        if ($file === false || $zip->open($file, \ZipArchive::OVERWRITE) !== true) {
+            return false;
+        }
+        $csv = fopen('php://temp', 'w+');
+        fputcsv($csv, ['id', 'file', 'original_name', 'title', 'alt', 'caption', 'width', 'height', 'uploaded']);
+        $root = realpath(SLATE_UPLOADS);
+        self::prime($ids);
+        foreach ($ids as $id) {
+            $m = self::find((int)$id);
+            $full = $m ? realpath(SLATE_UPLOADS . '/' . $m['path']) : false;
+            if (!$full || !$root || !str_starts_with($full, $root) || !is_file($full)) {
+                continue;
+            }
+            $zip->addFile($full, $m['path']);
+            fputcsv($csv, [$m['id'], $m['path'], $m['original_name'], $m['title'], $m['alt'], (string)$m['caption'], $m['width'], $m['height'], $m['created_at']]);
+        }
+        rewind($csv);
+        $zip->addFromString('manifest.csv', (string)stream_get_contents($csv));
+        fclose($csv);
+        return $zip->close() ? $file : false;
     }
 
     public static function toJson(array $m): array

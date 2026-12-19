@@ -141,8 +141,20 @@ final class McpSite
             'description' => 'Every tool grouped by feature, whether this key may use it (and if not, why), and what the MCP server deliberately does not expose. Use get_site for the site itself.',
             'inputSchema' => self::obj([])];
         $t['get_current_user'] = ['group' => 'Site', 'title' => 'The key\'s user',
-            'description' => 'The user this API key acts as: name, role, capabilities and the key (name, scope). Other users are not available.',
+            'description' => 'The user this API key acts as: name, role, capabilities, author profile (bio, photo, job title, author page, profile links) and the key (name, scope). Other users are not available.',
             'inputSchema' => self::obj([])];
+        $t['update_my_profile'] = ['group' => 'Site', 'title' => 'Update my author profile', 'write' => true, 'cap' => 'edit_posts',
+            'description' => 'Change the author profile of the key\'s own user, shown in author boxes ({{author.name}}, {{author.bio}}, {{author.image}}, {{author.url}}, {{author.job_title}}) '
+                . 'and in the author schema of articles. Only the values sent change. Other users\' profiles are edited in the dashboard (Users).',
+            'inputSchema' => self::obj([
+                'display_name' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 191, 'description' => 'Name shown as the author.'],
+                'bio' => ['type' => 'string', 'maxLength' => 2000, 'description' => 'Short author description (plain text).'],
+                'job_title' => ['type' => 'string', 'maxLength' => 120],
+                'avatar' => ['type' => ['integer', 'null'], 'description' => 'Media id of the author photo (square works best), null to remove.'],
+                'website' => ['type' => 'string', 'maxLength' => 500],
+                'author_page' => ['type' => ['integer', 'null'], 'description' => 'Content item about the author (e.g. an "About the author" page); it becomes {{author.url}}. null to remove.'],
+                'same_as' => ['type' => 'array', 'maxItems' => 12, 'items' => ['type' => 'string', 'maxLength' => 500], 'description' => 'Profile addresses (LinkedIn, X…) for sameAs in the schema.'],
+            ])];
         $t['list_modules'] = ['group' => 'Site', 'title' => 'List modules', 'cap' => ['manage_modules', 'manage_settings'],
             'description' => 'Installed modules: name, version, active or not, and their dashboard pages. To add features see list_available_modules, install_module and create_module.',
             'inputSchema' => self::obj([])];
@@ -242,6 +254,7 @@ final class McpSite
                 . '{{field:name}} {{{field:name}}} {{field:photo|image}} {{terms:category}} {{#if field:name}}…{{else}}…{{/if}} {{#each field:repeater}}{{item:sub}}{{/each}} '
                 . '{{#each related:field}}…{{/each}} {{#posts}}…{{else}}No items{{/posts}} (archives) {{{pagination}}} {{#query type=post limit=3 orderby=title order=asc term=category:news}}…{{/query}} '
                 . '{{#terms taxonomy=category}}{{item.name}}{{/terms}} {{site.name}} {{menu:primary}} {{{breadcrumbs}}} {{archive.title}} {{form:contact}}. '
+                . 'Author box and dates: {{author.name}} {{author.bio}} {{author.image}} {{author.url}} {{author.job_title}} {{#if author.bio}}…{{/if}} {{date:F j, Y}} {{modified:F j, Y}} {{#if updated}}…{{/if}} {{#if reviewed}}{{reviewed:F j, Y}}{{/if}}. '
                 . 'Use the design-system variables and classes (get_site). Scripts are removed for users without unfiltered HTML.',
             'inputSchema' => self::obj([
                 'id' => $str(20, 'Existing template id (list_templates) to change it.'),
@@ -570,10 +583,42 @@ final class McpSite
         $role = (string)($u['role'] ?? '');
         $caps = array_values(array_filter(array_keys(Roles::CAPS), static fn($c) => Auth::can($c)));
         $key = Mcp::key();
+        $meta = is_array($u['meta'] ?? null) ? $u['meta'] : (json_decode((string)($u['meta'] ?? ''), true) ?: []);
+        $author = Authors::get((int)($u['id'] ?? 0));
         return ['id' => (int)($u['id'] ?? 0), 'username' => (string)($u['username'] ?? ''), 'display_name' => (string)($u['display_name'] ?? ''),
             'role' => $role, 'role_label' => Roles::label($role), 'capabilities' => $caps,
+            'profile' => ['bio' => (string)($meta['bio'] ?? ''), 'job_title' => (string)($meta['job_title'] ?? ''), 'avatar' => (int)($meta['avatar'] ?? 0) ?: null,
+                'website' => (string)($meta['website'] ?? ''), 'author_page' => (int)($meta['author_page'] ?? 0) ?: null, 'same_as' => (array)($meta['same_as'] ?? []),
+                'author_url' => (string)($author['url'] ?? '')],
             'key' => ['name' => (string)($key['name'] ?? ''), 'prefix' => 'slt_' . ($key['prefix'] ?? '') . '_…', 'scope' => Mcp::scope(),
                 'created_at' => Mcp::iso($key['created_at'] ?? null), 'last_used' => Mcp::iso($key['last_used'] ?? null)]];
+    }
+
+    public static function toolUpdateMyProfile(array $a): array
+    {
+        $id = (int)Auth::id();
+        $row = $id ? DB::row('SELECT * FROM {{users}} WHERE id = :id', ['id' => $id]) : null;
+        if (!$row) {
+            throw new ToolError('This key has no user.');
+        }
+        $meta = json_decode((string)$row['meta'], true) ?: [];
+        if (isset($a['avatar']) && $a['avatar'] && !(($m = Media::find((int)$a['avatar'])) && Media::isImage($m))) {
+            throw new ToolError("No image with media id {$a['avatar']}.");
+        }
+        if (isset($a['author_page']) && $a['author_page'] && !Posts::find((int)$a['author_page'])) {
+            throw new ToolError("No content item with id {$a['author_page']}.");
+        }
+        $keys = ['bio', 'job_title', 'avatar', 'website', 'author_page', 'same_as'];
+        $clean = Authors::cleanProfile(array_intersect_key($a, array_flip($keys)) + array_intersect_key($meta, array_flip($keys)));
+        $update = ['meta' => json_encode($clean + $meta, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)];
+        if (isset($a['display_name']) && trim(strip_tags((string)$a['display_name'])) !== '') {
+            $update['display_name'] = mb_substr(trim(strip_tags((string)$a['display_name'])), 0, 191);
+        }
+        DB::update('users', $update, ['id' => $id]);
+        Authors::forget($id);
+        PageCache::clear();
+        log_activity('mcp_profile_updated', (string)$row['username']);
+        return ['saved' => true, 'author' => Authors::get($id)];
     }
 
     public static function toolListModules(array $a): array

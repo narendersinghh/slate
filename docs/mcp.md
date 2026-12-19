@@ -95,7 +95,8 @@ something and only run with `"confirm": true` (and are logged).
 |---|---|---|---|
 | `get_site` | Name, URL, theme, content types with fields and taxonomies (with terms), design system, templates, field groups, menus and locations, active modules, what the key may do (`you.tools`). | any key | `{}` |
 | `describe_capabilities` | Every tool by group with available yes/no and why, and what MCP does not expose. | any key | `{}` |
-| `get_current_user` | The key's user: name, role, capabilities, key name and scope. No other users. | any key | `{}` |
+| `get_current_user` | The key's user: name, role, capabilities, author profile, key name and scope. No other users. | any key | `{}` |
+| `update_my_profile` | The key's own author profile: display name, bio, job title, photo (media id), website, author page, profile links. Only the values sent change. | `edit_posts`, write key | `{"bio": "…", "avatar": 412}` |
 | `list_modules` | Installed modules: name, version, active, dashboard pages. Read-only. | `manage_modules` or `manage_settings` | `{}` |
 
 ### Planning
@@ -275,7 +276,7 @@ organisation schema, social) are settings keys starting with `seo_` (`update_set
 
 | Tool | What it does | Needs | Example |
 |---|---|---|---|
-| `list_media` | Media library: URL, size, alt text. | `edit_posts` | `{"kind": "image"}` |
+| `list_media` | Media library: URL, size, alt text. `kind`: image, video, document, noalt (no alt text), unused (images used nowhere). | `edit_posts` | `{"kind": "unused"}` |
 | `upload_media_from_url` | Import a public file into the media library (optimised like any upload), with alt text and file name. | write, `upload_media` | `{"url": "https://images.example.com/team.jpg", "filename": "team-photo", "alt": "Our team"}` |
 | `create_media_upload` | For a file on the user's computer: a one-time upload link (single use, 15 minutes by default, `expires_minutes` up to 60). Send the file with `curl -F "file=@photo.jpg" LINK`; the JSON answer has the new id and URL. | write, `upload_media` | `{"filename": "clinic-reception", "alt": "Reception lounge"}` |
 | `upload_media` | Upload a file sent inline as base64 (or a `data:` URL), up to 8 MB, for apps that cannot run curl. | write, `upload_media` | `{"data": "iVBORw0KGgo…", "filename": "clinic-reception.jpg", "alt": "Reception lounge"}` |

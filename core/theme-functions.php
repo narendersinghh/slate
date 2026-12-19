@@ -406,6 +406,22 @@ function heading_ids(string $html): string
 }
 
 /**
+ * Author of a content item from the user's profile: ['name', 'bio', 'job_title', 'image' (media id), 'image_url', 'url',
+ * 'website', 'same_as', 'page_id'], or null. Templates use {{author.name}}, {{author.bio}}, {{author.image}}, {{author.url}}.
+ */
+function author_info(?array $post = null): ?array
+{
+    return \Slate\Authors::forPost($post ?? (Frontend::$data['post'] ?? null));
+}
+
+/** "Last reviewed" date of a content item (Y-m-d), or null. Templates use {{reviewed}} / {{reviewed:F j, Y}}. */
+function reviewed_date(?array $post = null): ?string
+{
+    $post ??= Frontend::$data['post'] ?? null;
+    return $post ? \Slate\Templates::reviewedAt($post) : null;
+}
+
+/**
  * Table of contents of the current item: a list of its h2 sections linking to their ids. Empty when the item has
  * fewer than $min sections. Templates use {{{toc}}} or {{{toc:4}}} (minimum sections).
  */

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.35.0: unused images, author boxes, reviewed date
+- **Media › Unused images.** The media library opens on "All images"; the new "Unused images" tab (needs `manage_media`) lists
+  images that nothing on the site uses. Checked: content items of every status (body, excerpt, featured and share image, custom
+  fields with image, gallery, file and repeater sub-fields, `data-media-id` of designed pages), terms, user profiles, every
+  setting and option (logo, site icon, default and per-type share images, templates, components, popups, menus, design system,
+  Site Mirror parts, module settings), and text files of the active theme, active modules and `content/assets`. Modules can
+  report their own usage with the filter `media_usage`. Old revisions and template undo history are not counted.
+- **Select all, download, delete.** "Download … as ZIP" gives the stored files plus `manifest.csv` (id, file, title, alt,
+  caption) to keep before deleting. "Delete selected / all unused" asks for confirmation, checks usage again at that moment
+  (an image put into content meanwhile is kept) and writes each deleted file (`media_deleted_unused`) and a summary
+  (`media_unused_cleanup`) to the activity log. AI tool `list_media` takes `kind: "unused"` (and `noalt`).
+- **Author profiles.** Users › edit and Profile add a photo, job title, author page (any page, e.g. "About the author") and
+  profile links, next to the bio and website. Saving a profile no longer drops other stored profile values.
+- **Author template tags.** `{{author.name}}`, `{{author.bio}}` (`{{{author.bio}}}` keeps line breaks), `{{author.image}}`
+  (`{{author.image:full}}`), `{{author.image_url}}`, `{{author.url}}` (author page, else website), `{{author.job_title}}`,
+  `{{author.website}}`, with `{{#if author.bio}}` and the like; `author_info($post)` in PHP. Filter `author_info` lets a module
+  change the author of an item.
+- **Reviewed date.** The editor's Publish box has "Last reviewed" (stored as `seo.reviewed_at`, also settable over the AI tools).
+  Templates show it with `{{reviewed}}` / `{{reviewed:F j, Y}}` and `{{#if reviewed}}`; `{{#if updated}}` is true when an item
+  changed at least a day after it was published (for "Updated on" lines). Schema: `lastReviewed` on the WebPage.
+- **Author schema.** The article author is a full Person: profile link, bio, photo, job title and `sameAs` links, also for
+  mapped schema types whose author is the post author.
+- AI tool `update_my_profile` sets the key's own author profile; `get_current_user` returns it.
+
 ## 0.34.0: table of contents, better article schema
 - **Table of contents.** `{{{toc}}}` lists an item's h2 sections with links (nothing when it has fewer than 3; `{{{toc:4}}}`
   sets the minimum). `toc($post)` does the same in PHP.

@@ -1979,7 +1979,11 @@ function admin_save_user(bool $profile): void
     $row = [
         'email' => $email,
         'display_name' => trim(strip_tags((string)input('display_name', ''))) ?: $username,
-        'meta' => json_encode(['bio' => trim(strip_tags((string)input('bio', ''))), 'website' => ContentModel::cleanUrl((string)input('website', ''))]),
+        // Profile values are merged into the stored meta, so values kept there by sign-in (password reset…) and modules stay.
+        'meta' => json_encode(\Slate\Authors::cleanProfile([
+            'bio' => input('bio', ''), 'website' => input('website', ''), 'job_title' => input('job_title', ''), 'avatar' => input('avatar', 0),
+            'author_page' => input('author_page', 0), 'same_as' => input('same_as', ''),
+        ]) + (json_decode((string)($existing['meta'] ?? ''), true) ?: []), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
     ];
     if (!$profile) {
         $role = (string)input('role', 'subscriber');
@@ -1998,6 +2002,7 @@ function admin_save_user(bool $profile): void
         $row += ['username' => $username, 'created_at' => now()];
         $id = DB::insert('users', $row);
     }
+    \Slate\PageCache::clear(); // author boxes show the profile
     log_activity($existing ? 'user_updated' : 'user_created', $username);
     if ($profile && $password !== '') {
         Auth::loginUser(DB::row('SELECT * FROM {{users}} WHERE id = :id', ['id' => $id]));

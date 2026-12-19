@@ -19,7 +19,51 @@ function admin_api_routes(Router $r): void
     $r->get('/api/media', static function () {
         Auth::require('upload_media');
         json_response(['ok' => true] + Media::list((int)($_GET['page'] ?? 1), (string)($_GET['q'] ?? ''), (string)($_GET['filter'] ?? ''),
-                min(100, max(10, (int)($_GET['per'] ?? 40)))));
+                min(100, max(10, (int)($_GET['per'] ?? 40))), !empty($_GET['refresh'])));
+    });
+
+    // Unused images: delete (usage is checked again at this moment) and download as a ZIP before deleting.
+    $r->post('/api/media/unused/delete', static function () {
+        Auth::require('manage_media');
+        $in = json_input() ?: $_POST;
+        if (($in['confirm'] ?? '') !== 'delete') {
+            json_response(['ok' => false, 'error' => 'Confirm the deletion first.'], 422);
+        }
+        $ids = !empty($in['all']) ? null : array_map('intval', (array)($in['ids'] ?? []));
+        if ($ids === []) {
+            json_response(['ok' => false, 'error' => 'Select the images to delete.'], 422);
+        }
+        @set_time_limit(300);
+        $res = Media::deleteUnused($ids);
+        json_response(['ok' => true] + $res + ['size_h' => format_bytes($res['size'])]);
+    });
+
+    $r->post('/api/media/unused/zip', static function () {
+        Auth::require('manage_media');
+        @set_time_limit(600);
+        $unused = \Slate\MediaUsage::unusedImageIds(true);
+        $ids = ($_POST['all'] ?? '') === '1' ? $unused
+            : array_values(array_intersect(array_map('intval', explode(',', (string)($_POST['ids'] ?? ''))), $unused));
+        if (!$ids) {
+            http_response_code(422);
+            exit('No unused images to download. Go back and reload the media library.');
+        }
+        $file = Media::zip($ids);
+        if (!$file) {
+            http_response_code(500);
+            exit('Could not create the ZIP file (the PHP zip extension is missing or the temp folder is not writable).');
+        }
+        log_activity('media_unused_downloaded', count($ids) . ' unused images as ZIP');
+        while (ob_get_level()) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/zip');
+        header('Content-Disposition: attachment; filename="unused-images-' . gmdate('Y-m-d') . '.zip"');
+        header('Content-Length: ' . filesize($file));
+        header('Cache-Control: no-store');
+        readfile($file);
+        @unlink($file);
+        exit;
     });
 
     $r->post('/api/media', static function () {

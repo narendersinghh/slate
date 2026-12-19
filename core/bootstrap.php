@@ -5,7 +5,7 @@
  */
 declare(strict_types=1);
 
-const SLATE_VERSION = '0.34.0';
+const SLATE_VERSION = '0.35.0';
 const SLATE_DB_VERSION = 5;
 const SLATE_MIN_PHP = '8.2.0';
 

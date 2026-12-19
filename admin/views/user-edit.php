@@ -6,6 +6,11 @@ use Slate\Totp;
 $profile = $profile ?? false;
 $u = $user ?? ['id' => 0, 'username' => '', 'email' => '', 'display_name' => '', 'role' => (string)\Slate\Options::get('default_role', 'subscriber'), 'status' => 'active', 'meta' => '{}', 'totp_secret' => null];
 $meta = json_decode((string)$u['meta'], true) ?: [];
+$authorPages = \Slate\DB::all("SELECT id, title, type FROM {{posts}} WHERE status = 'publish' AND type = 'page' ORDER BY title LIMIT 500");
+if (!empty($meta['author_page']) && !in_array((int)$meta['author_page'], array_map('intval', array_column($authorPages, 'id')), true)
+    && ($ap = \Slate\Posts::find((int)$meta['author_page']))) {
+    $authorPages[] = ['id' => $ap['id'], 'title' => $ap['title'], 'type' => $ap['type']];
+}
 $isSelf = (int)$u['id'] === Auth::id();
 ?>
 <div class="page-head">
@@ -36,7 +41,9 @@ $isSelf = (int)$u['id'] === Auth::id();
           <option value="suspended"<?= $u['status'] === 'suspended' ? ' selected' : '' ?>>Suspended</option>
         </select></div>
       <?php endif; ?>
-      <div class="field span-2"><label>Bio</label><textarea class="input" name="bio" rows="3"><?= e($meta['bio'] ?? '') ?></textarea></div>
+      <div class="field span-2"><label>Bio</label><textarea class="input" name="bio" rows="3"><?= e($meta['bio'] ?? '') ?></textarea>
+        <small class="help">A short description for author boxes ({{author.bio}}) and author schema.</small></div>
+      <?php include __DIR__ . '/partials/author-fields.php'; ?>
     </div>
     <div class="card-head"><h2><?= $user ? 'Change password' : 'Password' ?></h2></div>
     <div class="card-pad grid-form">
@@ -164,7 +171,9 @@ $isSelf = (int)$u['id'] === Auth::id();
           <option value="suspended"<?= $u['status'] === 'suspended' ? ' selected' : '' ?>>Suspended</option>
         </select></div>
       <?php endif; ?>
-      <div class="field span-2"><label>Bio</label><textarea class="input" name="bio" rows="3"><?= e($meta['bio'] ?? '') ?></textarea></div>
+      <div class="field span-2"><label>Bio</label><textarea class="input" name="bio" rows="3"><?= e($meta['bio'] ?? '') ?></textarea>
+        <small class="help">A short description for author boxes ({{author.bio}}) and author schema.</small></div>
+      <?php include __DIR__ . '/partials/author-fields.php'; ?>
     </div>
     <div class="card-head"><h2><?= $user ? 'Change password' : 'Password' ?></h2></div>
     <div class="card-pad grid-form">

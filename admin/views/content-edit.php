@@ -123,6 +123,11 @@ $pubLocal = $p['published_at'] ? local_date($p['published_at'], 'Y-m-d\TH:i') : 
             <input class="input" type="datetime-local" name="published_at" value="<?= e($pubLocal) ?>">
             <small class="help">Pick a future date to schedule.</small>
           </div>
+          <div class="field">
+            <label>Last reviewed</label>
+            <input class="input" type="date" name="seo[reviewed_at]" value="<?= e((string)($p['seo']['reviewed_at'] ?? '')) ?>" max="<?= e(local_date(now(), 'Y-m-d')) ?>">
+            <small class="help">When the content was last checked for accuracy. Templates show it with {{reviewed}}.</small>
+          </div>
           <?php if ($authors && $supports('author')): ?>
           <div class="field">
             <label>Author</label>

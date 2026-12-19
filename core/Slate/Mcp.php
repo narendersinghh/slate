@@ -320,6 +320,7 @@ final class Mcp
             'og_description' => ['type' => 'string', 'maxLength' => 500],
             'og_image' => ['type' => ['integer', 'null'], 'description' => 'Media id of the share image.'],
             'nofollow' => ['type' => 'boolean', 'description' => 'Ask search engines not to follow the links on this item.'],
+            'reviewed_at' => ['type' => 'string', 'maxLength' => 10, 'description' => 'Date the item was last reviewed for accuracy, YYYY-MM-DD ("" to clear). Shown by {{reviewed}} in templates and output as lastReviewed in schema.'],
             'schema_type' => ['type' => 'string', 'enum' => array_merge([''], array_keys(Seo::SCHEMA_TYPES)), 'description' => 'Schema.org type of this item, overriding the type default ("" = use the default of its content type).'],
         ]];
         $fields = ['type' => 'object', 'additionalProperties' => true, 'description' => 'Custom field values by field name (see content_types[].fields in get_site). Image/file fields take media ids, relation fields post ids, repeaters an array of row objects.'];
@@ -400,7 +401,8 @@ final class Mcp
                 'description' => 'Files in the media library (newest first) with URL, size and alt text.',
                 'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'properties' => [
                     'search' => ['type' => 'string', 'maxLength' => 100, 'description' => 'Title, file name or alt text.'],
-                    'kind' => ['type' => 'string', 'enum' => ['image', 'video', 'document']],
+                    'kind' => ['type' => 'string', 'enum' => ['image', 'video', 'document', 'noalt', 'unused'],
+                        'description' => 'noalt: images without alt text. unused: images used nowhere on the site (content, fields, terms, users, templates, settings, menus…); deleting them is done in the dashboard (Media › Unused images).'],
                     'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'description' => 'Default 30.'],
                     'page' => ['type' => 'integer', 'minimum' => 1],
                 ]]],

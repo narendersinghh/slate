@@ -450,8 +450,7 @@ final class StructuredData
             case '@modified':
                 return $utc($post['updated_at'] ?? null);
             case '@author':
-                $a = !empty($post['author_id']) ? DB::row('SELECT display_name, username FROM {{users}} WHERE id = :id', ['id' => (int)$post['author_id']]) : null;
-                return ($a['display_name'] ?? '') ?: ($a['username'] ?? '') ?: (string)Options::get('site_title');
+                return Authors::forPost($post)['name'] ?? (string)Options::get('site_title');
             case '@site':
                 return (string)Options::get('site_title');
         }

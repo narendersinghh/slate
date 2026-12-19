@@ -49,6 +49,8 @@ final class Seo
             'og_image' => (int)($in['og_image'] ?? 0) ?: null,
             'schema_type' => array_key_exists($in['schema_type'] ?? '', self::SCHEMA_TYPES) ? $in['schema_type'] : '',
             'schema_custom' => Auth::can('unfiltered_html') ? $schema : '',
+            // Date the item was last checked for accuracy ({{reviewed}} in templates, lastReviewed in schema).
+            'reviewed_at' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $rv = substr(trim((string)($in['reviewed_at'] ?? '')), 0, 10)) && strtotime($rv) ? $rv : '',
         ];
     }
 
@@ -600,6 +602,9 @@ final class Seo
             }
             $page['datePublished'] = $post['published_at'] ? gmdate('c', strtotime($post['published_at'] . ' UTC')) : null;
             $page['dateModified'] = gmdate('c', strtotime($post['updated_at'] . ' UTC'));
+            if ($reviewed = Templates::reviewedAt($post)) {
+                $page['lastReviewed'] = $reviewed;
+            }
             if (in_array($type, ['AboutPage', 'ContactPage', 'FAQPage', 'CollectionPage'], true)) {
                 $page['@type'] = $type;
             } elseif ($type !== 'WebPage' && $type !== 'None') {
@@ -608,11 +613,11 @@ final class Seo
                 if ($node === null) {
                     $node = ['@type' => $type, '@id' => $canonical . '#' . strtolower($type), 'mainEntityOfPage' => ['@id' => $canonical . '#webpage']];
                     if (in_array($type, ['Article', 'BlogPosting', 'NewsArticle'], true)) {
-                        $author = $post['author_id'] ? DB::row('SELECT display_name, username FROM {{users}} WHERE id = :id', ['id' => (int)$post['author_id']]) : null;
+                        $author = Authors::forPost($post);
                         $node += ['headline' => mb_substr($post['title'], 0, 110), 'datePublished' => $page['datePublished'], 'dateModified' => $page['dateModified'],
                             'publisher' => ['@id' => $entityId], 'author' => Options::get('seo_article_author', 'person') === 'organization'
                                 ? ['@id' => $entityId]
-                                : ['@type' => 'Person', 'name' => $author['display_name'] ?? $author['username'] ?? (string)Options::get('site_title')]];
+                                : ($author ? Authors::schema($author) : ['@type' => 'Person', 'name' => (string)Options::get('site_title')])];
                         // Section (first category), keywords (tags) and length help search engines classify the article.
                         $terms = $post['terms'] ?? (Terms::forPosts([(int)$post['id']])[(int)$post['id']] ?? []);
                         $cats = array_column($terms['category'] ?? [], 'name');
@@ -633,6 +638,11 @@ final class Seo
                     if ($img) {
                         $node['image'] = $img['url'];
                     }
+                }
+                // The author as a full Person (profile link, bio, photo, job title, profiles), also for mapped schema types.
+                if (is_array($node['author'] ?? null) && ($node['author']['@type'] ?? '') === 'Person' && ($ai = Authors::forPost($post))
+                    && ($node['author']['name'] ?? '') === $ai['name']) {
+                    $node['author'] = Authors::schema($ai) + $node['author'];
                 }
                 $graph[] = Hooks::filter('seo_schema_node', $node, $post);
             }

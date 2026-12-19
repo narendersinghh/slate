@@ -26,6 +26,10 @@ namespace Slate;
  *   {{{toc}}} {{{toc:4}}} (table of contents from the item's h2 sections; empty below 3, or the given minimum)
  *   {{link:123}} (address of content item 123, follows slug changes)   {{image:thumb|priority}} (main image above the fold)
  *   {{archive.title}} {{{archive.description}}} {{archive.count}}
+ *   {{author.name}} {{author.bio}} {{{author.bio}}} (line breaks kept) {{author.image}} {{author.image:full}} {{author.image_url}} {{author.url}}
+ *     {{author.job_title}} {{author.website}}  (from the author's profile; {{#if author.image}} … {{/if}})
+ *   {{reviewed}} {{reviewed:F j, Y}} (date the item was last reviewed, set in the editor)  {{#if reviewed}} … {{/if}}
+ *   {{#if updated}} … {{/if}} (the item was changed at least a day after it was published)
  *   {{data.key}} {{#each data.list}} {{item.name}} {{/each}} {{#if data.key}}  (values a module passes to its own special page)
  *   {{edit:title}} {{edit:content}} {{edit:field:name}}   (editable on the live site for team members)
  *   {{#if field:name}} … {{else}} … {{/if}}   {{#unless …}} … {{/unless}}
@@ -92,7 +96,7 @@ final class Templates
     public static array $items = ['post' => [], 'term' => []];
     private static bool $binding = false;
     private const BUILTIN_TAGS = ['form', 'title', 'content', 'excerpt', 'url', 'link', 'id', 'slug', 'type', 'date', 'modified', 'author', 'image',
-        'image_url', 'index', 'year', 'menu', 'breadcrumbs', 'toc', 'pagination', 'edit', 'terms', 'field', 'item', 'else'];
+        'image_url', 'index', 'year', 'menu', 'breadcrumbs', 'toc', 'pagination', 'edit', 'terms', 'field', 'item', 'else', 'reviewed'];
 
     public static function all(): array
     {
@@ -876,7 +880,17 @@ final class Templates
         if (str_starts_with($expr, 'data.')) {
             return self::path($ctx['data'] ?? null, substr($expr, 5));
         }
+        if (str_starts_with($expr, 'author.')) {
+            $a = Authors::forPost($post);
+            $k = explode(':', substr($expr, 7))[0];
+            return $a ? ($k === 'same_as' ? $a['same_as'] : ($a[$k] ?? null)) : null;
+        }
         return match ($expr) {
+            'author' => Authors::forPost($post)['name'] ?? null,
+            'date' => $post ? ($post['published_at'] ?: $post['created_at']) : null,
+            'modified' => $post['updated_at'] ?? null,
+            'reviewed' => $post ? self::reviewedAt($post) : null,
+            'updated' => $post && self::isUpdated($post),
             'title' => $post['title'] ?? null, 'content' => $post['content'] ?? null, 'excerpt' => $post ? Posts::excerpt($post) : null,
             'image' => $post['featured_media_id'] ?? null, 'posts' => $ctx['result']['items'] ?? [], 'item' => $ctx['item'] ?? null,
             'first' => ($ctx['index'] ?? 0) === 1, 'last' => ($ctx['index'] ?? 0) === ($ctx['count'] ?? -1),
@@ -920,9 +934,12 @@ final class Templates
                 return $post ? e(local_date($post['published_at'] ?: $post['created_at'], $arg ?: null)) : '';
             case 'modified':
                 return $post ? e(local_date($post['updated_at'], $arg ?: null)) : '';
+            case 'reviewed':
+                // {{reviewed:F j, Y}}: the "Last reviewed" date of the item (editor, Publish box); empty when not set.
+                $rv = $post ? self::reviewedAt($post) : null;
+                return $rv ? e(date($arg ?: (string)Options::get('date_format', 'M j, Y'), (int)strtotime($rv))) : '';
             case 'author':
-                $a = !empty($post['author_id']) ? DB::row('SELECT display_name FROM {{users}} WHERE id = :id', ['id' => (int)$post['author_id']]) : null;
-                return e($a['display_name'] ?? '');
+                return e(Authors::forPost($post)['name'] ?? '');
             case 'image':
                 // {{image:size}}; |priority for the main image above the fold (loads first, never lazy). Alt text comes from the media library.
                 return $post && $post['featured_media_id'] ? image((int)$post['featured_media_id'], ['size' => $arg ?: 'full', 'priority' => $filter === 'priority']) : '';
@@ -973,9 +990,29 @@ final class Templates
         if (str_starts_with($key, 'data.')) {
             return self::format(self::path($ctx['data'] ?? null, substr($key, 5)), $filter, $raw);
         }
+        if (str_starts_with($key, 'author.')) {
+            [$ak, $aarg] = array_pad(explode(':', substr($key, 7), 2), 2, null);
+            return Authors::tag($post, $ak, $aarg, $raw);
+        }
         // Tags provided by modules, e.g. {{ll:flag}}; they return ready HTML.
         $v = Hooks::filter('template_tag', null, (string)$name, (string)$arg, $ctx, $raw, $filter);
         return $v === null ? '' : (string)$v;
+    }
+
+    /** "Last reviewed" date (Y-m-d) of an item, or null. */
+    public static function reviewedAt(array $post): ?string
+    {
+        $seo = is_array($post['seo'] ?? null) ? $post['seo'] : (json_decode((string)($post['seo'] ?? ''), true) ?: []);
+        $d = (string)($seo['reviewed_at'] ?? '');
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) ? $d : null;
+    }
+
+    /** True when an item was changed at least a day after it was published (for "Updated on" lines). */
+    public static function isUpdated(array $post): bool
+    {
+        $pub = strtotime((string)($post['published_at'] ?: $post['created_at']) . ' UTC');
+        $mod = strtotime((string)$post['updated_at'] . ' UTC');
+        return $pub && $mod && $mod - $pub >= 86400;
     }
 
     private static function format(mixed $v, string $filter, bool $raw): string

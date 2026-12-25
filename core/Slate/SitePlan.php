@@ -614,7 +614,27 @@ final class SitePlan
         $base = $base > 0 ? $base : (float)$ds['type']['body']['size'];
         $ratio = $ratio > 0 ? $ratio : 1.25;
         $custom = array_diff_key(ContentModel::types(), ContentModel::builtinTypes());
-        $pages = Posts::counts('page');
+        // Starter pages and the starter menu of a new site do not count as built until they are changed.
+        $pages = ['publish' => 0, 'draft' => 0];
+        $starter = 0;
+        foreach (DB::all("SELECT type, slug, title, content, fields, status FROM {{posts}} WHERE type = 'page' AND status IN ('publish', 'draft')") as $p) {
+            if (Installer::isStarterPage($p)) {
+                $starter++;
+                continue;
+            }
+            $pages[$p['status']]++;
+        }
+        $menus = Menus::all();
+        $ownMenus = $menus && !Installer::isStarterMenus($menus);
+        $front = Options::get('front_page') === 'page' ? Posts::find((int)Options::get('front_page_id')) : null;
+        $launch = array_filter([
+            'menus' => $ownMenus ? null : 'Menus: only the starter menu (save_menu).',
+            'noindex' => Options::get('seo_noindex_site') ? 'The whole site is set to noindex (update_settings seo_noindex_site: false when it goes live).' : null,
+            'tagline' => in_array(trim((string)Options::get('tagline', Installer::STARTER_TAGLINE)), ['', Installer::STARTER_TAGLINE], true) ? 'Tagline is still the default (update_settings tagline).' : null,
+            'home_description' => (string)Options::get('seo_home_description') === '' && trim((string)($front['seo']['description'] ?? '')) === ''
+                ? 'No homepage meta description (update_settings seo_home_description, or update_content seo.description of the homepage).' : null,
+            'homepage' => $front && Installer::isStarterPage($front) ? 'The homepage is still the starter page.' : null,
+        ]);
         $done = static fn(bool $ok, bool $partial = false): string => $ok ? 'done' : ($partial ? 'partial' : 'todo');
         $dsIssues = array_filter($audit['issues'], static fn($i) => $i['severity'] !== 'suggestion');
         $checklist = [
@@ -630,9 +650,10 @@ final class SitePlan
                 'next' => 'save_post_type / save_taxonomy / save_field_group for each kind of content in the plan.'],
             'templates' => ['status' => $done((bool)Templates::all()), 'have' => count(Templates::all()),
                 'next' => 'save_template for single and archive views; reusable sections as components when the tools list them (list_components / save_component), popups with list_popups / save_popup.'],
-            'pages' => ['status' => $done($pages['publish'] > 0, $pages['draft'] > 0), 'have' => ['published' => $pages['publish'], 'drafts' => $pages['draft']],
+            'pages' => ['status' => $done($pages['publish'] > 0, $pages['draft'] > 0), 'have' => ['published' => $pages['publish'], 'drafts' => $pages['draft'], 'unchanged_starter_pages' => $starter],
                 'next' => 'write_page / create_content using the global classes and variables; audit_design_system afterwards.'],
-            'launch' => ['status' => $done(!empty(Menus::all())), 'next' => 'save_menu, SEO (set_seo_defaults, update_content seo), add_redirects, forms.'],
+            'launch' => ['status' => $done(!$launch, $ownMenus || count($launch) < 5), 'missing' => array_values($launch),
+                'next' => 'save_menu, SEO (set_seo_defaults, update_content seo, homepage description, tagline), add_redirects, forms; turn site-wide noindex off when it goes live.'],
         ];
         return [
             'order' => self::STEPS,

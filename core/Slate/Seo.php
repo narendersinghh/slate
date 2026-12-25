@@ -227,7 +227,7 @@ final class Seo
     public static function robots(): string
     {
         $c = self::$ctx;
-        if (Options::get('seo_noindex_site')) {
+        if (Options::get('seo_noindex_site') || PreviewLinks::$active) {
             return 'noindex, nofollow';
         }
         $index = 'index';

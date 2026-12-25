@@ -25,7 +25,8 @@ final class McpUpload
 
     /** File type by detected MIME type, to fix or add a missing extension. */
     public const BY_MIME = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp', 'image/avif' => 'avif',
-        'application/pdf' => 'pdf', 'video/mp4' => 'mp4', 'video/webm' => 'webm', 'audio/mpeg' => 'mp3', 'text/plain' => 'txt', 'text/csv' => 'csv'];
+        'application/pdf' => 'pdf', 'video/mp4' => 'mp4', 'video/webm' => 'webm', 'audio/mpeg' => 'mp3', 'text/plain' => 'txt', 'text/csv' => 'csv',
+        'font/woff2' => 'woff2', 'font/woff' => 'woff', 'application/font-woff' => 'woff'];
 
     // ------------------------------------------------------------------ MCP tools
 
@@ -140,7 +141,7 @@ final class McpUpload
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp) ?: 'application/octet-stream';
         $name = trim(rawurldecode($name));
         // Only a known file type counts as an extension, so "dr.anand-jasani" keeps its whole name.
-        $known = array_merge(array_values(self::BY_MIME), ['jpeg'], array_map('trim', explode(',', strtolower((string)Options::get('media_allowed')))));
+        $known = array_merge(array_values(self::BY_MIME), ['jpeg'], Fonts::EXT, array_map('trim', explode(',', strtolower((string)Options::get('media_allowed')))));
         $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         $base = $ext !== '' && in_array($ext, $known, true) ? pathinfo($name, PATHINFO_FILENAME) : $name;
         if ($base === $name) {

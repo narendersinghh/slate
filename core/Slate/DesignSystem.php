@@ -336,6 +336,9 @@ final class DesignSystem
 
     private static function family(string $f): string
     {
+        if (($own = Fonts::stack($f)) !== null) {
+            return $own; // self-hosted family
+        }
         if (isset(self::SYSTEM_FONTS[$f])) {
             return match ($f) {
                 'Georgia' => 'Georgia, "Times New Roman", serif',
@@ -356,7 +359,7 @@ final class DesignSystem
         }
         $fams = [];
         foreach (array_unique(array_filter([$ds['fonts']['heading'], $ds['fonts']['body'], $ds['fonts']['accent'] ?? ''])) as $f) {
-            if (!isset(self::SYSTEM_FONTS[$f])) {
+            if (!isset(self::SYSTEM_FONTS[$f]) && !Fonts::get($f)) {
                 $fams[] = 'family=' . str_replace(' ', '+', $f)
                     . (in_array($f, self::SINGLE_WEIGHT_FONTS, true) ? ':ital@0;1' : ':ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,700;1,800');
             }
@@ -457,7 +460,7 @@ final class DesignSystem
             $out .= '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
                 . '<link rel="stylesheet" href="' . e($url) . '">';
         }
-        return $out . '<style id="ds-vars">' . self::css($ds) . '</style>';
+        return $out . Fonts::head($ds) . '<style id="ds-vars">' . self::css($ds) . '</style>';
     }
 
     /** Brand palette for the admin (when "match website" is on): primary + generated shades. */
@@ -479,7 +482,7 @@ final class DesignSystem
             $out .= '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
                 . '<link rel="stylesheet" href="' . e($url) . '">';
         }
-        return $out . '<style id="ds-vars">' . self::css(['apply_elements' => false] + $ds) . '</style>';
+        return $out . Fonts::head($ds) . '<style id="ds-vars">' . self::css(['apply_elements' => false] + $ds) . '</style>';
     }
 
     public static function adminCss(): string

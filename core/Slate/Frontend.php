@@ -70,6 +70,23 @@ final class Frontend
 
         self::redirects($path);
 
+        // Shared preview link (?preview=ID&token=…): anyone with the link sees the item as a visitor would, even a draft
+        // and during maintenance. Never indexed, never cached; an invalid or expired token is a plain 404.
+        if (isset($_GET['preview'], $_GET['token'])) {
+            $id = (int)$_GET['preview'];
+            if (($link = PreviewLinks::check($id, (string)$_GET['token'])) && ($p = Posts::find($id))) {
+                PreviewLinks::$active = $link;
+                Auth::guest();
+                header('X-Robots-Tag: noindex, nofollow');
+                header('Cache-Control: private, no-store, max-age=0');
+                header('Referrer-Policy: no-referrer');
+                self::single($p);
+                return;
+            }
+            self::notFound();
+            return;
+        }
+
         // Maintenance mode.
         if (Options::get('maintenance_mode') && !Auth::can('access_admin')) {
             http_response_code(503);
@@ -250,7 +267,7 @@ final class Frontend
     public static function single(array $post): void
     {
         $viewable = $post['status'] === 'publish' || ($post['status'] === 'private' && Auth::can('edit_others_posts'))
-            || (isset($_GET['preview']) && Auth::can('edit_posts'));
+            || (isset($_GET['preview']) && Auth::can('edit_posts')) || (PreviewLinks::$active && (int)PreviewLinks::$active['post_id'] === (int)$post['id']);
         $type = ContentModel::type($post['type']);
         if (!$viewable || !$type || empty($type['public'])) {
             self::notFound();

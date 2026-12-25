@@ -104,6 +104,8 @@ final class Settings
             'appearance' => ['label' => 'Appearance', 'icon' => 'palette', 'description' => 'Colours, fonts, variables and classes of your website, its menus and theme.', 'sections' => [
                 'styles' => ['label' => 'Styles', 'render' => 'design-system'],
                 'menus' => ['label' => 'Menus', 'render' => 'menus'],
+                'fonts' => ['label' => 'Fonts', 'intro' => 'Self-hosted fonts: upload WOFF2 files, group them as a family, and use it for headings, body text or accents. Served from this website with font-display: swap; the main file is preloaded.',
+                    'render' => 'fonts', 'render_first' => true, 'fields' => []],
                 'css' => ['label' => 'Custom CSS', 'intro' => 'CSS for this website only, printed after every other style so it can adjust imported or theme styles. No HTML or scripts: use Integrations › Custom code for those.', 'fields' => [
                     ['key' => 'custom_css', 'type' => 'code', 'label' => 'CSS', 'default' => '', 'rows' => 14, 'placeholder' => '.site-header { border-bottom: 1px solid #eee; }'],
                 ]],

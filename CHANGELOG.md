@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased: share preview links, self-hosted fonts, trash_content
+- **Share preview links.** A signed link that lets anyone without an account see a draft as visitors will
+  (`?preview=ID&token=…`): no admin bar or editor (even when signed in), `noindex, nofollow` in the robots meta and
+  `X-Robots-Tag`, `Cache-Control: no-store`, never stored in the page cache. Links last 24 hours by default (up to 30 days),
+  are listed in the editor's new "Share preview" box (copy, revoke, new link for 24 h / 3 / 7 / 30 days) and stop working
+  when revoked, expired, or when the item is trashed. AI tools: `get_content`, `create_content`, `update_content` and
+  `write_page` return `share_preview` for unpublished public items; `create_preview_link` and `revoke_preview_links`.
+- **Self-hosted fonts.** Appearance › Fonts uploads WOFF2 / WOFF files into families (weight per file, or a range such as
+  `100 900` for a variable font; normal or italic; fallback stack) and makes a family the heading, body or accent font.
+  The Styles font pickers list self-hosted families too. Slate prints the `@font-face` rules with `font-display: swap`,
+  preloads the main file of the heading and body fonts and never requests these families from Google Fonts. Font files
+  are accepted by the media library and the AI upload tools when their contents really are WOFF2 / WOFF, whatever the
+  allowed-extensions setting says. AI tools: `save_font_family` (with `use_as`), `delete_font_family`; `get_design_system`
+  lists `self_hosted_fonts`.
+- **AI tool `trash_content`.** Moves an item to the trash (restorable from the dashboard's Trash view; nothing is deleted
+  permanently). Drafts and pending items only unless `any_status: true`; never the homepage or the posts page; other
+  people's items need `delete_others_posts`.
+- **Fix: `write_page` removed every quoted stylesheet link** from the head (`href="https://…"` lost its quote to backtracking).
+  https:// and root-relative links (stylesheets, preconnect, preload) are kept; http:// and relative links are removed.
+- **Fix: `write_page` removed head scripts** (importmaps, animation libraries) for users allowed unfiltered HTML. The head now
+  follows the same rule as the body, and everything removed from the head is listed in `warnings`.
+- **Fix: automatic meta descriptions joined words** across headings, paragraphs and list items
+  ("Welcome to SlateThis is…"); block tags now become spaces.
+- **Fix: `plan_site` reported "pages" and "launch" as done on a new site.** Untouched starter pages and the starter menu no
+  longer count; "launch" also lists site-wide noindex, the default tagline, a missing homepage description and a homepage
+  still showing the starter text.
+
 ## 0.35.0: unused images, author boxes, reviewed date
 - **Media › Unused images.** The media library opens on "All images"; the new "Unused images" tab (needs `manage_media`) lists
   images that nothing on the site uses. Checked: content items of every status (body, excerpt, featured and share image, custom

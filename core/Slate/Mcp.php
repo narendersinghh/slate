@@ -864,7 +864,8 @@ final class Mcp
             if (empty($a['id'])) {
                 throw new ToolError('Send id (one item) or ids (up to 100 items).');
             }
-            return self::full(self::findPost((int)$a['id'], false), $parts);
+            $post = self::findPost((int)$a['id'], false);
+            return self::full($post, $parts) + self::sharePreview($post);
         }
         $ids = array_values(array_unique(array_map('intval', array_slice((array)$a['ids'], 0, 100))));
         Posts::prime($ids);
@@ -925,7 +926,7 @@ final class Mcp
         $id = Posts::save($data);
         $post = Posts::find($id);
         log_activity('mcp_content_created', "$type:{$post['title']} ({$post['status']})");
-        return ['created' => true] + self::full($post) + ($warnings ? ['warnings' => $warnings] : []);
+        return ['created' => true] + self::full($post) + self::sharePreview($post) + ($warnings ? ['warnings' => $warnings] : []);
     }
 
     public static function toolUpdateContent(array $a): array
@@ -969,7 +970,7 @@ final class Mcp
         Posts::save($data, (int)$post['id']);
         $now = Posts::find((int)$post['id']);
         log_activity('mcp_content_updated', "{$type}:{$now['title']}" . (($data['status'] ?? null) ? " ({$now['status']})" : ''));
-        return ['updated' => true, 'revision_id' => $revision] + self::full($now) + ($warnings ? ['warnings' => $warnings] : []);
+        return ['updated' => true, 'revision_id' => $revision] + self::full($now) + self::sharePreview($now) + ($warnings ? ['warnings' => $warnings] : []);
     }
 
     /** Tool arguments › the input Api::writable() expects, with terms resolved to ids and fields checked. */
@@ -1034,6 +1035,21 @@ final class Mcp
         return $in;
     }
 
+    /**
+     * A preview link anyone can open (no sign-in) for an item that is not published: an existing link is reused while
+     * it has half its life left. Read-only keys only see links that already exist.
+     */
+    private static function sharePreview(array $post): array
+    {
+        $type = ContentModel::type((string)$post['type']);
+        if ($post['status'] === 'publish' || !$type || empty($type['public']) || !Auth::can('edit_posts')) {
+            return [];
+        }
+        $l = self::scope() === 'write' ? PreviewLinks::forPost((int)$post['id']) : (PreviewLinks::listFor((int)$post['id'])[0] ?? null);
+        return $l ? ['share_preview' => ['url' => $l['url'], 'expires_at' => $l['expires_at'], 'link_id' => $l['id'],
+            'note' => 'Anyone with this link sees the item as visitors would, until it expires (revoke_preview_links stops it sooner). Never indexed.']] : [];
+    }
+
     public static function toolWritePage(array $a): array
     {
         self::requireCap('edit_posts', 'edit content');
@@ -1046,10 +1062,13 @@ final class Mcp
         }
         $parsed = HtmlPages::fromDocument($html, null, 'ai');
         $data = $parsed['data'];
-        $data['head'] = HtmlPages::stripScripts((string)preg_replace('#<link\b[^>]*href=["\']?(?!https://|/)[^>]*>#i', '', $data['head']));
-        if (!Auth::can('unfiltered_html')) {
-            $data['body'] = HtmlPages::stripScripts($data['body']);
-            $warnings[] = 'Scripts and event handlers were removed (this user may not use unfiltered HTML).';
+        [$data['head'], $removed] = self::cleanPageHead((string)$data['head'], Auth::can('unfiltered_html'));
+        if ($removed) {
+            $warnings[] = 'Removed from <head>: ' . implode('; ', $removed) . '.';
+        }
+        if (!Auth::can('unfiltered_html') && ($clean = HtmlPages::stripScripts($data['body'])) !== $data['body']) {
+            $data['body'] = $clean;
+            $warnings[] = 'Scripts and event handlers were removed from the body (this user may not use unfiltered HTML).';
         }
         if (trim(HtmlPages::text($data['body'])) === '' && !preg_match('#<(img|video|iframe|svg)#i', $data['body'])) {
             throw new ToolError('The HTML has no visible content.');
@@ -1079,9 +1098,38 @@ final class Mcp
         }
         $now = Posts::find((int)$post['id']);
         log_activity('mcp_page_written', "{$now['type']}:{$now['title']} ({$now['status']})");
-        $out = self::full($now);
+        $out = self::full($now) + self::sharePreview($now);
         unset($out['content'], $out['design']['body'], $out['design']['head']);
         return ['saved' => true, 'created' => $created, 'revision_saved' => Revisions::count((int)$post['id']) > $before] + $out + ($warnings ? ['warnings' => $warnings] : []);
+    }
+
+    /**
+     * The <head> of a page written by an agent: <link> tags must point at https:// or a path on this site
+     * (stylesheets, fonts, preconnect, preload); http:// and relative links are removed. Scripts stay for users
+     * who may use unfiltered HTML. Returns [head, list of what was removed].
+     */
+    public static function cleanPageHead(string $head, bool $unfiltered): array
+    {
+        $removed = [];
+        $short = static fn(string $tag): string => mb_strlen($tag = (string)preg_replace('/\s+/', ' ', trim($tag))) > 140 ? mb_substr($tag, 0, 139) . '…' : $tag;
+        // The quote is possessive: without "+", a quoted https:// href backtracks to "no quote" and is removed.
+        $head = (string)preg_replace_callback('#<link\b[^>]*?\shref\s*=\s*["\']?+(?!https://|/)[^>]*>#i', static function ($m) use (&$removed, $short) {
+            $removed[] = $short($m[0]) . ' (only https:// or root-relative links)';
+            return '';
+        }, $head);
+        if (!$unfiltered) {
+            if (preg_match_all('#<script\b[^>]*>#i', $head, $mm)) {
+                foreach ($mm[0] as $tag) {
+                    $removed[] = $short($tag) . ' (this user may not use unfiltered HTML)';
+                }
+            }
+            $clean = HtmlPages::stripScripts($head);
+            if ($clean !== $head && !$mm[0]) {
+                $removed[] = 'event handlers or javascript: links (this user may not use unfiltered HTML)';
+            }
+            $head = $clean;
+        }
+        return [$head, $removed];
     }
 
     /** HTML from an agent: body only, no scripts or event handlers; <style> blocks are handed back in $css. */

@@ -293,7 +293,7 @@ final class McpSite
                 . '(give colours a role; define the whole type scale; add the global classes pages will reuse), then check it with audit_design_system.',
             'inputSchema' => self::obj([
                 'colors' => $colors, 'remove_colors' => ['type' => 'array', 'maxItems' => 40, 'items' => ['type' => 'string', 'maxLength' => 40]],
-                'fonts' => self::obj(['heading' => $str(60, 'Any Google font name (e.g. "Playfair Display") or system-ui, Georgia, ui-monospace.'), 'body' => $str(60),
+                'fonts' => self::obj(['heading' => $str(60, 'Any Google font name (e.g. "Playfair Display"), a self-hosted family saved with save_font_family, or system-ui, Georgia, ui-monospace.'), 'body' => $str(60),
                     'accent' => $str(60, 'Optional third font for display text, e.g. "Instrument Serif"; var(--font-accent) (falls back to the heading font). "" removes it.'),
                     'google' => ['type' => 'boolean', 'description' => 'Load the fonts from Google Fonts.']]),
                 'type' => self::obj(array_fill_keys(array_keys(DesignSystem::TYPE_KEYS), $typeEntry)),
@@ -311,6 +311,20 @@ final class McpSite
                 'responsive' => ['type' => 'boolean', 'description' => 'Scale headings down on small screens.'],
             ])];
         // -------------------------------------------------------------- menus
+        $t['save_font_family'] = ['group' => 'Design system', 'title' => 'Self-hosted font family', 'write' => true, 'cap' => 'manage_settings',
+            'description' => 'Define a font family from WOFF2 (or WOFF) files in the media library: upload each file first (create_media_upload or upload_media), then pass faces '
+                . 'with their media ids, weight ("400", or a range like "100 900" for a variable font) and style. Replaces the family of that name. use_as makes it the heading, body '
+                . 'and/or accent font of the design system. Slate prints @font-face with font-display: swap and preloads the main file of the heading and body fonts; '
+                . 'such a family is never requested from Google Fonts.',
+            'inputSchema' => self::obj(['name' => $str(60, 'Family name used in CSS, e.g. "Syne".'),
+                'faces' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 24, 'items' => self::obj(['media_id' => ['type' => 'integer', 'minimum' => 1],
+                    'weight' => ['type' => 'string', 'pattern' => '^[0-9]{1,4}( [0-9]{1,4})?$', 'description' => '"400", "700", or "100 900" for a variable font.'],
+                    'style' => ['type' => 'string', 'enum' => Fonts::STYLES]], ['media_id'])],
+                'fallback' => ['type' => 'string', 'enum' => array_keys(Fonts::FALLBACKS), 'description' => 'Generic family used until the file loads (default sans-serif).'],
+                'use_as' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['heading', 'body', 'accent']]]], ['name', 'faces'])];
+        $t['delete_font_family'] = ['group' => 'Design system', 'title' => 'Remove a self-hosted font family', 'write' => true, 'cap' => 'manage_settings',
+            'description' => 'Remove a self-hosted family (its files stay in the media library). A heading, body or accent font that used it falls back to the default font. Needs confirm:true; ask the user first.',
+            'inputSchema' => self::obj(['name' => $str(60), 'confirm' => ['type' => 'boolean']], ['name'])];
         $t['list_menus'] = ['group' => 'Menus', 'title' => 'List menus', 'cap' => $siteCap,
             'description' => 'All menus with their items (resolved URLs) and the theme\'s menu locations (e.g. primary, footer) with the menu assigned to each.',
             'inputSchema' => self::obj([])];
@@ -400,6 +414,20 @@ final class McpSite
                 'styles' => ['type' => 'array', 'maxItems' => 50, 'items' => $str(200, '', 1)],
                 'apply' => ['type' => 'boolean', 'description' => 'Remove them (default false: only count).']]),
             'handler' => [self::class, 'toolCleanPageAssets']];
+        $t['create_preview_link'] = ['group' => 'Content', 'title' => 'Shareable preview link', 'write' => true, 'cap' => 'edit_posts',
+            'description' => 'A link anyone can open without signing in (a client, a reviewer, you) to see one item, also a draft, exactly as visitors would: '
+                . 'no admin bar, always noindex, never cached. It works until it expires (hours, default 24, at most 720) or is revoked with revoke_preview_links. '
+                . 'write_page, create_content, update_content and get_content already return share_preview for items that are not published; use this for a fresh link or another lifetime.',
+            'inputSchema' => self::obj(['id' => ['type' => 'integer', 'minimum' => 1], 'hours' => ['type' => 'integer', 'minimum' => 1, 'maximum' => PreviewLinks::MAX_HOURS]], ['id'])];
+        $t['revoke_preview_links'] = ['group' => 'Content', 'title' => 'Revoke preview links', 'write' => true, 'cap' => 'edit_posts',
+            'description' => 'Stop shared preview links of one item at once: link_id for one link, otherwise all of them. Without revoke:true only lists the active links.',
+            'inputSchema' => self::obj(['id' => ['type' => 'integer', 'minimum' => 1], 'link_id' => ['type' => 'string', 'pattern' => '^[a-f0-9]{16}$'],
+                'revoke' => ['type' => 'boolean', 'description' => 'Revoke (default false: only list).']], ['id'])];
+        $t['trash_content'] = ['group' => 'Content', 'title' => 'Move content to trash', 'write' => true, 'cap' => 'delete_posts',
+            'description' => 'Move one item to the trash, e.g. a test draft. Only drafts and items pending review unless any_status:true (ask the user first for published items). '
+                . 'Nothing is deleted for good: a person restores it from the dashboard (Content › Trash, Restore), and shared preview links of the item stop working. '
+                . 'The homepage and the posts page cannot be trashed.',
+            'inputSchema' => self::obj(['id' => ['type' => 'integer', 'minimum' => 1], 'any_status' => ['type' => 'boolean', 'description' => 'Also published, private or scheduled items (default false).']], ['id'])];
         $t['replace_urls'] = ['group' => 'Content', 'title' => 'Search and replace links', 'write' => true, 'cap' => 'manage_settings',
             'description' => 'Change one address to another in content (content, excerpts, term descriptions), custom fields, SEO data (canonical, schema) and menus, '
                 . 'e.g. a moved section (/blog/ → /articles/) or another domain (https://old.example.com → https://www.example.com). Matches http and https, with or without www, '
@@ -1119,6 +1147,7 @@ final class McpSite
             'type' => $ds['type'], 'layout' => $ds['layout'], 'classes' => array_map(static fn($c) => $c + ['group' => DesignSystem::classGroup($c)], $ds['classes']),
             'vars' => array_map(static fn($v) => $v + ['css_variable' => "var(--{$v['name']})"], (array)($ds['vars'] ?? [])),
             'apply_elements' => !empty($ds['apply_elements']), 'responsive' => !empty($ds['responsive']),
+            'self_hosted_fonts' => array_values(array_map([Fonts::class, 'describe'], Fonts::all())),
             'suggested_fonts' => array_merge(DesignSystem::FONTS, array_keys(DesignSystem::SYSTEM_FONTS)),
             'type_keys' => DesignSystem::TYPE_KEYS,
             'color_roles' => DesignSystem::COLOR_ROLES, 'class_groups' => DesignSystem::CLASS_GROUPS,
@@ -1482,6 +1511,94 @@ final class McpSite
         }
         unset($res['ok']);
         return $res + ['current' => SiteAddress::current(), 'applied' => !empty($a['apply'])];
+    }
+
+    public static function toolCreatePreviewLink(array $a): array
+    {
+        $post = Mcp::findPost((int)$a['id'], true);
+        $type = ContentModel::type((string)$post['type']);
+        if (!$type || empty($type['public'])) {
+            throw new ToolError('Items of this type have no page on the website, so there is nothing to preview.');
+        }
+        $l = PreviewLinks::create((int)$post['id'], (int)($a['hours'] ?? PreviewLinks::HOURS));
+        return ['url' => $l['url'], 'expires_at' => $l['expires_at'], 'link_id' => $l['id'], 'status' => $post['status'],
+            'active_links' => count(PreviewLinks::all((int)$post['id']))];
+    }
+
+    public static function toolRevokePreviewLinks(array $a): array
+    {
+        $post = Mcp::findPost((int)$a['id'], true);
+        if (empty($a['revoke'])) {
+            return ['revoked' => 0, 'links' => PreviewLinks::listFor((int)$post['id'])];
+        }
+        $n = PreviewLinks::revoke((int)$post['id'], isset($a['link_id']) ? (string)$a['link_id'] : null);
+        return ['revoked' => $n, 'links' => PreviewLinks::listFor((int)$post['id'])];
+    }
+
+    public static function toolTrashContent(array $a): array
+    {
+        $post = Mcp::findPost((int)$a['id'], true);
+        $id = (int)$post['id'];
+        if ($post['status'] === 'trash') {
+            return ['trashed' => false, 'id' => $id, 'note' => 'Already in the trash.'];
+        }
+        if ((int)$post['author_id'] !== Auth::id() && !Auth::can('delete_others_posts')) {
+            throw new ToolError('The user of this key may not delete content of other users.');
+        }
+        if (!in_array($post['status'], ['draft', 'pending'], true) && empty($a['any_status'])) {
+            throw new ToolError("Item $id is {$post['status']}: only drafts and items pending review are trashed unless any_status is true. Ask the user first.");
+        }
+        if (in_array($id, [(int)Options::get('front_page_id'), (int)Options::get('posts_page_id')], true) && Options::get('front_page') === 'page') {
+            throw new ToolError("Item $id is the homepage or the posts page; choose another one under Settings › Homepage first.");
+        }
+        Posts::delete($id);
+        PreviewLinks::revoke($id);
+        log_activity('mcp_content_trashed', "{$post['type']}:{$post['title']} ({$post['status']})");
+        return ['trashed' => true, 'id' => $id, 'title' => (string)$post['title'], 'previous_status' => $post['status'],
+            'restore' => 'In the dashboard: ' . Mcp::absAdmin('content/' . $post['type'] . '?view=trash') . ' → Restore (comes back as a draft).'];
+    }
+
+    public static function toolSaveFontFamily(array $a): array
+    {
+        $res = Fonts::save((string)$a['name'], (array)$a['faces'], (string)($a['fallback'] ?? 'sans-serif'));
+        if (!$res['ok']) {
+            throw new ToolError($res['error'] . (!empty($res['warnings']) ? ' ' . implode(' ', $res['warnings']) : ''));
+        }
+        $roles = array_values(array_intersect((array)($a['use_as'] ?? []), ['heading', 'body', 'accent']));
+        if ($roles) {
+            self::setFontRoles($res['family']['name'], $roles);
+        }
+        $ds = DesignSystem::get();
+        return ['saved' => true, 'family' => $res['family'], 'fonts' => ['heading' => $ds['fonts']['heading'], 'body' => $ds['fonts']['body'], 'accent' => $ds['fonts']['accent'] ?? '']]
+            + (!empty($res['warnings']) ? ['warnings' => $res['warnings']] : []);
+    }
+
+    public static function toolDeleteFontFamily(array $a): array
+    {
+        $f = Fonts::get((string)$a['name']) ?? throw new ToolError('No self-hosted family named “' . $a['name'] . '”.');
+        if (empty($a['confirm'])) {
+            throw new ToolError('Removing the family “' . $f['name'] . '” needs confirm:true. Ask the user first.');
+        }
+        Fonts::delete($f['name']);
+        $ds = DesignSystem::get();
+        $reset = array_keys(array_filter(['heading' => $ds['fonts']['heading'], 'body' => $ds['fonts']['body'], 'accent' => $ds['fonts']['accent'] ?? ''], static fn($n) => $n === $f['name']));
+        if ($reset) {
+            $d = DesignSystem::defaults()['fonts'];
+            self::setFontRoles('', $reset, $d);
+        }
+        return ['deleted' => true, 'name' => $f['name'], 'roles_reset_to_default' => $reset];
+    }
+
+    /** Set heading/body/accent of the stored design system to a family (or to the defaults). */
+    private static function setFontRoles(string $name, array $roles, array $defaults = []): void
+    {
+        $raw = Options::get('design_system');
+        $raw = is_array($raw) ? $raw : DesignSystem::get();
+        foreach ($roles as $r) {
+            $raw['fonts'][$r] = $name !== '' ? $name : (string)($defaults[$r] ?? '');
+        }
+        Options::set('design_system', $raw);
+        PageCache::clear();
     }
 
     public static function toolReplaceUrls(array $a): array

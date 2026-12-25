@@ -73,11 +73,13 @@ final class Media
         $original = (string)$file['name'];
         $ext = strtolower(pathinfo($original, PATHINFO_EXTENSION));
         $allowed = array_filter(array_map('trim', explode(',', strtolower((string)Options::get('media_allowed')))));
-        if (!$ext || in_array($ext, self::BLOCKED, true) || !in_array($ext, $allowed, true)) {
+        // Web fonts are always accepted when the file really is one (Appearance › Fonts, save_font_family).
+        $font = in_array($ext, Fonts::EXT, true) && Fonts::isFontFile($tmp) === $ext;
+        if (!$ext || in_array($ext, self::BLOCKED, true) || (!in_array($ext, $allowed, true) && !$font)) {
             return ['ok' => false, 'error' => "Files of type .$ext are not allowed."];
         }
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp) ?: 'application/octet-stream';
-        if (self::mimeMismatch($ext, $mime)) {
+        if (in_array($ext, Fonts::EXT, true) && !$font || self::mimeMismatch($ext, $mime)) {
             return ['ok' => false, 'error' => 'The file contents do not match its extension.'];
         }
 

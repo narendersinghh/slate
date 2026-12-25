@@ -88,15 +88,16 @@
 
   // ---- fonts and preview CSS ----
   const loaded = new Set();
+  const own = cfg.ownFonts || {};
   const loadFont = (f) => {
-    if (!f || loaded.has(f) || cfg.systemFonts[f]) return;
+    if (!f || loaded.has(f) || cfg.systemFonts[f] || own[f]) return;
     loaded.add(f);
     const l = document.createElement('link');
     l.rel = 'stylesheet';
     l.href = 'https://fonts.googleapis.com/css2?family=' + f.replace(/ /g, '+') + (cfg.singleWeightFonts.includes(f) ? ':ital@0;1' : ':wght@300;400;500;600;700;800') + '&display=swap';
     document.head.appendChild(l);
   };
-  const family = (f) => cfg.systemFonts[f] ? (f === 'Georgia' ? 'Georgia, serif' : f === 'ui-monospace' ? 'ui-monospace, monospace' : 'system-ui, sans-serif') : '"' + f + '", system-ui, sans-serif';
+  const family = (f) => own[f] ? own[f] : cfg.systemFonts[f] ? (f === 'Georgia' ? 'Georgia, serif' : f === 'ui-monospace' ? 'ui-monospace, monospace' : 'system-ui, sans-serif') : '"' + f + '", system-ui, sans-serif';
   const clean = (css) => String(css || '').replace(/[<>{}]/g, '');
   let styleEl = null;
   function preview() {
@@ -235,8 +236,10 @@
 
   // ---- typography ----
   const fontOptions = (cur, optional) => {
-    const list = !cur || cfg.fonts.includes(cur) || cfg.systemFonts[cur] ? cfg.fonts : [cur].concat(cfg.fonts);
-    return (optional ? '<option value=""' + (cur ? '' : ' selected') + '>None (uses the heading font)</option>' : '') + '<optgroup label="Google Fonts">' + list.map((f) => '<option' + (f === cur ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</optgroup>' +
+    const list = !cur || cfg.fonts.includes(cur) || cfg.systemFonts[cur] || own[cur] ? cfg.fonts : [cur].concat(cfg.fonts);
+    const mine = Object.keys(own);
+    return (optional ? '<option value=""' + (cur ? '' : ' selected') + '>None (uses the heading font)</option>' : '') +
+      (mine.length ? '<optgroup label="Self-hosted">' + mine.map((f) => '<option' + (f === cur ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</optgroup>' : '') + '<optgroup label="Google Fonts">' + list.map((f) => '<option' + (f === cur ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</optgroup>' +
       '<optgroup label="System">' + Object.entries(cfg.systemFonts).map(([k, l]) => '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</optgroup>';
   };
   const fontFamily = (k) => ds.fonts[k] ? family(ds.fonts[k]) : family(ds.fonts.heading);

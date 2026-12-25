@@ -200,7 +200,7 @@ final class PageCache
 
     public static function store(string $html): void
     {
-        if (self::$skip || !Options::get('cache_pages', true) || !self::cacheable() || http_response_code() !== 200
+        if (self::$skip || PreviewLinks::$active || !Options::get('cache_pages', true) || !self::cacheable() || http_response_code() !== 200
             || session_status() === PHP_SESSION_ACTIVE || Options::get('maintenance_mode') || !Hooks::filter('page_cacheable', true)) {
             return;
         }

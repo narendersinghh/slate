@@ -196,7 +196,11 @@ function format_bytes(int|float $bytes): string
 
 function str_limit(string $text, int $limit = 160): string
 {
-    $text = trim(preg_replace('/\s+/', ' ', strip_tags($text)));
+    if (str_contains($text, '<')) {
+        // Block tags and line breaks separate words: "<h2>Hi</h2><p>There</p>" is "Hi There", not "HiThere".
+        $text = (string)preg_replace(['#<(script|style|template|noscript)\b[^>]*>.*?</\1\s*>#is', '#<(?:/?(?:p|div|h[1-6]|li|ul|ol|dl|dt|dd|section|article|header|footer|main|nav|aside|blockquote|figure|figcaption|table|thead|tbody|tr|td|th|pre|address|details|summary|form|fieldset|legend|label|option|button)\b[^>]*|br\b[^>]*|hr\b[^>]*)>#i'], [' ', ' '], $text);
+    }
+    $text = trim((string)preg_replace('/\s+/u', ' ', strip_tags($text)));
     return mb_strlen($text) > $limit ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text;
 }
 

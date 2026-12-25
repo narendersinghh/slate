@@ -92,19 +92,43 @@ final class Installer
         return [];
     }
 
+    /** Starter pages of a new site (slug => [title, content]); plan_site treats them as not built while they are unchanged. */
+    public const STARTER_PAGES = [
+        'home' => ['Home', '<h2>Welcome to Slate</h2><p>This is your homepage. Edit it from the dashboard or right here on the page using frontend editing.</p>'],
+        'about' => ['About', '<p>Tell your visitors who you are and what you do.</p>'],
+        'contact' => ['Contact', '<p>How can people reach you?</p>'],
+        'blog' => ['Blog', ''],
+    ];
+    public const STARTER_MENU = ['Home', 'About', 'Blog', 'Contact'];
+    public const STARTER_TAGLINE = 'Just another Slate website';
+
+    /** Is this page one of the starter pages, still as it was installed? */
+    public static function isStarterPage(array $p): bool
+    {
+        $s = self::STARTER_PAGES[$p['slug'] ?? ''] ?? null;
+        return $s !== null && ($p['type'] ?? '') === 'page' && (string)$p['title'] === $s[0] && trim((string)$p['content']) === $s[1]
+            && empty(((array)(is_array($p['fields'] ?? null) ? $p['fields'] : json_decode((string)($p['fields'] ?? ''), true)))['_html']);
+    }
+
+    /** Are the menus still only the starter menu? */
+    public static function isStarterMenus(array $menus): bool
+    {
+        return count($menus) === 1 && array_column((array)($menus[0]['items'] ?? []), 'label') === self::STARTER_MENU
+            && !array_filter((array)$menus[0]['items'], static fn($i) => !empty($i['children']));
+    }
+
     private static function seed(): void
     {
         if (DB::val('SELECT COUNT(*) FROM {{posts}}')) {
             return;
         }
         $cat = Terms::save('category', ['name' => 'Uncategorized', 'slug' => 'uncategorized']);
-        $home = Posts::save(['type' => 'page', 'title' => 'Home', 'slug' => 'home', 'status' => 'publish',
-            'content' => '<h2>Welcome to Slate</h2><p>This is your homepage. Edit it from the dashboard or right here on the page using frontend editing.</p>']);
-        Posts::save(['type' => 'page', 'title' => 'About', 'slug' => 'about', 'status' => 'publish',
-            'content' => '<p>Tell your visitors who you are and what you do.</p>']);
-        Posts::save(['type' => 'page', 'title' => 'Contact', 'slug' => 'contact', 'status' => 'publish',
-            'content' => '<p>How can people reach you?</p>', 'seo' => ['schema_type' => 'ContactPage']]);
-        $blog = Posts::save(['type' => 'page', 'title' => 'Blog', 'slug' => 'blog', 'status' => 'publish', 'content' => '']);
+        $ids = [];
+        foreach (self::STARTER_PAGES as $slug => [$title, $content]) {
+            $ids[$slug] = Posts::save(['type' => 'page', 'title' => $title, 'slug' => $slug, 'status' => 'publish', 'content' => $content]
+                + ($slug === 'contact' ? ['seo' => ['schema_type' => 'ContactPage']] : []));
+        }
+        [$home, $blog] = [$ids['home'], $ids['blog']];
         Posts::save(['type' => 'post', 'title' => 'Hello world', 'slug' => 'hello-world', 'status' => 'publish',
             'excerpt' => 'Your first post on Slate.', 'terms' => ['category' => [$cat]],
             'content' => '<p>Welcome to Slate. This is your first post. Edit or delete it, then start writing!</p>']);

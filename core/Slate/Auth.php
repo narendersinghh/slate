@@ -34,6 +34,13 @@ final class Auth
         return self::$user = $user;
     }
 
+    /** Serve the rest of this request as a visitor (no admin bar, no editing), e.g. for a shared preview link. The session is kept. */
+    public static function guest(): void
+    {
+        self::$resolved = true;
+        self::$user = null;
+    }
+
     /** The signed-in user if already looked up in this request, without starting a session or querying (safe in error handlers). */
     public static function resolvedUser(): ?array
     {

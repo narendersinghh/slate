@@ -155,6 +155,26 @@ $pubLocal = $p['published_at'] ? local_date($p['published_at'], 'Y-m-d\TH:i') : 
         </div>
       </section>
 
+      <?php if ($post && !in_array($post['status'], ['publish', 'trash'], true) && !empty(\Slate\ContentModel::type($slug)['public'])): $plinks = \Slate\PreviewLinks::listFor((int)$post['id']); ?>
+      <section class="card" id="preview-links" data-preview-links>
+        <div class="card-head"><h2>Share preview</h2></div>
+        <div class="card-pad stack-sm">
+          <small class="help">A link anyone can open without signing in, to see this <?= e(strtolower((string)(\Slate\ContentModel::type($slug)['singular'] ?? 'item'))) ?> as visitors will. Never indexed by search engines.</small>
+          <?php foreach ($plinks as $pl): ?>
+          <div class="stack-sm" data-preview-link="<?= e($pl['id']) ?>">
+            <div style="display:flex;gap:6px"><input class="input" value="<?= e($pl['url']) ?>" readonly aria-label="Preview link" onclick="this.select()"><button type="button" class="btn btn-sm" data-copy="<?= e($pl['url']) ?>"><?= icon('copy', 13) ?></button></div>
+            <small class="muted">Expires <?= e(local_date(str_replace(['T', 'Z'], [' ', ''], $pl['expires_at']), 'M j, g:i a')) ?> ·
+              <button type="submit" class="link link-danger" formaction="<?= e(admin_url("content/$slug/{$post['id']}/preview-links/revoke")) ?>" name="link_id" value="<?= e($pl['id']) ?>" formnovalidate>Revoke</button></small>
+          </div>
+          <?php endforeach; ?>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <select class="input" name="preview_hours" aria-label="Valid for" style="width:auto"><?php foreach ([24 => '24 hours', 72 => '3 days', 168 => '7 days', 720 => '30 days'] as $h => $l): ?><option value="<?= $h ?>"><?= $l ?></option><?php endforeach; ?></select>
+            <button type="submit" class="btn btn-sm" formaction="<?= e(admin_url("content/$slug/{$post['id']}/preview-links")) ?>" formnovalidate data-create-preview><?= icon('link', 13) ?> <?= $plinks ? 'New link' : 'Create link' ?></button>
+          </div>
+        </div>
+      </section>
+      <?php endif; ?>
+
       <?php /* Goraiya works inside the editor: the button in the header and the sparrow next to selected text. */ ?>
 
       <?php if ($post && \Slate\HtmlPages::active($post)): $dmode = \Slate\HtmlPages::design((array)\Slate\HtmlPages::data($post)); $src = (string)(\Slate\HtmlPages::data($post)['import']['url'] ?? ''); ?>

@@ -381,6 +381,22 @@ final class Mcp
                     'id' => $id,
                     'title' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 255],
                 ] + $common + ['status' => ['type' => 'string', 'enum' => ['draft', 'pending', 'publish', 'private'], 'description' => 'publish/private need a user who may publish. Only change when the user asked for it.'], 'publish_at' => ['type' => 'string', 'description' => 'Schedule publishing: a date-time in the site timezone ("2026-12-24 09:00") or ISO 8601 with offset. A future time makes the item Scheduled; it goes live by itself then. Needs a user who may publish; only when the user asked for it.']]]],
+            'bulk_content' => ['title' => 'Create or update many items', 'annotations' => $rw, 'write' => true,
+                'description' => 'Create and/or update up to 100 items in one call (directory listings, products, imports), instead of one create_content / '
+                    . 'update_content call per item. Each entry takes the same values as those tools: with id it updates that item (send only what changes), '
+                    . 'without id it creates one (type and title required; a draft unless publish:true and the user may publish). Entries are saved in order and '
+                    . 'one failing entry does not stop the rest (unless stop_on_error). Returns one short result per entry: index, action, ok, id, title, status, '
+                    . 'url, warnings or error; get_content ids:[…] gives the full items afterwards.',
+                'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['items'], 'properties' => [
+                    'items' => ['type' => 'array', 'minItems' => 1, 'maxItems' => self::BULK_MAX, 'items' => ['type' => 'object', 'additionalProperties' => false, 'properties' => [
+                        'id' => $id + ['description' => 'Item to update. Omit to create a new item.'],
+                        'type' => ['type' => 'string', 'description' => 'Content type slug for a new item.'],
+                        'title' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 255],
+                    ] + $common + ['publish' => ['type' => 'boolean', 'description' => 'New items: publish right away (only when the user asked for it).'],
+                        'status' => ['type' => 'string', 'enum' => ['draft', 'pending', 'publish', 'private'], 'description' => 'Existing items: new status (only when the user asked for it).'],
+                        'publish_at' => ['type' => 'string', 'description' => 'Schedule publishing (site timezone, or ISO 8601 with offset).']]]],
+                    'stop_on_error' => ['type' => 'boolean', 'description' => 'Stop at the first failing entry (the ones before it stay saved). Default false.'],
+                ]]],
             'write_page' => ['title' => 'Write a designed page (full HTML)', 'annotations' => $rw, 'write' => true,
                 'description' => $designHelp,
                 'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['html'], 'properties' => [
@@ -929,6 +945,42 @@ final class Mcp
         return ['created' => true] + self::full($post) + self::sharePreview($post) + ($warnings ? ['warnings' => $warnings] : []);
     }
 
+    /** Entries one bulk_content call may carry. */
+    public const BULK_MAX = 100;
+
+    public static function toolBulkContent(array $a): array
+    {
+        self::requireCap('edit_posts', 'create or edit content');
+        $items = array_values((array)($a['items'] ?? []));
+        if (!$items || count($items) > self::BULK_MAX) {
+            throw new ToolError('Send 1 to ' . self::BULK_MAX . ' items.');
+        }
+        $results = [];
+        $counts = ['created' => 0, 'updated' => 0, 'failed' => 0];
+        foreach ($items as $i => $item) {
+            $item = (array)$item;
+            $update = !empty($item['id']);
+            $r = ['index' => $i, 'action' => $update ? 'update' : 'create'];
+            try {
+                if (!$update && (empty($item['type']) || !isset($item['title']))) {
+                    throw new ToolError('A new item needs type and title (or pass id to update an item).');
+                }
+                $out = $update ? self::toolUpdateContent($item) : self::toolCreateContent($item);
+                $r += ['ok' => true, 'id' => $out['id'] ?? null, 'title' => $out['title'] ?? null, 'status' => $out['status'] ?? null, 'url' => $out['url'] ?? null]
+                    + (!empty($out['warnings']) ? ['warnings' => $out['warnings']] : []);
+                $counts[$update ? 'updated' : 'created']++;
+            } catch (ToolError $e) {
+                $r += ['ok' => false, 'error' => $e->getMessage()] + ($update ? ['id' => (int)$item['id']] : []);
+                $counts['failed']++;
+            }
+            $results[] = $r;
+            if (!$r['ok'] && !empty($a['stop_on_error'])) {
+                break;
+            }
+        }
+        return $counts + ['skipped' => count($items) - count($results), 'results' => $results];
+    }
+
     public static function toolUpdateContent(array $a): array
     {
         self::requireCap('edit_posts', 'edit content');
@@ -1019,7 +1071,7 @@ final class Mcp
                         $t = Terms::find($v);
                         $t && $t['taxonomy'] === $tax ? $ids[] = $v : $warnings[] = "Ignored term id $v: not a $tax term.";
                     } elseif (($v = trim((string)$v)) !== '') {
-                        $t = Terms::findBySlug($tax, slugify($v));
+                        $t = Terms::findByText($tax, $v);
                         if ($t) {
                             $ids[] = (int)$t['id'];
                         } elseif (Auth::can('manage_terms') && (self::$key['scope'] ?? '') === 'write') {

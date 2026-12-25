@@ -408,11 +408,13 @@ final class DesignSystem
         $mobile = '@media (max-width:' . (int)$l['bp_mobile'] . 'px){';
         $css .= $mobile . ':root{--gutter:var(--gutter-mobile);--section-space:var(--section-space-mobile)}}';
         if ($ds['apply_elements']) {
-            $css .= 'body{font:var(--type-body);color:var(--color-text);letter-spacing:' . $ds['type']['body']['tracking'] . 'em}';
+            // 'where': zero specificity, so a designed page's own rules for these elements always win.
+            $sel = $ds['apply_elements'] === 'where' ? static fn(string $s): string => ":where($s)" : static fn(string $s): string => $s;
+            $css .= $sel('body') . '{font:var(--type-body);color:var(--color-text);letter-spacing:' . $ds['type']['body']['tracking'] . 'em}';
             foreach (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as $h) {
-                $css .= "$h,.$h{font:var(--type-$h);letter-spacing:{$ds['type'][$h]['tracking']}em}";
+                $css .= $sel("$h,.$h") . "{font:var(--type-$h);letter-spacing:{$ds['type'][$h]['tracking']}em}";
             }
-            $css .= 'small,.small{font:var(--type-small)}';
+            $css .= $sel('small,.small') . '{font:var(--type-small)}';
         }
         foreach ($ds['colors'] as $c) {
             $id = $c['id'];
@@ -466,8 +468,9 @@ final class DesignSystem
     /** Brand palette for the admin (when "match website" is on): primary + generated shades. */
     /**
      * Designed pages written by AI (write_page over MCP, Goraiya) are told to use the design-system variables and classes.
-     * When such a page (keeping its own design) uses var(--…), it gets the variables, fonts and global classes, but not the
-     * element styles (h1-h6, body): its own CSS, printed after this, stays in charge. Imported pages are left untouched.
+     * When such a page (keeping its own design) uses var(--…), it gets the variables, fonts and global classes, and (when the
+     * site applies them) the element styles for body, h1-h6 and small at zero specificity, so a heading looks the same as in
+     * templates while any rule of the page's own CSS still wins. Imported pages are left untouched.
      */
     public static function designedPageHead(?array $post): string
     {
@@ -482,7 +485,8 @@ final class DesignSystem
             $out .= '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
                 . '<link rel="stylesheet" href="' . e($url) . '">';
         }
-        return $out . Fonts::head($ds) . '<style id="ds-vars">' . self::css(['apply_elements' => false] + $ds) . '</style>';
+        // Element styles (body, h1-h6, small) when the site applies them, at zero specificity: the page's own CSS still wins.
+        return $out . Fonts::head($ds) . '<style id="ds-vars">' . self::css(['apply_elements' => !empty($ds['apply_elements']) ? 'where' : false] + $ds) . '</style>';
     }
 
     public static function adminCss(): string

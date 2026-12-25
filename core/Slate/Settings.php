@@ -51,6 +51,14 @@ final class Settings
                     ['key' => 'privacy_page_id', 'type' => 'select', 'label' => 'Privacy policy page', 'default' => 0, 'options' => 'pages',
                         'help' => 'Cookie banners, forms and templates link to it ({{site.privacy_url}}). Chosen by page, so links follow if its address changes.'],
                 ]],
+                'search' => ['label' => 'Search', 'intro' => 'How site search and the {{#list}} search box understand what visitors type.', 'fields' => [
+                    ['key' => 'search_synonyms', 'type' => 'textarea', 'label' => 'Words that mean the same', 'default' => '', 'rows' => 6,
+                        'placeholder' => "doctor, physician, gp\ncar, vehicle, automobile", 'help' => 'One group per line, separated by commas. Searching for any word of a group also finds the others.'],
+                    ['key' => 'search_misspellings', 'type' => 'textarea', 'label' => 'Common misspellings', 'default' => '', 'rows' => 6,
+                        'placeholder' => "recieve = receive\nbussiness = business", 'help' => 'One per line: the misspelling, "=", the right word. Searches use the right word.'],
+                    ['key' => 'search_suggest', 'type' => 'toggle', 'label' => 'Suggest a correction', 'default' => true,
+                        'help' => 'When nothing matches, look for a close word in your titles and terms ("plumer" › "plumber") and show those results.'],
+                ]],
                 'permalinks' => ['label' => 'Permalinks', 'fields' => [
                     ['key' => 'permalink_post', 'type' => 'select', 'label' => 'Post URL structure', 'default' => '/%slug%/', 'options' => [
                         '/%slug%/' => 'Post name, /sample-post/',
@@ -193,6 +201,9 @@ final class Settings
                     ['key' => 'seo_facebook_app_id', 'type' => 'text', 'label' => 'Facebook App ID', 'default' => ''],
                 ]],
                 'redirects' => ['label' => 'Redirects', 'render' => 'redirects'],
+                'links' => ['label' => 'Broken links', 'render' => 'link-check', 'render_first' => true,
+                    'intro' => 'Links stored in URL fields (a website, a booking page, a profile) of published items are checked a few at a time each hour, each about once a week. A link shows here when it is gone (404, 410) or fails twice in a row.',
+                    'fields' => [['key' => 'link_check_enabled', 'type' => 'toggle', 'label' => 'Check links in URL fields', 'default' => true]]],
             ]],
 
             'email' => ['label' => 'Email', 'icon' => 'mail', 'description' => 'Who emails come from and how they are delivered.', 'sections' => [

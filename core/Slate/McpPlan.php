@@ -39,11 +39,14 @@ final class McpPlan
                 'handler' => [self::class, 'toolSaveSitePlan'],
                 'description' => 'Store the plan agreed with the user so later sessions continue from it (plan_site returns it as stored_plan). Sections sent replace the stored ones, '
                     . 'others stay (replace:true replaces the whole plan; a section set to null is removed). Sections: ' . implode(', ', array_keys(SitePlan::SECTIONS)) . '. '
-                    . 'steps tracks progress: {"design_system": "done", "pages": "doing"} (todo, doing, done, skipped). Keep it to decisions and lists, not page copy. '
+                    . 'steps tracks progress with exactly these step names: ' . implode(', ', array_keys(SitePlan::STEPS)) . ', each set to ' . implode(', ', SitePlan::STEP_STATES)
+                    . ', e.g. {"design_system": "done", "pages": "doing"}. Keep it to decisions and lists, not page copy. '
                     . 'Saving the plan does not change the site: apply it with update_design_system, save_post_type, save_template, write_page …',
                 'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['plan'], 'properties' => [
                     'plan' => ['type' => 'object', 'additionalProperties' => false, 'description' => 'Plan sections (see plan_site plan_template).',
-                        'properties' => array_map(static fn($d) => $section + ['description' => $d], SitePlan::SECTIONS)],
+                        'properties' => ['steps' => ['type' => ['object', 'null'], 'additionalProperties' => false, 'description' => 'Progress per step (only these names).',
+                            'properties' => array_map(static fn($d) => ['type' => 'string', 'enum' => SitePlan::STEP_STATES, 'description' => $d], SitePlan::STEPS)]]
+                            + array_map(static fn($d) => $section + ['description' => $d], SitePlan::SECTIONS)],
                     'replace' => ['type' => 'boolean', 'description' => 'Replace the whole stored plan instead of merging sections (with an empty plan {} the stored plan is deleted). Default false.'],
                 ]]],
             'audit_design_system' => ['group' => 'Design system', 'title' => 'Check the design system', 'annotations' => $ro, 'cap' => $cap,

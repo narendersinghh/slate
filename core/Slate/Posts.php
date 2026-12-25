@@ -11,6 +11,33 @@ final class Posts
 
     private static array $cache = [];
 
+    /** A JSON field read as text on both databases (SQLite returns JSON numbers and booleans as numbers). */
+    private static function asText(string $col): string
+    {
+        return DB::$driver === 'sqlite' ? "CAST($col AS TEXT)" : $col;
+    }
+
+    /** For an "equals" filter on a true/false field (or a value spelled true/false): the wanted state; otherwise null. */
+    private static function toggleValue(string $name, string $value, array $types): ?bool
+    {
+        $v = strtolower(trim($value));
+        $truthy = in_array($v, ['1', 'true', 'yes', 'on'], true);
+        if (!$truthy && !in_array($v, ['0', 'false', 'no', 'off', ''], true)) {
+            return null;
+        }
+        if ($v === 'true' || $v === 'false') {
+            return $truthy;
+        }
+        static $toggles = [];
+        foreach ($types as $t) {
+            $toggles[$t] ??= array_keys(array_filter(ContentModel::fieldsFor('post', (string)$t), static fn($f) => ($f['type'] ?? '') === 'toggle'));
+            if (in_array($name, $toggles[$t], true)) {
+                return $truthy;
+            }
+        }
+        return null;
+    }
+
     public static function hydrate(?array $row): ?array
     {
         if (!$row) {
@@ -97,6 +124,33 @@ final class Posts
             $where[] = '(p.title LIKE :q OR p.content LIKE :q2)';
             $params['q'] = $params['q2'] = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $args['search']) . '%';
         }
+        // Visitor search (Search::groups): every group must match, any word of a group may, in the title, excerpt, content,
+        // custom fields or the names of the item's terms.
+        // Custom fields are stored as JSON, so a word that is part of a field name or a JSON literal skips them.
+        $keyWords = null;
+        foreach (array_values((array)($args['search_groups'] ?? [])) as $gi => $group) {
+            $any = [];
+            foreach (array_slice(array_values((array)$group), 0, 12) as $wi => $word) {
+                $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], (string)$word) . '%';
+                if ($keyWords === null) {
+                    $keyWords = 'true false null';
+                    foreach ($types as $t) {
+                        $keyWords .= ' ' . implode(' ', array_keys(ContentModel::fieldsFor('post', (string)$t)));
+                    }
+                    $keyWords = mb_strtolower($keyWords);
+                }
+                $cols = str_contains($keyWords, mb_strtolower((string)$word)) ? ['p.title', 'p.excerpt', 'p.content'] : ['p.title', 'p.excerpt', 'p.content', 'p.fields'];
+                foreach ($cols as $ci => $c) {
+                    $any[] = "$c LIKE :sg{$gi}_{$wi}_$ci";
+                    $params["sg{$gi}_{$wi}_$ci"] = $like;
+                }
+                $any[] = "p.id IN (SELECT sgr.post_id FROM {{term_relationships}} sgr INNER JOIN {{terms}} sgt ON sgt.id = sgr.term_id WHERE sgt.name LIKE :sg{$gi}_{$wi}_t)";
+                $params["sg{$gi}_{$wi}_t"] = $like;
+            }
+            if ($any) {
+                $where[] = '(' . implode(' OR ', $any) . ')';
+            }
+        }
         if (isset($args['parent'])) {
             $where[] = $args['parent'] ? 'p.parent_id = :parent' : 'p.parent_id IS NULL';
             if ($args['parent']) {
@@ -151,6 +205,11 @@ final class Posts
             $where[] = "p.id NOT IN (SELECT xtr.post_id FROM {{term_relationships}} xtr WHERE xtr.term_id IN ($in))";
             $params += $p;
         }
+        // Items in every one of these terms (one per taxonomy, e.g. topic AND region).
+        foreach (array_values(array_map('intval', (array)($args['terms_all'] ?? []))) as $ti => $tid) {
+            $where[] = "p.id IN (SELECT tar.post_id FROM {{term_relationships}} tar WHERE tar.term_id = :tall$ti)";
+            $params["tall$ti"] = $tid;
+        }
         // Only items with a featured image.
         if (!empty($args['has_image'])) {
             $where[] = 'p.featured_media_id IS NOT NULL AND p.featured_media_id > 0';
@@ -181,11 +240,17 @@ final class Posts
                 $sym = ['gt' => '>', 'gte' => '>=', 'lt' => '<', 'lte' => '<='][$op];
                 $where[] = is_numeric($value) ? "CAST($col AS DECIMAL(20,6)) $sym :$key" : "$col $sym :$key";
                 $params[$key] = is_numeric($value) ? $value + 0 : $value;
+            } elseif (($bool = self::toggleValue($name, $value, $types)) !== null) {
+                // True/false fields are stored as JSON true/false (read back as 1/0 on SQLite, "true"/"false" on MySQL); imported
+                // items may hold 1/"1"/"yes". Any of these counts as on, and a missing value as off.
+                $on = "LOWER(CAST($col AS CHAR(10))) IN ('1','true','yes','on')";
+                $where[] = ($bool xor $op === 'ne') ? $on : "($col IS NULL OR NOT $on)";
             } elseif ($op === 'ne') {
-                $where[] = "($col IS NULL OR $col <> :$key)";
+                $where[] = "($col IS NULL OR " . self::asText($col) . " <> :$key)";
                 $params[$key] = $value;
             } else {
-                $where[] = "$col = :$key";
+                // As text, so a number stored as a JSON number (10) matches "10" on SQLite too.
+                $where[] = self::asText($col) . " = :$key";
                 $params[$key] = $value;
             }
         }
@@ -204,29 +269,47 @@ final class Posts
         [$where, $params, $joins] = Hooks::filter('posts_query_sql', [$where, $params, $joins], $args);
 
         $order = strtoupper($args['order'] ?? 'DESC') === 'ASC' ? 'ASC' : 'DESC';
+        $orderParams = []; // only for the ORDER BY of the item query (the count query does not use them)
         // 'orderby' => 'field:price' sorts by a custom field (as text; numbers are compared numerically when 'numeric' is set).
         if (is_string($args['orderby'] ?? null) && preg_match('/^field:([A-Za-z0-9_]+)$/', $args['orderby'], $fm)) {
             $expr = DB::jsonField('p.fields', $fm[1]);
             $orderSql = (!empty($args['numeric']) ? "CAST($expr AS DECIMAL(20,6))" : $expr) . " $order";
+        } elseif (($args['orderby'] ?? '') === 'relevance' && !empty($args['search_groups'])) {
+            // Items whose title has the first searched word (or one meaning the same) first, then by title.
+            $rel = [];
+            foreach (array_slice(array_values((array)$args['search_groups'][0]), 0, 12) as $wi => $word) {
+                $rel[] = "p.title LIKE :rel$wi";
+                $orderParams["rel$wi"] = '%' . str_replace(['%', '_'], ['\\%', '\\_'], (string)$word) . '%';
+            }
+            $orderSql = 'CASE WHEN ' . implode(' OR ', $rel) . ' THEN 0 ELSE 1 END, p.title ASC';
         } elseif (($args['orderby'] ?? '') === 'random') {
             $orderSql = DB::$driver === 'sqlite' ? 'RANDOM()' : 'RAND()';
         } else {
             $orderby = in_array($args['orderby'] ?? '', self::ORDERBY, true) ? $args['orderby'] : 'published_at';
             $orderSql = "p.$orderby $order";
         }
-        $limit = max(1, min(500, (int)($args['limit'] ?? Options::get('posts_per_page', 10))));
+        $limit = max(1, min(!empty($args['all']) ? Templates::QUERY_ALL : 500, (int)($args['limit'] ?? Options::get('posts_per_page', 10))));
         $page = max(1, (int)($args['page'] ?? 1));
         $offset = ($page - 1) * $limit + max(0, min(10000, (int)($args['offset'] ?? 0)));
 
         $whereSql = implode(' AND ', $where);
         $distinct = $joins ? 'DISTINCT ' : '';
+        // How many matching items each term of a taxonomy has (filter chips): ['term_counts' => taxonomy] returns only that.
+        if (!empty($args['term_counts']) && is_string($args['term_counts'])) {
+            $counts = [];
+            foreach (DB::all("SELECT tc.term_id, COUNT(DISTINCT p.id) n FROM {{posts}} p$joins INNER JOIN {{term_relationships}} tc ON tc.post_id = p.id "
+                . "INNER JOIN {{terms}} tct ON tct.id = tc.term_id AND tct.taxonomy = :tc_tax WHERE $whereSql GROUP BY tc.term_id", $params + ['tc_tax' => $args['term_counts']]) as $r) {
+                $counts[(int)$r['term_id']] = (int)$r['n'];
+            }
+            return ['term_counts' => $counts];
+        }
         $total = 0;
         if (($args['count'] ?? true) !== false) {
             $total = (int)DB::val("SELECT COUNT({$distinct}p.id) FROM {{posts}} p$joins WHERE $whereSql", $params);
         }
         $rows = DB::all(
             "SELECT {$distinct}p.* FROM {{posts}} p$joins WHERE $whereSql ORDER BY $orderSql, p.id DESC LIMIT $limit OFFSET $offset",
-            $params
+            $params + $orderParams
         );
         $items = array_map([self::class, 'hydrate'], $rows);
         if (!empty($args['with_terms']) && $items) {

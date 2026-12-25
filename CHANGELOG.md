@@ -1,6 +1,35 @@
 # Changelog
 
-## Unreleased: share preview links, self-hosted fonts, trash_content
+## Unreleased: share preview links, self-hosted fonts, trash_content, directory sites
+- **Searchable lists: `{{#list}}`.** `{{#list type=listing per_page=24 filters=topic,region placeholder="Search listings"}}…{{else}}…{{/list}}`
+  shows a search box, one row of chips per taxonomy with live counts (each row counts with the other filters and the search
+  applied), the result count, the items and page numbers (`?q=…&topic=…&pg=2`). Plain links and a GET form, so it works
+  without JavaScript and every state has its own address; it takes the same field and term filters as `{{#query}}`, sorts
+  by title unless `orderby` is given and puts title matches first when searching. The search looks in titles, excerpts,
+  content, custom fields and the names of each item's terms; every word must match.
+- **Settings › General › Search.** "Words that mean the same" (one group per line: `plumber, plumbing, pipes`), "Common
+  misspellings" (`plumbr = plumber`) and "Suggest a correction": when nothing matches, the closest word of the site's
+  titles and term names is used ("plumer" › "plumber", a swapped letter pair counts as one edit) and the list says so. Also
+  for AI through `update_settings` (`search_synonyms`, `search_misspellings`, `search_suggest`).
+- **Broken links in URL fields.** A scheduled task checks the links in URL fields (also inside repeaters) of published items,
+  25 each hour, each about once a week (HEAD, then GET when a server refuses HEAD; redirects followed with the same address
+  checks as page import). A link is broken when it is gone (404, 410) or fails twice in a row. SEO › Broken links lists them
+  with the items and fields that use them, and "Check now" checks 50 that are due; can be switched off there. AI tool
+  `list_broken_links` (with `check: true` to check 25 first).
+- **AI tool `bulk_content`.** Creates and updates up to 100 items in one call (an item with `id` is updated, one without is
+  created), with the same fields as `create_content` / `update_content`. Each item reports its own result, so one bad item
+  does not stop the others (unless `stop_on_error`); the call counts once against the rate limit.
+- **`{{#query}}` takes `limit=all`** (up to 2000 items) and up to 500 otherwise, instead of stopping at 50.
+- **`save_site_plan` names its step names** (plan, design_system, content_model, templates, pages, launch) and their states
+  in the description and in the input schema.
+- **Fix: true/false fields never matched `field=… value=1` on SQLite.** Toggle fields are stored as JSON booleans; `1`, `true`,
+  `yes`, `on` and `0`, `false`, `no`, `off` now match them on SQLite and MySQL, and `op=ne` works too. Number fields compared
+  with `value=3` now match on SQLite as well.
+- **Fix: designed pages did not get the heading styles** (`h1, .h1 { font: var(--type-h1) }`, also body text and small) when
+  "Apply these styles to body text and h1 to h6 automatically" is on (Appearance › Styles). They now get them inside
+  `:where()`, so the page's own CSS still wins.
+- **Fix: a term given by name created a duplicate** when an existing term had that name but another slug ("Farming and
+  animals" with the slug `farming`). The editor and the AI tools now look for the exact name first, then the slug.
 - **Share preview links.** A signed link that lets anyone without an account see a draft as visitors will
   (`?preview=ID&token=…`): no admin bar or editor (even when signed in), `noindex, nofollow` in the robots meta and
   `X-Robots-Tag`, `Cache-Control: no-store`, never stored in the page cache. Links last 24 hours by default (up to 30 days),

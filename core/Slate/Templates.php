@@ -621,7 +621,7 @@ final class Templates
             case 'query':
                 $args = self::args($n['args']);
                 $q = ['type' => array_values(array_filter(explode(',', (string)($args['type'] ?? 'post')), static fn($t) => ContentModel::type($t) !== null)) ?: ['post'],
-                    'limit' => max(1, min(50, (int)($args['limit'] ?? 6))), 'orderby' => (string)($args['orderby'] ?? 'published_at'),
+                    'limit' => self::queryLimit($args['limit'] ?? 6), 'orderby' => (string)($args['orderby'] ?? 'published_at'),
                     'order' => (string)($args['order'] ?? 'desc'), 'with_terms' => true, 'count' => false];
                 if (!empty($args['term']) && str_contains((string)$args['term'], ':')) {
                     [$tax, $slug] = explode(':', (string)$args['term'], 2);
@@ -631,13 +631,28 @@ final class Templates
                 if (!empty($args['exclude_current']) && !empty($ctx['post']['id'])) {
                     $q['exclude'] = [(int)$ctx['post']['id']];
                 }
-                $q = self::queryArgs($args, $ctx, $q);
+                $q = self::queryArgs($args, $ctx, $q) + ['all' => $q['limit'] > self::QUERY_MAX];
                 $items = Posts::query($q)['items'];
                 $out = '';
                 foreach ($items as $i => $p) {
                     $out .= self::renderNodes($n['children'], ['post' => $p, 'index' => $i + 1] + $ctx);
                 }
                 return $items ? $out : self::renderNodes($n['else'] ?? [], $ctx);
+
+            case 'list':
+                // Searchable, filterable list with page numbers (ListBlock). Sorted by title unless orderby is given.
+                $args = self::args($n['args']);
+                $q = ['type' => array_values(array_filter(explode(',', (string)($args['type'] ?? 'post')), static fn($t) => ContentModel::type($t) !== null)) ?: ['post'],
+                    'orderby' => (string)($args['orderby'] ?? 'title'), 'order' => (string)($args['order'] ?? (isset($args['orderby']) ? 'desc' : 'asc')), 'with_terms' => true];
+                if (!empty($args['term']) && str_contains((string)$args['term'], ':')) {
+                    [$tax, $slug] = explode(':', (string)$args['term'], 2);
+                    $q['taxonomy'] = $tax;
+                    $q['term'] = [$slug];
+                }
+                $q = self::queryArgs(array_diff_key($args, ['offset' => 1]), $ctx, $q);
+                return ListBlock::render($args, $q,
+                    fn(array $p, int $i): string => self::renderNodes($n['children'], ['post' => $p, 'index' => $i] + $ctx),
+                    fn(): string => self::renderNodes($n['else'] ?? [], $ctx));
 
             case 'terms':
                 // {{#terms taxonomy=role limit=12 orderby=name|count|id|slug order=asc hide_empty=1 parent=slug}} {{item.name}} {{/terms}}
@@ -676,6 +691,15 @@ final class Templates
     }
 
     /** The extra {{#query}} args (see the header) as Posts::query() args. Values are checked; anything else is ignored. */
+    /** Items a {{#query}} may list: up to 500, or limit=all for every match (at most 2000, for safety). */
+    public const QUERY_MAX = 500;
+    public const QUERY_ALL = 2000;
+
+    public static function queryLimit(mixed $limit): int
+    {
+        return strtolower(trim((string)$limit)) === 'all' ? self::QUERY_ALL : max(1, min(self::QUERY_MAX, (int)$limit ?: 6));
+    }
+
     private static function queryArgs(array $args, array $ctx, array $q): array
     {
         $slugs = static function (string $v): array {

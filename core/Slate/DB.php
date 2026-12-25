@@ -221,6 +221,22 @@ final class DB
         return [implode(',', $ph), $params];
     }
 
+    /** The same for strings (slugs, names): an IN() placeholder list and params. */
+    public static function inText(array $values, string $prefix = 'tx'): array
+    {
+        $values = array_values(array_unique(array_map('strval', $values)));
+        if (!$values) {
+            return ['NULL', []];
+        }
+        $ph = [];
+        $params = [];
+        foreach ($values as $i => $v) {
+            $ph[] = ":{$prefix}{$i}";
+            $params["{$prefix}{$i}"] = $v;
+        }
+        return [implode(',', $ph), $params];
+    }
+
     public static function transaction(callable $fn): mixed
     {
         $pdo = self::pdo();

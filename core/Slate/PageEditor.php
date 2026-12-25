@@ -829,7 +829,7 @@ final class PageEditor
     private static function blockLabel(string $name, string $args): string
     {
         return match ($name) {
-            'query' => 'List of items', 'posts' => 'This page\'s list of items', 'terms' => 'List of terms',
+            'query' => 'List of items', 'list' => 'Searchable list', 'posts' => 'This page\'s list of items', 'terms' => 'List of terms',
             'each' => str_starts_with($args, 'related:') ? 'Related items' : (str_starts_with($args, 'terms:') ? 'This item\'s terms' : 'Repeating field'),
             default => 'List from a module ({{#' . $name . '}})',
         };
@@ -839,7 +839,8 @@ final class PageEditor
     {
         return in_array($name, ['each'], true)
             ? 'This list shows a field of the item; its settings cannot be changed here.'
-            : 'The {{#' . $name . '}} list is drawn by a module that does not describe its settings, so they cannot be changed here. What it shows is set by the module or in Templates.';
+            : ($name === 'list' ? 'Change what this searchable list shows (type, filters, items per page) in its template, or ask the AI.'
+                : 'The {{#' . $name . '}} list is drawn by a module that does not describe its settings, so they cannot be changed here. What it shows is set by the module or in Templates.');
     }
 
     /**

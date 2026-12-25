@@ -1760,7 +1760,7 @@ function admin_content_list_args(array $def, array $s): array
     foreach ($s['filters'] as $k => $v) {
         if (str_starts_with($k, 'tax_')) {
             $tx = substr($k, 4);
-            $terms[] = is_numeric($v) ? (int)$v : (int)(Terms::findBySlug($tx, slugify($v))['id'] ?? DB::val('SELECT id FROM {{terms}} WHERE taxonomy = :t AND name = :n', ['t' => $tx, 'n' => $v]) ?? 0);
+            $terms[] = is_numeric($v) ? (int)$v : (int)(Terms::findByText($tx, (string)$v)['id'] ?? 0);
         }
     }
     if (!empty($_GET['term'])) {

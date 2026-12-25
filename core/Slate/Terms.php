@@ -128,6 +128,25 @@ final class Terms
     /**
      * Replace a post's terms in one taxonomy. Accepts ids or names (names are created - handy for tags).
      */
+    /**
+     * A term given by text: an exact name match first (case-insensitive), then a slug equal to the text, then the slug made
+     * from it. So "Farming and animals" finds the term of that name even when its slug is "farming".
+     */
+    public static function findByText(string $taxonomy, string $text): ?array
+    {
+        $text = trim($text);
+        if ($text === '') {
+            return null;
+        }
+        $lower = mb_strtolower($text);
+        foreach (self::all($taxonomy) as $t) {
+            if (mb_strtolower((string)$t['name']) === $lower) {
+                return $t;
+            }
+        }
+        return self::findBySlug($taxonomy, $text) ?? self::findBySlug($taxonomy, slugify($text));
+    }
+
     public static function sync(int $postId, string $taxonomy, array $values): void
     {
         $ids = [];
@@ -135,7 +154,7 @@ final class Terms
             if (is_numeric($v)) {
                 $ids[] = (int)$v;
             } elseif (is_string($v) && trim($v) !== '') {
-                $existing = self::findBySlug($taxonomy, slugify($v));
+                $existing = self::findByText($taxonomy, $v);
                 $ids[] = $existing ? $existing['id'] : self::save($taxonomy, ['name' => trim($v)]);
             }
         }

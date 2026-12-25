@@ -105,6 +105,71 @@ final class RemoteFetch
     }
 
     /**
+     * Does a link still work? HEAD first (GET with a one-byte range when the server refuses HEAD), following up to 5 redirects
+     * with the same address checks as get(). Returns ['ok' (2xx after redirects), 'status', 'url' (final), 'error'].
+     */
+    public static function status(string $url, int $timeout = 10): array
+    {
+        $result = static fn(bool $ok, int $status, string $u, ?string $error) => ['ok' => $ok, 'status' => $status, 'url' => $u, 'error' => $error];
+        if (!function_exists('curl_init')) {
+            return $result(false, 0, $url, 'The PHP cURL extension is required.');
+        }
+        foreach (['HEAD', 'GET'] as $method) {
+            $u = $url;
+            for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
+                [$target, $error] = self::check($u);
+                if ($target === null) {
+                    return $result(false, 0, $u, (string)$error);
+                }
+                $headers = [];
+                $ch = curl_init($u);
+                curl_setopt_array($ch, [
+                    CURLOPT_NOBODY => $method === 'HEAD',
+                    CURLOPT_HTTPGET => $method === 'GET',
+                    CURLOPT_FOLLOWLOCATION => false,
+                    CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+                    CURLOPT_RESOLVE => [$target['host'] . ':' . $target['port'] . ':' . $target['ip']],
+                    CURLOPT_PROXY => '',
+                    CURLOPT_NOPROXY => '*',
+                    CURLOPT_CONNECTTIMEOUT => 6,
+                    CURLOPT_TIMEOUT => $timeout,
+                    CURLOPT_HTTPHEADER => array_merge(['User-Agent: Mozilla/5.0 (compatible; Slate-LinkCheck/' . SLATE_VERSION . '; checks links listed on ' . (parse_url(site_url(), PHP_URL_HOST) ?: 'a website') . ')',
+                        'Accept: */*'], $method === 'GET' ? ['Range: bytes=0-0'] : []),
+                    CURLOPT_HEADERFUNCTION => static function ($ch, string $line) use (&$headers): int {
+                        $parts = explode(':', $line, 2);
+                        if (count($parts) === 2) {
+                            $headers[strtolower(trim($parts[0]))] = trim($parts[1]);
+                        }
+                        return strlen($line);
+                    },
+                    CURLOPT_WRITEFUNCTION => static fn($ch, string $chunk): int => 0, // the status is enough: stop at the first byte
+                ]);
+                curl_exec($ch);
+                $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+                $errno = curl_errno($ch);
+                $errMsg = curl_error($ch);
+                unset($ch);
+                if ($errno && !$status) {
+                    return $result(false, 0, $u, $errno === CURLE_OPERATION_TIMEDOUT ? 'Timed out' : 'Could not connect (' . $errMsg . ')');
+                }
+                if ($status >= 300 && $status < 400 && isset($headers['location'])) {
+                    if (($u = self::absolute(trim($headers['location']), $u)) === null) {
+                        return $result(false, $status, $url, 'Redirected to an address that is not allowed');
+                    }
+                    continue;
+                }
+                // Servers that refuse or mishandle HEAD: ask again with GET.
+                if ($method === 'HEAD' && in_array($status, [400, 403, 404, 405, 406, 429, 500, 501, 503], true)) {
+                    continue 2;
+                }
+                return $result($status >= 200 && $status < 300, $status, $u, $status >= 200 && $status < 300 ? null : 'The server answered ' . $status);
+            }
+            return $result(false, 0, $u, 'Too many redirects');
+        }
+        return $result(false, 0, $url, 'No answer');
+    }
+
+    /**
      * Is this address allowed? Returns [['host', 'port', 'ip'], null] or [null, reason].
      */
     public static function check(string $url): array

@@ -325,6 +325,7 @@ function current_page(): int
  *          anchor => fragment added to every link, without "#"
  *          class  => extra classes for the <nav>
  *          window => page numbers shown (default: the Reading setting)
+ *          param  => page numbers as this query argument (?pg=2) instead of /page/2/, for lists inside a page
  * Modules add arguments to every listing's links with the "pagination_args" filter.
  */
 function paginate(?array $result = null, array $opts = []): string
@@ -343,7 +344,15 @@ function paginate(?array $result = null, array $opts = []): string
     $qs = $args ? '?' . http_build_query($args) : '';
     $hash = ($a = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($opts['anchor'] ?? ''))) !== '' ? '#' . $a : '';
     $base = $opts['base'] ?? null;
-    $link = static fn(int $n): string => e(page_url($n, $base) . $qs . $hash);
+    if (($param = preg_replace('/[^A-Za-z0-9_]/', '', (string)($opts['param'] ?? ''))) !== '') {
+        $path = $base ?? strtok((string)($_SERVER['REQUEST_URI'] ?? '/'), '?');
+        $link = static function (int $n) use ($path, $args, $param, $hash): string {
+            $q = $n > 1 ? $args + [$param => $n] : $args;
+            return e($path . ($q ? '?' . http_build_query($q) : '') . $hash);
+        };
+    } else {
+        $link = static fn(int $n): string => e(page_url($n, $base) . $qs . $hash);
+    }
 
     // The group of numbers: consecutive groups share their edge page, so the last number of one group opens the next.
     $size = max(3, min(15, (int)($opts['window'] ?? Options::get('pagination_window', 5))));

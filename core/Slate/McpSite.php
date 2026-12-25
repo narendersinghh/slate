@@ -25,7 +25,7 @@ final class McpSite
 
     /** Groups (and capabilities) of the tools defined in Mcp.php. */
     public const CORE_GROUPS = [
-        'get_site' => 'Site', 'list_content' => 'Content', 'get_content' => 'Content', 'create_content' => 'Content', 'update_content' => 'Content',
+        'get_site' => 'Site', 'list_content' => 'Content', 'get_content' => 'Content', 'create_content' => 'Content', 'update_content' => 'Content', 'bulk_content' => 'Content',
         'search' => 'Content', 'get_revisions' => 'Content', 'restore_revision' => 'Content', 'write_page' => 'Designed pages',
         'list_templates' => 'Templates', 'get_template' => 'Templates', 'list_media' => 'Media', 'upload_media_from_url' => 'Media',
         'create_media_upload' => 'Media', 'upload_media' => 'Media',
@@ -33,14 +33,14 @@ final class McpSite
 
     /** Capabilities of the tools defined in Mcp.php (their handlers check them too). */
     public const CORE_CAPS = [
-        'create_content' => 'edit_posts', 'update_content' => 'edit_posts', 'write_page' => 'edit_posts', 'restore_revision' => 'edit_posts',
+        'create_content' => 'edit_posts', 'update_content' => 'edit_posts', 'bulk_content' => 'edit_posts', 'write_page' => 'edit_posts', 'restore_revision' => 'edit_posts',
         'list_templates' => 'manage_content_model', 'get_template' => 'manage_content_model', 'list_media' => 'edit_posts', 'upload_media_from_url' => 'upload_media',
         'create_media_upload' => 'upload_media', 'upload_media' => 'upload_media',
     ];
 
     /** Settings the MCP server may read and change (tab => sections). Everything else is not exposed. */
     private const SETTINGS = [
-        'general' => ['identity', 'reading', 'permalinks', 'locale'],
+        'general' => ['identity', 'reading', 'search', 'permalinks', 'locale'],
         'content' => ['writing', 'optimization', 'uploads'],
         'appearance' => ['theme', 'css'],
         'seo' => ['titles', 'indexing', 'sitemap', 'robots', 'schema', 'social'],
@@ -252,7 +252,10 @@ final class McpSite
                 . 'Without html, a new template starts from Slate\'s starter for that kind. HTML uses template tags, not PHP: {{title}} {{{content}}} {{excerpt}} {{url}} {{date}} {{image}} {{image:thumb|priority}} (main image above the fold) {{image_url}} '
                 . '{{link:123}} (address of content item 123: link pages by id, never a typed path) '
                 . '{{field:name}} {{{field:name}}} {{field:photo|image}} {{terms:category}} {{#if field:name}}…{{else}}…{{/if}} {{#each field:repeater}}{{item:sub}}{{/each}} '
-                . '{{#each related:field}}…{{/each}} {{#posts}}…{{else}}No items{{/posts}} (archives) {{{pagination}}} {{#query type=post limit=3 orderby=title order=asc term=category:news}}…{{/query}} '
+                . '{{#each related:field}}…{{/each}} {{#posts}}…{{else}}No items{{/posts}} (archives) {{{pagination}}} {{#query type=post limit=3 orderby=title order=asc term=category:news}}…{{/query}} (limit up to 500, or limit=all; filter with field=name value=x op=eq|ne|gt|gte|lt|lte|contains, true/false fields with value=1 or 0) '
+                . '{{#list type=listing per_page=24 filters=topic,region placeholder="Search listings" class="grid"}}<article>…{{title}}…</article>{{else}}Nothing matches.{{/list}} '
+                . '(a list visitors search and filter: search box, a row of chips with counts per taxonomy in filters, result count, page numbers; works without JavaScript, '
+                . 'sorted by title unless orderby is given, takes the same field/term filters as query; misspellings and words that mean the same: update_settings search_synonyms, search_misspellings) '
                 . '{{#terms taxonomy=category}}{{item.name}}{{/terms}} {{site.name}} {{menu:primary}} {{{breadcrumbs}}} {{archive.title}} {{form:contact}}. '
                 . 'Author box and dates: {{author.name}} {{author.bio}} {{author.image}} {{author.url}} {{author.job_title}} {{#if author.bio}}…{{/if}} {{date:F j, Y}} {{modified:F j, Y}} {{#if updated}}…{{/if}} {{#if reviewed}}{{reviewed:F j, Y}}{{/if}}. '
                 . 'Use the design-system variables and classes (get_site). Scripts are removed for users without unfiltered HTML.',
@@ -428,6 +431,12 @@ final class McpSite
                 . 'Nothing is deleted for good: a person restores it from the dashboard (Content › Trash, Restore), and shared preview links of the item stop working. '
                 . 'The homepage and the posts page cannot be trashed.',
             'inputSchema' => self::obj(['id' => ['type' => 'integer', 'minimum' => 1], 'any_status' => ['type' => 'boolean', 'description' => 'Also published, private or scheduled items (default false).']], ['id'])];
+        $t['list_broken_links'] = ['group' => 'SEO', 'title' => 'Broken links in URL fields', 'write' => true, 'cap' => 'manage_settings',
+            'description' => 'Links in URL fields (custom fields of type url, also inside repeaters) of published items that stopped working: gone (404, 410) or failing twice in a row, '
+                . 'each with the items and fields that use it, so they can be fixed with update_content or bulk_content. The site checks a few links each hour, each about once a week '
+                . '(SEO › Broken links). check:true first checks up to 25 links that are due (never checked first); call again while remaining > 0 to cover more.',
+            'inputSchema' => self::obj(['check' => ['type' => 'boolean', 'description' => 'Check links that are due before listing (default false).'],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 500, 'description' => 'Most broken links to return (default 100).']])];
         $t['replace_urls'] = ['group' => 'Content', 'title' => 'Search and replace links', 'write' => true, 'cap' => 'manage_settings',
             'description' => 'Change one address to another in content (content, excerpts, term descriptions), custom fields, SEO data (canonical, schema) and menus, '
                 . 'e.g. a moved section (/blog/ → /articles/) or another domain (https://old.example.com → https://www.example.com). Matches http and https, with or without www, '
@@ -1599,6 +1608,17 @@ final class McpSite
         }
         Options::set('design_system', $raw);
         PageCache::clear();
+    }
+
+    public static function toolListBrokenLinks(array $a): array
+    {
+        $run = !empty($a['check']) ? LinkCheck::run(25) : null;
+        $broken = LinkCheck::broken();
+        $limit = max(1, min(500, (int)($a['limit'] ?? 100)));
+        return ['summary' => LinkCheck::summary(), 'checked_now' => $run, 'broken' => array_map(static fn($b) => [
+            'url' => $b['url'], 'problem' => $b['status'] ? 'HTTP ' . $b['status'] : ($b['error'] ?: 'no answer'), 'checked_at' => gmdate('c', $b['checked']),
+            'last_ok_at' => $b['last_ok'] ? gmdate('c', (int)$b['last_ok']) : null, 'items' => $b['items']], array_slice($broken, 0, $limit)),
+            'more' => max(0, count($broken) - $limit)];
     }
 
     public static function toolReplaceUrls(array $a): array

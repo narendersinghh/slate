@@ -64,10 +64,10 @@ test('module updates: automatic notice, switches, failure report, try again, ski
     await expect(toast()).toContainText('deleted');
   }
   await refresh();
-  await page.locator('article', { hasText: 'Update UI demo' }).getByRole('button', { name: 'Install' }).click();
-  await expect(page).toHaveURL(/modules\/upd-ui\/check/);
-  await page.getByRole('button', { name: 'Activate', exact: true }).click();
-  await expect(toast()).toContainText('activated');
+  // Registry modules install and switch on in one step ("Install & activate").
+  await page.locator('article', { hasText: 'Update UI demo' }).getByRole('button', { name: 'Install & activate' }).click();
+  await expect(page).toHaveURL(/\/admin\/modules#module-upd-ui$/);
+  await expect(toast()).toContainText('is installed and active');
 
   // ---- 2.0.0 is out: it will install automatically, so no Update button.
   await scenario('good');

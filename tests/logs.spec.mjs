@@ -37,7 +37,9 @@ test('error logs: a browser error is recorded, resolved, reopened and downloaded
   const msg = 'Logs e2e ' + Date.now();
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(`${BASE}/?e2e=${Date.now()}`);
-  await visitor.evaluate((m) => setTimeout(() => { throw new Error(m); }), msg);
+  // Thrown by a script file, like a real site error. Code from page.evaluate() (or an inline script added at runtime) runs as
+  // "<anonymous>", which the error log ignores as injected by bots and tools; a same-origin blob script has a real file name.
+  await visitor.evaluate((m) => { const s = document.createElement('script'); s.src = URL.createObjectURL(new Blob([`setTimeout(function () { throw new Error(${JSON.stringify(m)}); })`], { type: 'text/javascript' })); document.body.appendChild(s); }, msg);
   await visitor.waitForTimeout(800);
 
   await login(page);

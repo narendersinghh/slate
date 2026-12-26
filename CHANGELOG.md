@@ -18,7 +18,13 @@
   as a band. Menus stand out in the dark theme, close with Escape and report their state to screen readers; the focus
   ring is easier to see; the bulk bar is light in the Light theme; quick edit opens in a smaller dialog.
 - **Dark theme: the side panel stands apart** from the page with a lighter shade and an edge line, and a soft orange
-  glow sits in the top corner of the page and the side panel.
+  glow, with the fine grid from the sign-in screen, sits in the top corner of the page and the side panel.
+- **Modules page, clearer.** Installed shows only installed modules, active ones first, with All / Active / Inactive /
+  Updates filters that stay as chosen after switching a module on or off; modules not installed yet appear as one
+  "ready to install" link instead of a second list. Available shows only modules that are not installed, with topic
+  chips and search, and says when everything is already installed. Tabs show counts. A pending automatic update can be
+  installed straight away with "Update now" on the module's card. Auto-update switches are orange.
+- **Side menu keeps the current page in view** when the menu is longer than the screen.
 - **Phones.** The hidden menu no longer shades the left edge; tab rows scroll to the active tab and fade at the edges;
   the activity log, redirects and schema tables stack into cards; the Pages list keeps its dates; page headers, the
   permalink row, media search, security check, templates and modules fit the screen; top-bar menus stay on screen and

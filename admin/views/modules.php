@@ -15,6 +15,7 @@ $tabs = ['installed' => ['Installed', 'modules', 'puzzle'], 'available' => ['Ava
 $activeTab = ['check' => 'installed', 'draft' => 'add'][$tab] ?? $tab;
 $updates ??= [];
 $available ??= [];
+$notInstalled = array_values(array_filter($available, static fn($a) => $a['installed'] === null));
 $riskPill = ['high' => 'pill-danger', 'medium' => 'pill-warn', 'info' => 'pill-soft'];
 $riskWord = ['high' => 'Review carefully', 'medium' => 'Common', 'info' => 'Normal'];
 
@@ -42,7 +43,7 @@ $renderAvailable = static function (array $available) use ($modules, $locked): v
   <div class="mod-grid">
     <?php foreach ($available as $a): $inst = $a['installed']; $canUpdate = $inst !== null && version_compare($a['version'], $inst, '>'); $tooOld = version_compare(SLATE_VERSION, $a['requires'], '<');
         $ic = $modules[$a['slug']]['icon'] ?? ($a['icon'] ?? ''); ?>
-    <article class="mod-card<?= $inst !== null ? ' is-active' : '' ?>" data-module-card="<?= e(strtolower($a['name'] . ' ' . $a['description'] . ' ' . implode(' ', $a['tags']))) ?>">
+    <article class="mod-card<?= $inst !== null ? ' is-active' : '' ?>" data-module-card="<?= e(strtolower($a['name'] . ' ' . $a['description'] . ' ' . implode(' ', $a['tags']))) ?>" data-state="<?= e(implode(' ', array_map(static fn($t) => strtolower(str_replace(' ', '-', $t)), $a['tags']))) ?>">
       <div class="mod-card-head">
         <span class="mod-icon"><?= icon($ic ?: 'box', 19) ?></span>
         <div class="mod-title"><strong><?= e($a['name']) ?></strong><small class="muted">v<?= e($a['version']) ?><?= $a['author'] ? ' · ' . e($a['author']) : '' ?></small></div>
@@ -90,7 +91,9 @@ echo \Slate\AdminUi::header('Modules', 'Add features to your site from a registr
 <nav class="tabs-line mod-tabs" aria-label="Modules">
   <?php foreach ($tabs as $k => [$label, $path, $ic]): ?>
     <a href="<?= e(admin_url($path)) ?>" class="<?= $k === $activeTab ? 'active' : '' ?>"<?= $k === $activeTab ? ' aria-current="page"' : '' ?>><?= e($label) ?>
-      <?php if ($k === 'installed' && $updates): ?><span class="pill pill-accent"><?= count($updates) ?></span><?php endif; ?></a>
+      <?php if ($k === 'installed' && $modules): ?><span class="tab-count"><?= count($modules) ?></span><?php endif; ?>
+      <?php if ($k === 'installed' && $updates): ?><span class="pill pill-accent" title="Updates"><?= count($updates) ?></span><?php endif; ?>
+      <?php if ($k === 'available' && $notInstalled): ?><span class="tab-count"><?= count($notInstalled) ?></span><?php endif; ?></a>
   <?php endforeach; ?>
 </nav>
 
@@ -121,7 +124,7 @@ echo \Slate\AdminUi::header('Modules', 'Add features to your site from a registr
     $counts['inactive'] = $counts['all'] - $counts['active'];
   ?>
   <div class="mod-toolbar">
-    <div class="mod-seg" role="group" aria-label="Show" data-module-view>
+    <div class="mod-seg" role="group" aria-label="Show" data-module-view="installed">
       <?php foreach (['all' => 'All', 'active' => 'Active', 'inactive' => 'Inactive', 'update' => 'Updates'] as $v => $l): if ($v === 'update' && !$counts['update']) continue; ?>
         <button type="button" class="<?= $v === 'all' ? 'active' : '' ?>" data-view="<?= $v ?>"><?= $l ?> <span><?= $counts[$v] ?></span></button>
       <?php endforeach; ?>
@@ -129,7 +132,8 @@ echo \Slate\AdminUi::header('Modules', 'Add features to your site from a registr
     <label class="mod-search"><?= icon('search', 15) ?><input class="input" type="search" placeholder="Search installed modules" data-module-filter aria-label="Search modules"></label>
   </div>
   <div class="mod-grid">
-    <?php foreach ($modules as $m): $slug = $m['slug']; $up = $updates[$slug] ?? null; $deps = $m['depends']; $err = $errors[$slug] ?? null;
+    <?php $sorted = $modules; uasort($sorted, static fn($x, $y) => [!$x['active'], strtolower($x['name'])] <=> [!$y['active'], strtolower($y['name'])]);
+    foreach ($sorted as $m): $slug = $m['slug']; $up = $updates[$slug] ?? null; $deps = $m['depends']; $err = $errors[$slug] ?? null;
         $notice = $updNotices[$slug] ?? null; $ust = $updStatus[$slug] ?? []; $managed = ModuleUpdater::managed($slug); $autoOn = $autoGlobal && ModuleUpdater::autoFor($slug);
         $g = $groups[$slug] ?? null;
         $open = $m['active'] && $g && $g['pages'] ? admin_url('m/' . $g['pages'][0]['slug']) : '';
@@ -166,7 +170,9 @@ echo \Slate\AdminUi::header('Modules', 'Add features to your site from a registr
         </div>
       <?php elseif ($up): $blocked = ModuleUpdater::blockedReason($slug, $up); $skipped = ($ust['skip'] ?? null) === $up['version']; ?>
         <?php if ($autoOn && !$blocked && !$skipped): ?>
-          <div class="mod-alert mod-upd" data-update-pending><?= icon('clock', 15) ?><div>Update to <?= e($up['version']) ?> available, it will install automatically within a few hours (checked twice a day).</div></div>
+          <div class="mod-alert mod-upd" data-update-pending><?= icon('clock', 15) ?><div>Update to <?= e($up['version']) ?> available, it will install automatically within a few hours (checked twice a day).</div>
+            <?php if ($locked === ''): ?><form method="post" action="<?= e(admin_url("modules/$slug/update")) ?>" data-busy="Updating…"><?= csrf_field() ?>
+              <button class="btn btn-sm" type="submit">Update now</button></form><?php endif; ?></div>
         <?php else: ?>
           <div class="mod-alert<?= $blocked ? ' is-warn' : '' ?> mod-upd" data-update-manual><?= icon('download', 15) ?>
             <div>Version <?= e($up['version']) ?> is available<?= $blocked ? '. ' . e($blocked) : ($skipped ? ' (you skipped it).' : '.') ?></div>
@@ -204,9 +210,10 @@ echo \Slate\AdminUi::header('Modules', 'Add features to your site from a registr
     <?php endforeach; ?>
   </div>
   <p class="muted small mod-none" hidden data-module-none>No module matches.</p>
-  <?php $more = array_values(array_filter($available, static fn($a) => $a['installed'] === null)); if ($more): ?>
-    <div class="mod-section-head"><h2><?= icon('download', 18) ?> More Slate modules</h2><p class="muted">Not installed yet. One click installs and activates them.</p></div>
-    <?php $renderAvailable($more); ?>
+  <?php if ($notInstalled): ?>
+    <a class="mod-morelink" href="<?= e(admin_url('modules/available')) ?>"><span class="mod-icon"><?= icon('download', 18) ?></span>
+      <span><strong><?= count($notInstalled) ?> more <?= count($notInstalled) === 1 ? 'module is' : 'modules are' ?> ready to install</strong><small class="muted"><?= e(implode(', ', array_slice(array_column($notInstalled, 'name'), 0, 4))) ?><?= count($notInstalled) > 4 ? ' and more' : '' ?></small></span>
+      <span class="btn btn-sm">Browse <?= icon('arrow-right', 14) ?></span></a>
   <?php endif; ?>
   <?php endif; ?>
 
@@ -218,12 +225,27 @@ echo \Slate\AdminUi::header('Modules', 'Add features to your site from a registr
   <?php if (!$available): ?>
     <div class="card empty-state"><?= icon('download', 36) ?><h2>No modules listed</h2>
       <p class="muted">Add a registry under <a href="<?= e(admin_url('modules/sources')) ?>">Sources</a>, or install a module from a zip or GitHub address.</p></div>
+  <?php elseif (!$notInstalled): ?>
+    <div class="card empty-state"><?= icon('check', 36) ?><h2>Every module is installed</h2>
+      <p class="muted">All <?= count($available) ?> modules from your sources are on this site. Manage them under <a href="<?= e(admin_url('modules')) ?>">Installed</a>, or add your own.</p>
+      <a class="btn" href="<?= e(admin_url('modules/add')) ?>"><?= icon('plus', 16) ?> Add a module</a></div>
   <?php else: ?>
+  <?php $topics = [];
+    foreach ($notInstalled as $a) foreach ($a['tags'] as $t) { $k = strtolower(str_replace(' ', '-', $t)); $topics[$k] = ['label' => $t, 'n' => ($topics[$k]['n'] ?? 0) + 1]; }
+    uasort($topics, static fn($x, $y) => $y['n'] <=> $x['n']); $topics = array_slice($topics, 0, 7, true); ?>
   <div class="mod-toolbar">
+    <?php if (count($notInstalled) > 3 && $topics): ?>
+    <div class="mod-seg" role="group" aria-label="Topic" data-module-view="available">
+      <button type="button" class="active" data-view="all">All <span><?= count($notInstalled) ?></span></button>
+      <?php foreach ($topics as $k => $t): ?><button type="button" data-view="<?= e($k) ?>"><?= e(ucfirst($t['label'])) ?> <span><?= $t['n'] ?></span></button><?php endforeach; ?>
+    </div>
+    <?php endif; ?>
     <label class="mod-search"><?= icon('search', 15) ?><input class="input" type="search" placeholder="Search modules" data-module-filter aria-label="Search modules"></label>
-    <small class="muted"><?= count($available) ?> modules</small>
   </div>
-  <?php $renderAvailable($available); ?>
+  <?php $renderAvailable($notInstalled); ?>
+  <?php $nInst = count($available) - count($notInstalled); if ($nInst): ?>
+    <p class="muted small mod-instnote"><?= icon('check', 14) ?> <?= $nInst ?> more <?= $nInst === 1 ? 'module from your sources is' : 'modules from your sources are' ?> already installed: see <a href="<?= e(admin_url('modules')) ?>">Installed</a>.</p>
+  <?php endif; ?>
   <p class="muted small mod-none" hidden data-module-none>No module matches.</p>
   <?php endif; ?>
 

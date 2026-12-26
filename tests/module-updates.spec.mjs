@@ -138,13 +138,16 @@ test('module updates: automatic notice, switches, failure report, try again, ski
   await page.goto(`${BASE}/admin/modules`);
   await expect(card().locator('[data-auto-toggle]')).toHaveAttribute('aria-checked', 'true');
 
-  // ---- A newer good version after the skipped one: pending automatically again; install it by hand from Available.
+  // ---- A newer good version after the skipped one: pending automatically again; install it now from its card.
   await scenario('good3');
   await refresh();
   await page.goto(`${BASE}/admin/modules`);
   await expect(card().locator('[data-update-pending]')).toContainText('3.1.0');
+  // Available lists only modules that are not installed.
   await page.goto(`${BASE}/admin/modules/available`);
-  await page.locator('article', { hasText: 'Update UI demo' }).getByRole('button', { name: /Update to 3\.1\.0/ }).click();
+  await expect(page.locator('main article', { hasText: 'Update UI demo' })).toHaveCount(0);
+  await page.goto(`${BASE}/admin/modules`);
+  await card().locator('[data-update-pending]').getByRole('button', { name: 'Update now' }).click();
   await expect(toast()).toContainText('updated to 3.1.0');
 
   // ---- Update log: list and one report.

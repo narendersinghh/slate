@@ -2378,4 +2378,13 @@ pre{overflow-x:auto;white-space:pre}
 [data-theme="dark"] .sidebar{box-shadow:1px 0 0 rgba(255,255,255,.03),8px 0 32px -16px rgba(0,0,0,.9)}
 [data-mode="dark"] body{background:radial-gradient(900px 520px at 100% 0,color-mix(in srgb,var(--o-500) 13%,transparent),transparent 70%) fixed,radial-gradient(700px 420px at 0 100%,color-mix(in srgb,var(--o-500) 6%,transparent),transparent 70%) fixed,var(--bg)}
 html:not([data-theme="light"]) .sidebar{background:radial-gradient(420px 260px at 0 0,color-mix(in srgb,var(--o-500) 9%,transparent),transparent 70%),var(--sb-bg)}
-[data-mode="dark"] .topbar{background:color-mix(in srgb,var(--bg) 72%,transparent)}
+[data-mode="dark"] .topbar{background:color-mix(in srgb,var(--bg) 50%,transparent)}
+/* Dark backgrounds: the sign-in screen's fine grid fades in where the orange glow sits */
+[data-mode="dark"] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.065) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.065) 1px,transparent 1px);background-size:34px 34px;-webkit-mask-image:radial-gradient(760px 460px at 100% 0,#000,transparent 72%),radial-gradient(560px 360px at 0 100%,rgba(0,0,0,.6),transparent 72%);mask-image:radial-gradient(760px 460px at 100% 0,#000,transparent 72%),radial-gradient(560px 360px at 0 100%,rgba(0,0,0,.6),transparent 72%)}
+html:not([data-theme="light"]) .sidebar{isolation:isolate}
+html:not([data-theme="light"]) .sidebar::before{display:block;opacity:1;width:auto;filter:none;content:"";position:absolute;inset:0 0 auto 0;height:300px;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);background-size:34px 34px;-webkit-mask-image:radial-gradient(360px 240px at 0 0,#000,transparent 75%);mask-image:radial-gradient(360px 240px at 0 0,#000,transparent 75%)}
+.mod-auto[aria-checked="true"] span{background:var(--accent)}
+.tab-count{margin-left:6px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.mod-morelink{display:flex;align-items:center;gap:14px;margin-top:18px;padding:16px 18px;border:1px dashed var(--border-strong);border-radius:var(--radius-lg);color:var(--text);text-decoration:none;transition:border-color .15s,background .15s}.mod-morelink:hover{border-color:var(--accent);background:var(--accent-soft)}.mod-morelink>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.mod-morelink small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mod-instnote{display:flex;align-items:center;gap:6px;margin-top:16px}
+.mod-card:not(.is-active)[data-state~="inactive"] .mod-desc{opacity:.7}

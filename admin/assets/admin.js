@@ -737,7 +737,9 @@
     const q = $('[data-module-filter]');
     const views = $('[data-module-view]');
     if (!q && !views) return;
+    const key = views ? 'slate-mod-view-' + views.dataset.moduleView : '';
     let view = 'all';
+    try { const v = key && sessionStorage.getItem(key); if (v && views.querySelector('[data-view="' + v + '"]')) view = v; } catch (e) {}
     const run = () => {
       const term = q ? q.value.trim().toLowerCase() : '';
       let shown = 0;
@@ -755,8 +757,19 @@
       if (!b) return;
       view = b.dataset.view;
       $$('[data-view]', views).forEach((x) => x.classList.toggle('active', x === b));
+      try { sessionStorage.setItem(key, view); } catch (err) {}
       run();
     });
+    if (views && view !== 'all') { $$('[data-view]', views).forEach((x) => x.classList.toggle('active', x.dataset.view === view)); run(); }
+  })();
+
+  // ---------- Side menu: keep the current page's link in view ----------
+  (() => {
+    const nav = $('.sidebar .nav');
+    const cur = nav && nav.querySelector('a.active, a[aria-current="page"]');
+    if (!cur || nav.scrollHeight <= nav.clientHeight) return;
+    const n = nav.getBoundingClientRect(), c = cur.getBoundingClientRect();
+    if (c.bottom > n.bottom - 8 || c.top < n.top) nav.scrollTop += c.top - n.top - n.height / 2 + c.height / 2;
   })();
 
   // ---------- Scrolling tab rows: show the current tab, fade the edges that have more ----------

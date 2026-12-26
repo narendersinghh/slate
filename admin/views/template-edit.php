@@ -63,23 +63,7 @@ foreach (Templates::specials() as $k => $l) {
 $targets .= '</optgroup>';
 // Display conditions: what the rule pickers offer (template-editor.js builds the rows).
 $cond = Templates::conditions($t);
-$pub = static fn(array $list) => array_filter($list, static fn($x) => !empty($x['public']));
-$termOpts = [];
-foreach ($pub(ContentModel::taxonomies()) as $tx => $d) {
-    foreach (array_slice(\Slate\Terms::all($tx), 0, 200) as $term) {
-        $termOpts[$d['plural']][] = [(string)$term['id'], $term['name']];
-    }
-}
-$itemLabels = [];
-foreach (array_merge($cond['show'], $cond['hide']) as $r) {
-    if (preg_match('/^(item|children):(\d+)$/', $r, $m) && ($p = \Slate\Posts::find((int)$m[2]))) {
-        $itemLabels[$m[2]] = $p['title'] ?: '#' . $m[2];
-    }
-}
-$condData = ['rules' => Templates::RULES, 'allowed' => array_combine(array_keys(Templates::KINDS), array_map([Templates::class, 'rulesFor'], array_keys(Templates::KINDS))),
-    'types' => array_map(null, array_keys($pub(ContentModel::types())), array_column($pub(ContentModel::types()), 'plural')),
-    'taxes' => array_map(null, array_keys($pub(ContentModel::taxonomies())), array_column($pub(ContentModel::taxonomies()), 'plural')),
-    'terms' => $termOpts, 'items' => (object)$itemLabels];
+$condData = \Slate\Conditions::uiData($cond, []) + ['byKind' => array_combine(array_keys(Templates::KINDS), array_map([Templates::class, 'rulesFor'], array_keys(Templates::KINDS)))];
 ?>
 <form method="post" action="<?= e(admin_url('templates/save')) ?>" class="tpe" data-tpl-form
       data-preview-url="<?= e(admin_url('templates/preview')) ?>" data-items-url="<?= e(admin_url('template-items')) ?>" data-starter-url="<?= e(admin_url('templates/new')) ?>">
@@ -105,14 +89,14 @@ $condData = ['rules' => Templates::RULES, 'allowed' => array_combine(array_keys(
     <label class="field"><span>Kind of page</span><select class="input" name="kind"><?php foreach (Templates::KINDS as $k => $l): ?><option value="<?= e($k) ?>"<?= $t['kind'] === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></label>
     <label class="field" data-target-row<?= $isPart ? ' hidden' : '' ?>><span>Applies to</span><select class="input" name="target"><?= $targets ?></select></label>
     <label class="switch-row" data-wrap-row<?= $isPart ? ' hidden' : '' ?>><input type="checkbox" class="switch" name="wrap" value="1"<?= $t['wrap'] ? ' checked' : '' ?>><span>Show the site's header and footer around it</span></label>
-    <div class="tpe-conds" data-conds="<?= e(json_encode($condData, JSON_UNESCAPED_UNICODE)) ?>">
-      <input type="hidden" name="conditions" value="<?= e(json_encode($cond)) ?>">
+    <div class="tpe-conds" data-conds="<?= e(json_encode($condData, JSON_UNESCAPED_UNICODE)) ?>" data-items-url="<?= e(admin_url('condition-items')) ?>">
+      <input type="hidden" name="conditions" value="<?= e(json_encode($cond)) ?>" data-cond-input>
       <div class="tpe-conds-head"><strong>Where it shows</strong><small class="muted" data-cond-note></small></div>
       <div class="tpe-cond-cols">
         <div class="tpe-cond-group"><span class="tpe-cond-title"><?= icon('eye', 14) ?> Show on</span><div data-cond-list="show"></div><button type="button" class="btn btn-sm btn-ghost" data-cond-add="show"><?= icon('plus', 14) ?> Add condition</button></div>
         <div class="tpe-cond-group"><span class="tpe-cond-title"><?= icon('eye-off', 14) ?> Don't show on</span><div data-cond-list="hide"></div><button type="button" class="btn btn-sm btn-ghost" data-cond-add="hide"><?= icon('plus', 14) ?> Add exception</button></div>
       </div>
-      <datalist id="tpe-items"></datalist>
+      <datalist id="cond-items" data-cond-items></datalist>
     </div>
     <div class="tpe-settings-actions">
       <button type="button" class="btn btn-sm btn-ghost" data-starter><?= icon('refresh', 14) ?> Start again from the starter</button>
@@ -166,4 +150,4 @@ $condData = ['rules' => Templates::RULES, 'allowed' => array_combine(array_keys(
     </section>
   </div>
 </form>
-<?php $scripts = ['template-editor.js']; ?>
+<?php $scripts = ['conditions.js', 'template-editor.js']; ?>

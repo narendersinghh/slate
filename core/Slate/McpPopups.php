@@ -27,7 +27,7 @@ final class McpPopups
             'description' => 'Create a popup, or change one by id (only the fields you send change). content is HTML designed like a designed page: design-system classes (btn, btn-outline) and '
                 . 'variables (var(--color-primary)) work, template tags too ({{form:contact}} puts a form inside, {{site.name}}, {{#query}}). <style> blocks go to css; scripts are removed. '
                 . 'An element with data-popup-close closes it. Open it from any page with <button data-popup="SLUG"> or <a href="#popup-SLUG">, place it with {{popup:SLUG}} in a template or designed page. '
-                . 'Automatic triggers (on_load + delay, on_scroll + scroll_percent, on_exit) run where show_on matches (all, types, paths) or where it is placed; frequency limits them. '
+                . 'Automatic triggers (on_load + delay, on_scroll + scroll_percent, on_exit) run on the pages its conditions choose (show_on "conditions") or where it is placed; frequency limits them. '
                 . 'New popups are off (active:false) unless you send active:true; ask the user before switching one on.',
             'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'properties' => [
                 'id' => $str(40, 'Existing popup id to change it. Leave out to create one.'),
@@ -51,7 +51,14 @@ final class McpPopups
                 'on_exit' => ['type' => 'boolean', 'description' => 'Open automatically on exit intent (mouse leaves the window; desktop).'],
                 'frequency' => ['type' => 'string', 'enum' => array_keys(Popups::FREQUENCY), 'description' => 'Automatic opening: always (every page view), session (once per visit), days (once every frequency_days). Clicks always open it.'],
                 'frequency_days' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 365],
-                'show_on' => ['type' => 'string', 'enum' => array_keys(Popups::SHOW_ON), 'description' => 'placed (only where {{popup:slug}} is, default), all (every page), types (single items of types), paths (addresses).'],
+                'show_on' => ['type' => 'string', 'enum' => array_merge(array_keys(Popups::SHOW_ON), Popups::SHOW_ON_OLD), 'description' => 'placed (only where {{popup:slug}} is, default) or conditions (the pages in conditions). '
+                    . 'Older values still work and are stored as conditions: all (every page), types (single items of types), paths (addresses).'],
+                'conditions' => ['type' => 'object', 'additionalProperties' => false, 'properties' => [
+                    'show' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'string', 'maxLength' => 300]],
+                    'hide' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'string', 'maxLength' => 300]]],
+                    'description' => 'With show_on "conditions": where it shows, the same rules as save_template. No show rule = every page. Rules: all, front, search, 404, type:<post type>, item:<id>, '
+                    . 'children:<id> (pages under it), in_term:<term id>, archive:<post type>, tax:<taxonomy>, term:<term id>, url:</path/> (* = everything below). '
+                    . 'Example: {"show": ["front", "children:12"], "hide": ["url:/checkout/*"]}.'],
                 'types' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'string', 'maxLength' => 39], 'description' => 'Content type slugs for show_on "types".'],
                 'paths' => $paths('Addresses for show_on "paths": "/pricing/", "/blog/*" (everything below), "/" (home page).'),
                 'exclude_paths' => $paths('Addresses where it never shows automatically, e.g. "/checkout/*".'),
@@ -93,6 +100,8 @@ final class McpPopups
     {
         $out = $p;
         $out['status'] = Popups::status($p);
+        $out['shows_on'] = Popups::describeRules($p);
+        unset($out['types'], $out['paths'], $out['exclude_paths']);
         $out['created_at'] = Mcp::iso($p['created_at']);
         $out['updated_at'] = Mcp::iso($p['updated_at']);
         $out['open_with'] = ['<button type="button" data-popup="' . $p['slug'] . '">…</button>', '<a href="#popup-' . $p['slug'] . '">…</a>', '{{popup:' . $p['slug'] . '}}'];
@@ -155,14 +164,11 @@ final class McpPopups
         } catch (\InvalidArgumentException $e) {
             throw new ToolError($e->getMessage());
         }
-        if (in_array($p['show_on'], ['all', 'types', 'paths'], true) && !$p['on_load'] && !$p['on_scroll'] && !$p['on_exit']) {
-            $warnings[] = 'No automatic trigger is on, so the display rules only make it available to buttons and links; set on_load, on_scroll or on_exit to open it by itself.';
+        if ($p['show_on'] === 'conditions' && !$p['on_load'] && !$p['on_scroll'] && !$p['on_exit']) {
+            $warnings[] = 'No automatic trigger is on, so the conditions only make it available to buttons and links; set on_load, on_scroll or on_exit to open it by itself.';
         }
-        if ($p['show_on'] === 'types' && !$p['types']) {
-            $warnings[] = 'show_on is "types" but no types are set.';
-        }
-        if ($p['show_on'] === 'paths' && !$p['paths']) {
-            $warnings[] = 'show_on is "paths" but no paths are set.';
+        if (in_array($in['show_on'] ?? '', ['types', 'paths'], true) && $p['show_on'] === 'placed') {
+            $warnings[] = 'show_on is "' . $in['show_on'] . '" but none are set, so it shows only where placed.';
         }
         log_activity('mcp_popup_saved', $p['name'] . ' (' . $p['slug'] . ')');
         $out = self::full($p);

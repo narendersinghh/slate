@@ -8,7 +8,8 @@ namespace Slate;
  * Stored like templates and menus: one autoloaded option ("popups", keyed by id).
  *
  * Placing and opening a popup:
- *   - Display rules: every page, single items of some content types, some addresses (/pricing/, /blog/*), or only where placed.
+ *   - Where it shows: only where placed, or pages chosen with display conditions (Conditions: front page, items, pages under
+ *     a parent, content types, categories, listings, search, 404, addresses such as /blog/*, with exceptions).
  *   - {{popup:slug}} in a template or designed page (or [popup slug="…"] in content) places it on that page.
  *   - Any element with data-popup="slug", or a link to #popup-slug, opens it on click (the popup is added to every page
  *     that has such a trigger, whatever its display rules). Elements with data-popup-close close it.
@@ -26,7 +27,9 @@ final class Popups
     public const POSITIONS = ['bottom-right' => 'Bottom right', 'bottom-left' => 'Bottom left', 'top-right' => 'Top right', 'top-left' => 'Top left'];
     public const SIZES = ['sm' => 'Small (400px)', 'md' => 'Medium (560px)', 'lg' => 'Large (760px)', 'xl' => 'Extra large (960px)'];
     public const FORMATS = ['html' => 'Designed (HTML + CSS)', 'text' => 'Rich text'];
-    public const SHOW_ON = ['placed' => 'Only where placed', 'all' => 'Every page', 'types' => 'Items of some content types', 'paths' => 'Some addresses'];
+    public const SHOW_ON = ['placed' => 'Only where placed', 'conditions' => 'Pages I choose'];
+    /** Earlier settings (still accepted, stored as conditions): every page, single items of some types, some addresses. */
+    public const SHOW_ON_OLD = ['all', 'types', 'paths'];
     public const FREQUENCY = ['always' => 'Every page view', 'session' => 'Once per visit (session)', 'days' => 'Once every few days'];
     /** Either capability is enough to manage popups (like menus and the design system). */
     public const CAPS = ['manage_menus', 'manage_settings'];
@@ -77,7 +80,7 @@ final class Popups
             'overlay' => true, 'close_button' => true, 'close_overlay' => true,
             'on_load' => false, 'delay' => 3, 'on_scroll' => false, 'scroll_percent' => 50, 'on_exit' => false,
             'frequency' => 'session', 'frequency_days' => 7,
-            'show_on' => 'placed', 'types' => [], 'paths' => [], 'exclude_paths' => [],
+            'show_on' => 'placed', 'conditions' => ['show' => [], 'hide' => []], 'types' => [], 'paths' => [], 'exclude_paths' => [],
             'starts_at' => '', 'ends_at' => '', 'created_at' => '', 'updated_at' => '',
         ];
     }
@@ -137,7 +140,8 @@ final class Popups
             'on_exit' => $bool($p['on_exit']),
             'frequency' => $enum($p['frequency'], self::FREQUENCY, 'session'),
             'frequency_days' => $int($p['frequency_days'], 1, 365, 7),
-            'show_on' => $enum($p['show_on'], self::SHOW_ON, 'placed'),
+            'show_on' => in_array($p['show_on'], self::SHOW_ON_OLD, true) ? 'conditions' : $enum($p['show_on'], self::SHOW_ON, 'placed'),
+            'conditions' => Conditions::clean($p['conditions'] ?? []),
             'types' => array_values(array_unique(array_filter(array_map(static fn($t) => (string)preg_replace('/[^a-z0-9_-]/', '', strtolower((string)(is_scalar($t) ? $t : ''))),
                 is_array($p['types']) ? $p['types'] : preg_split('/[\s,]+/', (string)$p['types']))))),
             'paths' => $lines($p['paths']),
@@ -147,6 +151,19 @@ final class Popups
             'created_at' => (string)($p['created_at'] ?: now()),
             'updated_at' => (string)($p['updated_at'] ?: now()),
         ];
+        // Earlier settings become conditions: every page, single items of some types, addresses, addresses it never shows on.
+        if (in_array($p['show_on'], self::SHOW_ON_OLD, true)) {
+            $show = match ($p['show_on']) {
+                'types' => array_map(static fn($t) => 'type:' . $t, $out['types']),
+                'paths' => array_map(static fn($u) => 'url:' . $u, $out['paths']),
+                default => [],
+            };
+            $out['conditions'] = Conditions::clean(['show' => $show, 'hide' => array_map(static fn($u) => 'url:' . $u, $out['exclude_paths'])]);
+            if ($p['show_on'] !== 'all' && !$out['conditions']['show']) {
+                $out['show_on'] = 'placed'; // types or addresses with none given showed nowhere: not every page now
+            }
+        }
+        $out['types'] = $out['paths'] = $out['exclude_paths'] = [];
         if ($out['width'] > 0 && $out['width'] < 240) {
             $out['width'] = 240;
         }
@@ -279,12 +296,7 @@ final class Popups
     /** One line about where a popup shows (lists, MCP). */
     public static function describeRules(array $p): string
     {
-        return match ($p['show_on']) {
-            'all' => 'Every page',
-            'types' => 'Items of: ' . (implode(', ', $p['types']) ?: '(no type chosen)'),
-            'paths' => implode(', ', array_slice($p['paths'], 0, 4)) . (count($p['paths']) > 4 ? ' …' : '') ?: '(no address)',
-            default => 'Where placed',
-        } . ($p['exclude_paths'] && $p['show_on'] !== 'placed' ? ' (except ' . implode(', ', array_slice($p['exclude_paths'], 0, 3)) . ')' : '');
+        return $p['show_on'] === 'conditions' ? Conditions::summary((array)$p['conditions'], 'Every page') : 'Where placed';
     }
 
     /** One line about what opens it. */
@@ -354,28 +366,17 @@ final class Popups
         return array_keys($found);
     }
 
-    /** Do the display rules show the popup on this request? */
+    /** Do the display conditions show the popup on this request? */
     public static function matches(array $p, string $path, ?array $post, string $kind): bool
     {
-        $path = '/' . trim($path, '/');
-        $in = static function (array $list) use ($path): bool {
-            $with = $path === '/' ? '/' : $path . '/';
-            foreach ($list as $rule) {
-                if (str_ends_with($rule, '*') ? str_starts_with($with, substr($rule, 0, -1)) : $with === $rule) {
-                    return true;
-                }
-            }
-            return false;
-        };
-        if ($p['show_on'] !== 'placed' && $p['exclude_paths'] && $in($p['exclude_paths'])) {
+        if ($p['show_on'] !== 'conditions') {
             return false;
         }
-        return match ($p['show_on']) {
-            'all' => true,
-            'types' => $kind === 'single' && $post && in_array((string)$post['type'], $p['types'], true),
-            'paths' => $in($p['paths']),
-            default => false,
-        };
+        $h = Conditions::here($path);
+        $h['kind'] = $kind;
+        $h['post'] = $kind === 'single' ? $post : null;
+        $h['front'] = $kind === 'home' || ($h['post'] && Seo::isFrontPage($h['post']));
+        return Conditions::fit((array)$p['conditions'], $h) !== null;
     }
 
     /** html_output: add the popups this page uses before </body>. */

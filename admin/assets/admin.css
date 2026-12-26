@@ -2421,3 +2421,5 @@ html:not([data-theme="light"]) .sidebar::before{display:block;opacity:1;width:au
 .tpl-shows{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:10px;background:var(--surface-2)}.tpl-shows p{margin:0;font-size:13.5px;font-weight:550;overflow-wrap:anywhere}
 .tpl-add{align-items:center;justify-content:center;text-align:center;gap:6px;min-height:170px;border-style:dashed;color:var(--text);background:transparent}.tpl-add:hover{border-color:var(--accent);color:var(--text)}
 .tpl-add-icon{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent)}.tpl-add small{max-width:260px}
+.seg-block{display:flex;width:100%}.seg-block label{flex:1;justify-content:center;white-space:nowrap;padding:8px 10px;font-size:13px}
+.pop-conds{padding:12px}.pop-conds .tpe-cond{grid-template-columns:minmax(0,1fr) 32px;grid-template-areas:"r x" "v v"}.pop-conds [data-cr]{grid-area:r}.pop-conds .icon-btn{grid-area:x}.pop-conds .tpe-cv{grid-area:v}.pop-conds .tpe-cond:has(.tpe-cv:empty) [data-cr]{grid-column:auto}

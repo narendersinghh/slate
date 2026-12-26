@@ -51,6 +51,12 @@
   - AI tools: save_template takes `conditions` (`{"show": ["front", "children:12"], "hide": ["item:40"]}`);
     list_templates and get_template return them with a plain summary, and site_parts lists every header and footer in
     use.
+- **Display conditions for popups.** A popup's "Where it shows" is now "Only where placed" or "Pages I choose", with
+  the same Show on / Don't show on rules as templates (front page, items, pages under a parent, content types,
+  categories, listings, search, 404, addresses such as `/offers/*`). Popups that showed on every page, on some content
+  types or on some addresses keep working: their settings become the matching rules. Buttons and links that open a popup
+  still work on every page. AI tools: save_popup takes `conditions` (show_on "conditions"); the older show_on values,
+  types, paths and exclude_paths are still accepted and stored as conditions.
 - **Menus mark the section you are in.** Besides `current` on the exact page, a menu item now gets `current-parent` when
   one of its sub-items is the current page, when the page is below its address, when it links to a parent page of the
   current one, or when the page is listed in its new "Also current on" setting (one address per line, `*` for the rest,

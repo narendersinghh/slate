@@ -14,13 +14,12 @@ return static function (Router $r): void {
     $fromPost = static function (): array {
         $in = [];
         foreach (['id', 'name', 'slug', 'format', 'css', 'layout', 'position', 'size', 'width', 'delay', 'scroll_percent', 'frequency', 'frequency_days',
-            'show_on', 'paths', 'exclude_paths', 'starts_at', 'ends_at'] as $k) {
+            'show_on', 'conditions', 'starts_at', 'ends_at'] as $k) {
             $in[$k] = (string)input($k, '');
         }
         foreach (['active', 'overlay', 'close_button', 'close_overlay', 'on_load', 'on_scroll', 'on_exit'] as $k) {
             $in[$k] = (bool)input($k);
         }
-        $in['types'] = array_map('strval', (array)input('types', []));
         $in['content'] = (string)input($in['format'] === 'text' ? 'content_text' : 'content_html', '');
         return $in;
     };

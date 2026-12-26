@@ -963,6 +963,16 @@ function admin_dispatch(string $path): void
         $url = admin_template_preview_url(['id' => 'draft'] + $in, (int)input('item', 0));
         json_response($url !== '' ? ['ok' => true, 'url' => $url . '&_=' . time()] : ['ok' => false, 'error' => 'Nothing to preview yet: create at least one item of this type first.']);
     });
+    // Display conditions (templates, popups): any public item, by title.
+    $r->get('/condition-items', static function () {
+        if (!Auth::can('manage_content_model') && !\Slate\Popups::canManage()) {
+            Auth::require('manage_content_model');
+        }
+        $types = array_keys(array_filter(\Slate\ContentModel::types(), static fn($t) => !empty($t['public'])));
+        $res = \Slate\Posts::query(['type' => $types, 'status' => ['publish', 'private', 'draft'], 'search' => trim((string)($_GET['q'] ?? '')), 'limit' => 20, 'count' => false, 'orderby' => 'updated_at', 'order' => 'DESC']);
+        json_response(['ok' => true, 'items' => array_map(static fn($p) => ['id' => (int)$p['id'], 'label' => $p['title'] ?: '(no title)',
+            'group' => \Slate\ContentModel::type($p['type'])['singular'] ?? $p['type']], $res['items'])]);
+    });
     // Items to preview a template with (search by title).
     $r->get('/template-items', static function () {
         Auth::require('manage_content_model');
@@ -970,14 +980,7 @@ function admin_dispatch(string $path): void
         $target = explode('__', preg_replace('/[^a-z0-9_-]/', '', (string)($_GET['target'] ?? '')), 2)[0];
         $q = trim((string)($_GET['q'] ?? ''));
         $out = [];
-        if ($kind === 'any') {
-            // Display conditions: any public item, by title.
-            $types = array_keys(array_filter(\Slate\ContentModel::types(), static fn($t) => !empty($t['public'])));
-            $res = \Slate\Posts::query(['type' => $types, 'status' => ['publish', 'private', 'draft'], 'search' => $q, 'limit' => 20, 'count' => false, 'orderby' => 'updated_at', 'order' => 'DESC']);
-            foreach ($res['items'] as $p) {
-                $out[] = ['id' => (int)$p['id'], 'label' => $p['title'] ?: '(no title)', 'group' => \Slate\ContentModel::type($p['type'])['singular'] ?? $p['type']];
-            }
-        } elseif ($kind === 'single') {
+        if ($kind === 'single') {
             $res = \Slate\Posts::query(['type' => $target, 'status' => ['publish', 'private', 'draft'], 'search' => $q, 'limit' => 20, 'count' => false, 'orderby' => 'updated_at', 'order' => 'DESC']);
             foreach ($res['items'] as $p) {
                 $out[] = ['id' => (int)$p['id'], 'label' => $p['title'] ?: '(no title)'];

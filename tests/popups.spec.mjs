@@ -194,6 +194,24 @@ test('mcp: tools, read-only key, save, get, confirm for deletions', async ({ req
   const home = await visit(request, `${BASE}/`);
   expect(home).not.toContain('data-slate-popup');
   expect(home).not.toContain('popups.js');
+
+  // The older "paths" setting is stored as display conditions.
+  expect(bar.popup.show_on).toBe('conditions');
+  expect(bar.popup.conditions).toEqual({ show: [`url:${made.pagePath}`], hide: [] });
+  // Display conditions: this page and everything under /popups-sub-…/, never on search results; not on the home page.
+  const cond = await ok(request, 'save_popup', {
+    name: `Cond ${rid}`, slug: `cond-${rid}`, active: true, layout: 'slide-in', content: `<p>Cond ${rid}</p>`, on_load: true, delay: 30,
+    show_on: 'conditions', conditions: { show: [`item:${page.id}`, `url:/popups-sub-${rid}/*`, 'nonsense'], hide: ['search'] },
+  });
+  expect(cond.popup.conditions).toEqual({ show: [`item:${page.id}`, `url:/popups-sub-${rid}/*`], hide: ['search'] });
+  expect(cond.popup.shows_on).toContain(`Popups ${rid}`);
+  expect(await visit(request, page.url)).toContain(`id="popup-cond-${rid}"`);
+  const sub = await ok(request, 'create_content', { type: 'page', title: `Sub ${rid}`, slug: `popups-sub-${rid}`, content: '<p>Sub</p>', publish: true });
+  expect(await visit(request, sub.url)).toContain(`id="popup-cond-${rid}"`); // "/popups-sub-…/*" covers the address itself
+  expect(await visit(request, `${BASE}/?s=popups-sub-${rid}`)).not.toContain(`id="popup-cond-${rid}"`);
+  expect(await visit(request, `${BASE}/`)).not.toContain(`id="popup-cond-${rid}"`);
+  await ok(request, 'delete_popup', { id: cond.popup.id, confirm: true });
+  await ok(request, 'trash_content', { id: sub.id, any_status: true });
 });
 
 test('visitor: dialog semantics, focus trap, Esc, focus back, automatic bar once per session', async ({ browser }) => {

@@ -59,15 +59,11 @@ final class Templates
     public const SPECIAL = ['404' => 'Not found (404)', 'search' => 'Search results'];
 
     /**
-     * Display conditions: rules a template shows on ("show") and never shows on ("hide"), stored as "rule" or "rule:value".
-     * No show rule means everywhere its kind applies. When several templates in use fit a page, the most specific wins
-     * (a specific item before its type, the front page before the whole site), then the most recently saved.
+     * Display conditions (Conditions): rules a template shows on ("show") and never shows on ("hide"). No show rule means
+     * everywhere its kind applies. When several templates in use fit a page, the most specific wins (a specific item
+     * before its type, the front page before the whole site), then the most recently saved.
      */
-    public const RULES = [
-        'all' => 'Entire site', 'front' => 'Front page', 'type' => 'All items of a type', 'item' => 'One item', 'children' => 'Child pages of',
-        'in_term' => 'Items in a category or tag', 'archive' => 'Listing of a type', 'tax' => 'Archives of a taxonomy', 'term' => 'Archive of one term',
-        'search' => 'Search results', '404' => 'Not found (404)', 'url' => 'Address',
-    ];
+    public const RULES = Conditions::RULES;
 
     /** Rules that fit a kind of template (the target already picks the type, taxonomy or special page). */
     public static function rulesFor(string $kind): array
@@ -81,35 +77,9 @@ final class Templates
         };
     }
 
-    /** Clean conditions from a form, the editor or an AI tool: ['show' => ["front", "item:12", "url:/services/*"], 'hide' => […]]. */
     public static function cleanConditions(mixed $in, string $kind): array
     {
-        $in = is_string($in) ? json_decode($in, true) : $in;
-        $allowed = self::rulesFor($kind);
-        $out = ['show' => [], 'hide' => []];
-        foreach (['show', 'hide'] as $side) {
-            foreach (is_array($in[$side] ?? null) ? $in[$side] : [] as $r) {
-                if (is_array($r)) {
-                    $r = (string)($r['rule'] ?? $r['type'] ?? '') . (isset($r['value']) && $r['value'] !== '' ? ':' . $r['value'] : '');
-                }
-                [$rule, $v] = array_pad(explode(':', trim((string)$r), 2), 2, '');
-                if (!in_array($rule, $allowed, true)) {
-                    continue;
-                }
-                $v = match ($rule) {
-                    'type', 'archive', 'tax' => (string)preg_replace('/[^a-z0-9_-]/', '', strtolower($v)),
-                    'item', 'children', 'in_term', 'term' => (string)max(0, (int)$v),
-                    'url' => '/' . ltrim((string)preg_replace('#[^a-z0-9/_*.\-~%]#i', '', $v), '/'),
-                    default => '',
-                };
-                if (in_array($rule, ['type', 'archive', 'tax', 'item', 'children', 'in_term', 'term'], true) && ($v === '' || $v === '0')) {
-                    continue;
-                }
-                $out[$side][] = $v === '' ? $rule : "$rule:$v";
-            }
-            $out[$side] = array_slice(array_values(array_unique($out[$side])), 0, 50);
-        }
-        return $out;
+        return Conditions::clean($in, self::rulesFor($kind));
     }
 
     /** A template's conditions (a header or footer saved for one content type reads as "show on that type"). */
@@ -123,144 +93,22 @@ final class Templates
         return $c;
     }
 
-    /** What the visitor is looking at, for matching conditions. */
-    private static function here(): array
-    {
-        $d = Frontend::$data;
-        $kind = (string)($d['kind'] ?? '');
-        $post = $kind === 'single' && is_array($d['post'] ?? null) ? $d['post'] : null;
-        return ['kind' => $kind, 'post' => $post, 'term' => is_array($d['term'] ?? null) ? $d['term'] : null,
-            'type' => (string)(is_array($d['type'] ?? null) ? ($d['type']['slug'] ?? '') : ''),
-            'front' => ($kind === 'home') || ($post && Seo::isFrontPage($post)),
-            'path' => (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH)];
-    }
-
-    /** How specifically a rule fits the page (higher is more specific), or null when it does not. */
-    private static function ruleWeight(string $rule, array $h): ?int
-    {
-        [$r, $v] = array_pad(explode(':', $rule, 2), 2, '');
-        $p = $h['post'];
-        $ok = match ($r) {
-            'all' => 1,
-            'front' => $h['front'] ? 45 : 0,
-            'type' => $p && $p['type'] === $v ? 20 : 0,
-            'item' => $p && (int)$p['id'] === (int)$v ? 50 : 0,
-            'children' => $p && in_array((int)$v, self::ancestors($p), true) ? 40 : 0,
-            'in_term' => $p && self::hasTerm($p, (int)$v) ? 35 : 0,
-            'archive' => ($h['kind'] === 'archive' && $h['type'] === $v) || ($h['kind'] === 'home' && $v === 'post') ? 20 : 0,
-            'tax' => $h['kind'] === 'taxonomy' && ($h['term']['taxonomy'] ?? '') === $v ? 20 : 0,
-            'term' => $h['kind'] === 'taxonomy' && (int)($h['term']['id'] ?? 0) === (int)$v ? 50 : 0,
-            'search' => $h['kind'] === 'search' ? 45 : 0,
-            '404' => $h['kind'] === '404' ? 45 : 0,
-            'url' => self::urlFits($v, $h['path']) ? (str_contains($v, '*') ? 30 : 48) : 0,
-            default => 0,
-        };
-        return $ok ?: null;
-    }
-
-    private static function ancestors(array $post): array
-    {
-        $ids = [];
-        for ($p = $post, $n = 0; !empty($p['parent_id']) && $n < 8; $n++) {
-            $ids[] = (int)$p['parent_id'];
-            $p = Posts::find((int)$p['parent_id']) ?? [];
-        }
-        return $ids;
-    }
-
-    private static function hasTerm(array $post, int $termId): bool
-    {
-        $terms = is_array($post['terms'] ?? null) ? $post['terms'] : (Terms::forPosts([(int)$post['id']])[(int)$post['id']] ?? []);
-        foreach ($terms as $list) {
-            foreach ((array)$list as $t) {
-                if ((int)($t['id'] ?? 0) === $termId) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    private static function urlFits(string $pattern, string $path): bool
-    {
-        $norm = static fn(string $s) => $s === '/' ? '/' : rtrim($s, '/');
-        // "/services/*" covers /services/ itself and everything under it.
-        $rx = str_replace('\\*', '.*', preg_quote($norm($pattern), '#'));
-        $rx = str_ends_with($rx, '/.*') ? substr($rx, 0, -3) . '(?:/.*)?' : $rx;
-        return (bool)preg_match('#^' . $rx . '/?$#i', $norm($path));
-    }
-
-    /** How well a template's conditions fit the page: null when it must not show, 0 when it has no show rule. */
-    private static function fit(array $t, array $h): ?int
-    {
-        $c = self::conditions($t);
-        foreach ($c['hide'] as $r) {
-            if (self::ruleWeight($r, $h) !== null) {
-                return null;
-            }
-        }
-        if (!$c['show']) {
-            return 0;
-        }
-        $best = null;
-        foreach ($c['show'] as $r) {
-            $w = self::ruleWeight($r, $h);
-            if ($w !== null && $w > ($best ?? 0)) {
-                $best = $w;
-            }
-        }
-        return $best;
-    }
-
     /** One rule in words, e.g. "Pages under About us". */
     public static function ruleLabel(string $rule): string
     {
-        [$r, $v] = array_pad(explode(':', $rule, 2), 2, '');
-        $post = static fn() => ($p = Posts::find((int)$v)) ? '“' . ($p['title'] ?: '#' . $v) . '”' : 'item #' . $v;
-        $term = static fn() => ($t = Terms::find((int)$v)) ? '“' . $t['name'] . '”' : 'term #' . $v;
-        return match ($r) {
-            'all' => 'Entire site', 'front' => 'Front page', 'search' => 'Search results', '404' => 'Not found (404)',
-            'type' => 'All ' . strtolower(ContentModel::type($v)['plural'] ?? $v),
-            'item' => $post(),
-            'children' => 'Pages under ' . $post(),
-            'in_term' => 'Items in ' . $term(),
-            'archive' => (ContentModel::type($v)['plural'] ?? ucfirst($v)) . ' listing',
-            'tax' => (ContentModel::taxonomy($v)['singular'] ?? ucfirst($v)) . ' archives',
-            'term' => $term() . ' archive',
-            'url' => $v,
-            default => $rule,
-        };
+        return Conditions::label($rule);
     }
 
-    /** Where a template shows, in words: "Front page, Pages under “Services”; not on Search results". */
+    /** Where a template shows, in words. */
     public static function summary(array $t): string
     {
-        $c = self::conditions($t);
-        $base = in_array($t['kind'], self::PARTS, true) ? 'Entire site' : 'All of ' . self::label($t['kind'], (string)$t['target']);
-        $s = $c['show'] ? implode(', ', array_map([self::class, 'ruleLabel'], $c['show'])) : $base;
-        return $s . ($c['hide'] ? '; not on ' . implode(', ', array_map([self::class, 'ruleLabel'], $c['hide'])) : '');
+        return Conditions::summary(self::conditions($t), in_array($t['kind'], self::PARTS, true) ? 'Entire site' : 'All of ' . self::label($t['kind'], (string)$t['target']));
     }
 
-    /** An address where a header or footer shows (for previews), from its first show rule; "/" when it shows everywhere. */
+    /** An address where a template shows (previews). */
     public static function exampleUrl(array $t): string
     {
-        foreach (self::conditions($t)['show'] as $rule) {
-            [$r, $v] = array_pad(explode(':', $rule, 2), 2, '');
-            $u = match ($r) {
-                'item', 'children' => ($p = Posts::find((int)$v)) ? Posts::permalink($p) : null,
-                'type' => ($p = Posts::query(['type' => $v, 'status' => 'publish', 'limit' => 1, 'count' => false])['items'][0] ?? null) ? Posts::permalink($p) : null,
-                'term', 'in_term' => ($term = Terms::find((int)$v)) ? Terms::link($term) : null,
-                'tax' => ($term = Terms::all($v)[0] ?? null) ? Terms::link($term) : null,
-                'archive' => $v === 'post' ? url('/') : (($ty = ContentModel::type($v)) && trim((string)($ty['rewrite'] ?? ''), '/') !== '' ? url(Posts::trail('/' . trim((string)$ty['rewrite'], '/'))) : null),
-                'search' => url('?s=a'), '404' => url('slate-preview-not-found/'),
-                'url' => str_contains($v, '*') ? null : url($v),
-                default => url('/'),
-            };
-            if ($u) {
-                return $u;
-            }
-        }
-        return url('/');
+        return Conditions::exampleUrl(self::conditions($t));
     }
 
     /**
@@ -336,7 +184,7 @@ final class Templates
             }
         }
         // Every template in use for this kind that fits the page; the most specific wins, then the newest.
-        $here = self::here();
+        $here = Conditions::here();
         $part = in_array($kind, self::PARTS, true);
         $base = explode('__', $target, 2)[0];
         $best = null;
@@ -347,7 +195,7 @@ final class Templates
             }
             // "page__about-us" (one item) comes before "page" (every page).
             $tw = $part ? 0 : ($t['target'] === $target ? ($target !== $base ? 100 : 0) : ($t['target'] === $base ? 0 : null));
-            if ($tw === null || ($fit = self::fit($t, $here)) === null) {
+            if ($tw === null || ($fit = Conditions::fit(self::conditions($t), $here)) === null) {
                 continue;
             }
             if ($tw + $fit > $score || ($tw + $fit === $score && ($t['updated_at'] ?? '') > ($best['updated_at'] ?? ''))) {

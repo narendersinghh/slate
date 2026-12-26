@@ -123,16 +123,17 @@ $snippet = $slug !== '' ? $slug : 'your-slug';
       <section class="card">
         <div class="card-head"><h2>Where it shows</h2></div>
         <div class="card-pad stack-sm">
-          <label class="field"><span>Show on</span><select class="input" name="show_on" data-show-on><?= $sel(Popups::SHOW_ON, $p['show_on']) ?></select></label>
-          <div class="field" data-when-show="types"><span>Content types</span>
-            <?php foreach (ContentModel::types() as $ts => $tdef): if (empty($tdef['public'])) continue; ?>
-              <label class="switch-row"><input type="checkbox" name="types[]" value="<?= e($ts) ?>"<?= in_array($ts, $p['types'], true) ? ' checked' : '' ?>><span><?= e($tdef['plural']) ?></span></label>
-            <?php endforeach; ?>
+          <div class="seg seg-block" role="radiogroup" aria-label="Where it shows">
+            <?php foreach (Popups::SHOW_ON as $k => $l): ?><label class="seg-opt"><input type="radio" name="show_on" value="<?= e($k) ?>"<?= $p['show_on'] === $k ? ' checked' : '' ?>><span><?= e($l) ?></span></label><?php endforeach; ?>
           </div>
-          <label class="field" data-when-show="paths"><span>Addresses</span><textarea class="input" name="paths" rows="3" placeholder="/pricing/&#10;/blog/*" spellcheck="false"><?= e(implode("\n", $p['paths'])) ?></textarea>
-            <small class="help">One per line. End with * for everything below: <code>/blog/*</code>. The home page is <code>/</code>.</small></label>
-          <label class="field" data-when-show="all types paths"><span>Never on</span><textarea class="input" name="exclude_paths" rows="2" placeholder="/checkout/*" spellcheck="false"><?= e(implode("\n", $p['exclude_paths'])) ?></textarea></label>
           <small class="help" data-when-show="placed">Only on pages with <code>{{popup:<?= e($snippet) ?>}}</code> (automatic triggers work there) and pages with a button or link that opens it.</small>
+          <div class="tpe-conds pop-conds" data-when-show="conditions" data-conds="<?= e(json_encode(\Slate\Conditions::uiData((array)$p['conditions'], array_keys(\Slate\Conditions::RULES)), JSON_UNESCAPED_UNICODE)) ?>" data-items-url="<?= e(admin_url('condition-items')) ?>">
+            <input type="hidden" name="conditions" value="<?= e(json_encode($p['conditions'])) ?>" data-cond-input>
+            <div class="tpe-cond-group"><span class="tpe-cond-title"><?= icon('eye', 14) ?> Show on</span><div data-cond-list="show"></div><button type="button" class="btn btn-sm btn-ghost" data-cond-add="show"><?= icon('plus', 14) ?> Add condition</button></div>
+            <div class="tpe-cond-group"><span class="tpe-cond-title"><?= icon('eye-off', 14) ?> Don't show on</span><div data-cond-list="hide"></div><button type="button" class="btn btn-sm btn-ghost" data-cond-add="hide"><?= icon('plus', 14) ?> Add exception</button></div>
+            <datalist id="pop-cond-items" data-cond-items></datalist>
+            <small class="help">Buttons and links that open it work on every page, whatever is chosen here.</small>
+          </div>
         </div>
       </section>
 
@@ -153,7 +154,7 @@ $snippet = $slug !== '' ? $slug : 'your-slug';
   if (!form) return;
   const val = (name) => { const el = form.querySelector('[name="' + name + '"]:checked') || form.querySelector('select[name="' + name + '"]'); return el ? el.value : ''; };
   const sync = () => {
-    const format = val('format'), layout = form.elements.layout.value, show = form.elements.show_on.value, freq = form.elements.frequency.value;
+    const format = val('format'), layout = form.elements.layout.value, show = val('show_on'), freq = form.elements.frequency.value;
     form.querySelectorAll('[data-when-format]').forEach((el) => { el.hidden = el.dataset.whenFormat !== format; });
     form.querySelectorAll('[data-when-layout]').forEach((el) => { el.hidden = !el.dataset.whenLayout.split(' ').includes(layout); });
     form.querySelectorAll('[data-when-show]').forEach((el) => { el.hidden = !el.dataset.whenShow.split(' ').includes(show); });
@@ -170,6 +171,9 @@ $snippet = $slug !== '' ? $slug : 'your-slug';
     sync();
   });
   sync();
+  const conds = form.querySelector('[data-conds]');
+  // conditions.js loads after this page's script: start the panel once everything is loaded.
+  if (conds) document.addEventListener('DOMContentLoaded', () => { if (window.Slate && window.Slate.conditions) window.Slate.conditions(conds, { empty: (side) => side === 'show' ? 'Every page.' : 'No exceptions.' }); });
   const msg = form.querySelector('[data-preview-msg]');
   form.querySelector('[data-preview]').addEventListener('click', async () => {
     msg.hidden = true;
@@ -187,4 +191,4 @@ $snippet = $slug !== '' ? $slug : 'your-slug';
   });
 })();
 </script>
-<?php $scripts = ['editor.js']; ?>
+<?php $scripts = ['editor.js', 'conditions.js']; ?>

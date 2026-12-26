@@ -49,7 +49,7 @@ window.SLATE = <?= json_encode([
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <a href="<?= e(admin_url()) ?>" class="brand-link">
-        <?= icon_logo() ?>
+        <?= icon_logo(34) ?>
       </a>
       <button class="icon-btn nav-collapse" type="button" data-action="collapse-nav" aria-label="Collapse sidebar"><?= icon('chevron-left', 16) ?></button>
     </div>

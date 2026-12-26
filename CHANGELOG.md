@@ -13,7 +13,8 @@
   quick draft. "New page" sits next to "Write a post".
 - **"Match the site's design" also follows the heading font.** The dashboard takes the site's heading and body fonts
   (self-hosted families included) and its primary colour, in every theme.
-- **New logo.**
+- **New logo: stacked slates.** A dark slate with chalk lines on an orange one. The front slate turns lighter on dark
+  backgrounds (dark sidebar, dark theme, sign-in panel, dark browser tabs for the favicon) so it never disappears.
 
 ## Unreleased: share preview links, self-hosted fonts, trash_content, directory sites
 - **Searchable lists: `{{#list}}`.** `{{#list type=listing per_page=24 filters=topic,region placeholder="Search listings"}}…{{else}}…{{/list}}`

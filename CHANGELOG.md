@@ -13,6 +13,9 @@
   quick draft. "New page" sits next to "Write a post".
 - **"Match the site's design" also follows the heading font.** The dashboard takes the site's heading and body fonts
   (self-hosted families included) and its primary colour, in every theme.
+- **Default theme no longer turns dark by itself.** It followed the visitor's device dark mode and only darkened the
+  background, so headings in the site's own colours became unreadable. The site now always shows the colours set in
+  Appearance › Design system. (The dashboard theme never affected the site.)
 - **New logo: stacked slates.** A dark slate with chalk lines on an orange one. The front slate turns lighter on dark
   backgrounds (dark sidebar, dark theme, sign-in panel, dark browser tabs for the favicon) so it never disappears.
 

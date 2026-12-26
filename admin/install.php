@@ -84,7 +84,7 @@ require SLATE_ADMIN . '/views/partials/auth-head.php';
       <div class="grid-form">
         <label class="field"><span>Username</span><input class="input" name="username" value="<?= $v('username') ?>" required autocomplete="off" pattern="[a-zA-Z0-9_.\-]{3,60}"></label>
         <label class="field"><span>Email</span><input class="input" type="email" name="email" value="<?= $v('email') ?>" required></label>
-        <label class="field span-2"><span>Password <small class="muted">(min. 10 characters)</small></span><input class="input" type="password" name="password" minlength="10" required autocomplete="new-password"></label>
+        <label class="field span-2"><span>Password <small class="muted">(min. 10 characters)</small></span><span class="pw-field"><input class="input" type="password" name="password" minlength="10" required autocomplete="new-password"><button class="pw-eye" type="button" aria-label="Show password" title="Show password" onclick="var i=this.previousElementSibling,s=i.type==='password';i.type=s?'text':'password';this.classList.toggle('is-shown',s);this.setAttribute('aria-label',s?'Hide password':'Show password');this.title=this.getAttribute('aria-label')"><?= \Slate\Icons::svg('eye', 18) ?><?= \Slate\Icons::svg('eye-off', 18) ?></button></span></label>
       </div>
     </fieldset>
     <button class="btn btn-primary btn-lg btn-block" type="submit" <?= $blocked ? 'disabled' : '' ?>>Install Slate</button>

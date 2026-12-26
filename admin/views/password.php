@@ -34,10 +34,10 @@ $intro = [
         <?= csrf_field() ?>
         <input type="hidden" name="u" value="<?= (int)$uid ?>"><input type="hidden" name="t" value="<?= e($token) ?>">
         <label class="field"><span>New password</span>
-          <input class="input input-lg" type="password" name="password" autocomplete="new-password" required autofocus
-            minlength="<?= (int)Options::get('security_min_password', 10) ?>"></label>
+          <span class="pw-field"><input class="input input-lg" type="password" name="password" autocomplete="new-password" required autofocus
+            minlength="<?= (int)Options::get('security_min_password', 10) ?>"><button class="pw-eye" type="button" aria-label="Show password" title="Show password" onclick="var i=this.previousElementSibling,s=i.type==='password';i.type=s?'text':'password';this.classList.toggle('is-shown',s);this.setAttribute('aria-label',s?'Hide password':'Show password');this.title=this.getAttribute('aria-label')"><?= icon('eye', 18) ?><?= icon('eye-off', 18) ?></button></span></label>
         <label class="field"><span>Repeat new password</span>
-          <input class="input input-lg" type="password" name="password2" autocomplete="new-password" required></label>
+          <span class="pw-field"><input class="input input-lg" type="password" name="password2" autocomplete="new-password" required><button class="pw-eye" type="button" aria-label="Show password" title="Show password" onclick="var i=this.previousElementSibling,s=i.type==='password';i.type=s?'text':'password';this.classList.toggle('is-shown',s);this.setAttribute('aria-label',s?'Hide password':'Show password');this.title=this.getAttribute('aria-label')"><?= icon('eye', 18) ?><?= icon('eye-off', 18) ?></button></span></label>
         <button class="btn btn-primary btn-lg btn-block" type="submit">Save password <?= icon('arrow-right', 16) ?></button>
       </form>
     <?php elseif ($mode === 'invalid'): ?>

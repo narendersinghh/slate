@@ -2282,3 +2282,9 @@ background:radial-gradient(70% 140% at 100% 0,color-mix(in srgb,var(--o-500) 28%
 .logo-mark{border-radius:0}
 .sidebar .logo-mark,.auth-art .logo-mark,[data-mode="dark"] .logo-mark{--lm-a:#5B6472;--lm-b:#3C434E;--lm-rim:rgba(255,255,255,.24)}
 [data-theme="light"] .sidebar .logo-mark{--lm-a:#323943;--lm-b:#1A1E24;--lm-rim:rgba(255,255,255,.08)}
+/* Password fields: eye button inside the input */
+.pw-field{position:relative;display:block}.pw-field .input{padding-right:48px}
+.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer}
+.pw-eye:hover{background:var(--surface-3);color:var(--text)}.pw-eye:focus-visible{outline:none;box-shadow:var(--ring)}
+.pw-eye .ic+.ic,.pw-eye.is-shown .ic:first-child{display:none}.pw-eye.is-shown .ic+.ic{display:block}
+.auth-art-foot{color:rgba(255,255,255,.55)}

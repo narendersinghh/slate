@@ -28,9 +28,9 @@ require __DIR__ . '/partials/auth-head.php';
           <input class="input input-lg" name="login" value="<?= e($login ?? '') ?>" autocomplete="username" required autofocus>
         </label>
         <label class="field"><span>Password <a class="small" href="<?= e(admin_url('forgot')) ?>" tabindex="-1">Forgot password?</a></span>
-          <span class="input-group">
+          <span class="pw-field">
             <input class="input input-lg" type="password" name="password" autocomplete="current-password" required>
-            <button class="btn btn-ghost" type="button" onclick="var i=this.previousElementSibling;i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'Show':'Hide'">Show</button>
+            <button class="pw-eye" type="button" aria-label="Show password" title="Show password" onclick="var i=this.previousElementSibling,s=i.type==='password';i.type=s?'text':'password';this.classList.toggle('is-shown',s);this.setAttribute('aria-label',s?'Hide password':'Show password');this.title=this.getAttribute('aria-label')"><?= icon('eye', 18) ?><?= icon('eye-off', 18) ?></button>
           </span>
         </label>
       <?php endif; ?>

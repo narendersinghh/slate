@@ -43,14 +43,8 @@ $site = $tag('{{{breadcrumbs}}}', 'Breadcrumbs') . $tag('{{{menu:primary}}}', 'M
 $isPart = in_array($t['kind'], Templates::PARTS, true);
 $opt = static fn(string $value, string $label, bool $mine) => '<option value="' . e($value) . '"' . ($mine && $t['target'] === $value ? ' selected' : '') . '>' . e($label) . '</option>';
 $targets = '<optgroup label="Everywhere" data-kinds="header footer"' . ($isPart ? '' : ' disabled hidden') . '>' . $opt('site', 'Whole site', $isPart) . '</optgroup>';
-$targets .= '<optgroup label="Pages of one content type" data-kinds="header footer"' . ($isPart ? '' : ' disabled hidden') . '>';
-foreach (ContentModel::types() as $slug => $ty) {
-    if (!empty($ty['public'])) {
-        $targets .= $opt($slug, $ty['plural'], $isPart);
-    }
-}
 $groupFor = static fn(string $kinds) => in_array($t['kind'], explode(' ', $kinds), true) ? '' : ' disabled hidden';
-$targets .= '</optgroup><optgroup label="Content types" data-kinds="single archive"' . $groupFor('single archive') . '>';
+$targets .= '<optgroup label="Content types" data-kinds="single archive"' . $groupFor('single archive') . '>';
 foreach (ContentModel::types() as $slug => $ty) {
     $targets .= $opt($slug, $ty['plural'], !$isPart);
 }
@@ -67,6 +61,25 @@ foreach (Templates::specials() as $k => $l) {
     $targets .= $opt((string)$k, $l, !$isPart);
 }
 $targets .= '</optgroup>';
+// Display conditions: what the rule pickers offer (template-editor.js builds the rows).
+$cond = Templates::conditions($t);
+$pub = static fn(array $list) => array_filter($list, static fn($x) => !empty($x['public']));
+$termOpts = [];
+foreach ($pub(ContentModel::taxonomies()) as $tx => $d) {
+    foreach (array_slice(\Slate\Terms::all($tx), 0, 200) as $term) {
+        $termOpts[$d['plural']][] = [(string)$term['id'], $term['name']];
+    }
+}
+$itemLabels = [];
+foreach (array_merge($cond['show'], $cond['hide']) as $r) {
+    if (preg_match('/^(item|children):(\d+)$/', $r, $m) && ($p = \Slate\Posts::find((int)$m[2]))) {
+        $itemLabels[$m[2]] = $p['title'] ?: '#' . $m[2];
+    }
+}
+$condData = ['rules' => Templates::RULES, 'allowed' => array_combine(array_keys(Templates::KINDS), array_map([Templates::class, 'rulesFor'], array_keys(Templates::KINDS))),
+    'types' => array_map(null, array_keys($pub(ContentModel::types())), array_column($pub(ContentModel::types()), 'plural')),
+    'taxes' => array_map(null, array_keys($pub(ContentModel::taxonomies())), array_column($pub(ContentModel::taxonomies()), 'plural')),
+    'terms' => $termOpts, 'items' => (object)$itemLabels];
 ?>
 <form method="post" action="<?= e(admin_url('templates/save')) ?>" class="tpe" data-tpl-form
       data-preview-url="<?= e(admin_url('templates/preview')) ?>" data-items-url="<?= e(admin_url('template-items')) ?>" data-starter-url="<?= e(admin_url('templates/new')) ?>">
@@ -78,7 +91,7 @@ $targets .= '</optgroup>';
     <div class="tpe-title">
       <small class="muted">Templates</small>
       <input class="tpe-name" name="name" value="<?= e($t['name']) ?>" aria-label="Template name" placeholder="Template name">
-      <button type="button" class="tpe-where" data-toggle-settings aria-expanded="<?= $t['id'] === '' ? 'true' : 'false' ?>"><?= icon('settings', 13) ?> <span data-where><?= e(Templates::label($t['kind'], (string)$t['target'])) ?></span><?= icon('chevron-down', 13) ?></button>
+      <button type="button" class="tpe-where" data-toggle-settings aria-expanded="<?= $t['id'] === '' ? 'true' : 'false' ?>"><?= icon('settings', 13) ?> <span data-where><?= e(Templates::KINDS[$t['kind']] . ': ' . Templates::summary($t)) ?></span><?= icon('chevron-down', 13) ?></button>
     </div>
     <span class="tpe-state muted small" data-save-state></span>
     <div class="tpe-actions">
@@ -90,8 +103,17 @@ $targets .= '</optgroup>';
 
   <section class="tpe-settings card" data-settings<?= $t['id'] === '' ? '' : ' hidden' ?>>
     <label class="field"><span>Kind of page</span><select class="input" name="kind"><?php foreach (Templates::KINDS as $k => $l): ?><option value="<?= e($k) ?>"<?= $t['kind'] === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></label>
-    <label class="field"><span>Applies to</span><select class="input" name="target"><?= $targets ?></select></label>
+    <label class="field" data-target-row<?= $isPart ? ' hidden' : '' ?>><span>Applies to</span><select class="input" name="target"><?= $targets ?></select></label>
     <label class="switch-row" data-wrap-row<?= $isPart ? ' hidden' : '' ?>><input type="checkbox" class="switch" name="wrap" value="1"<?= $t['wrap'] ? ' checked' : '' ?>><span>Show the site's header and footer around it</span></label>
+    <div class="tpe-conds" data-conds="<?= e(json_encode($condData, JSON_UNESCAPED_UNICODE)) ?>">
+      <input type="hidden" name="conditions" value="<?= e(json_encode($cond)) ?>">
+      <div class="tpe-conds-head"><strong>Where it shows</strong><small class="muted" data-cond-note></small></div>
+      <div class="tpe-cond-cols">
+        <div class="tpe-cond-group"><span class="tpe-cond-title"><?= icon('eye', 14) ?> Show on</span><div data-cond-list="show"></div><button type="button" class="btn btn-sm btn-ghost" data-cond-add="show"><?= icon('plus', 14) ?> Add condition</button></div>
+        <div class="tpe-cond-group"><span class="tpe-cond-title"><?= icon('eye-off', 14) ?> Don't show on</span><div data-cond-list="hide"></div><button type="button" class="btn btn-sm btn-ghost" data-cond-add="hide"><?= icon('plus', 14) ?> Add exception</button></div>
+      </div>
+      <datalist id="tpe-items"></datalist>
+    </div>
     <div class="tpe-settings-actions">
       <button type="button" class="btn btn-sm btn-ghost" data-starter><?= icon('refresh', 14) ?> Start again from the starter</button>
       <?php if ($t['id']): ?><button class="btn btn-sm btn-ghost btn-danger" type="submit" formaction="<?= e(admin_url('templates/' . $t['id'] . '/delete')) ?>" data-confirm="Delete this template? Pages fall back to the theme design."><?= icon('trash', 14) ?> Delete template</button><?php endif; ?>

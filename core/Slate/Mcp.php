@@ -1215,7 +1215,7 @@ final class Mcp
         foreach (Templates::all() as $t) {
             $items[] = ['id' => $t['id'], 'name' => $t['name'], 'kind' => $t['kind'], 'target' => $t['target'],
                 'applies_to' => Templates::label($t['kind'], $t['target']), 'active' => !empty($t['enabled']),
-                'inside_theme' => !empty($t['wrap']), 'updated_at' => self::iso($t['updated_at'] ?? null)];
+                'inside_theme' => !empty($t['wrap']), 'shows_on' => Templates::summary($t), 'conditions' => Templates::conditions($t), 'updated_at' => self::iso($t['updated_at'] ?? null)];
         }
         $special = [];
         foreach (Templates::specialPages() as $k => $d) {
@@ -1223,12 +1223,12 @@ final class Mcp
         }
         $parts = [];
         foreach (Templates::PARTS as $p) {
-            $on = Templates::resolve($p, 'site');
-            $parts[$p] = $on ? ['id' => $on['id'], 'name' => $on['name']] : null;
+            $parts[$p] = array_map(static fn($t) => ['id' => $t['id'], 'name' => $t['name'], 'shows_on' => Templates::summary($t)], Templates::partsInUse($p));
         }
         return ['items' => $items, 'total' => count($items), 'special_pages' => $special, 'site_parts' => $parts,
             'note' => 'Without an active template, items render with the theme. Items with a visual design (write_page) use that design instead of the single template. '
-                . 'site_parts: the active whole-site header and footer templates (null: the theme prints its own). The theme prints them around every page; designed pages (write_page) place them with {{template:header}} and {{template:footer}}. '
+                . 'site_parts: the header and footer templates in use, each with where it shows (empty: the theme prints its own). The theme prints the one that fits each page; designed pages (write_page) place it with {{template:header}} and {{template:footer}}. '
+                . 'conditions/shows_on: where a template shows (save_template conditions); the most specific active template that fits a page wins. '
                 . 'special_pages lists the targets of kind "special", including pages modules render through a template (their "tags" say which {{data.…}} values they pass).'];
     }
 
@@ -1241,7 +1241,7 @@ final class Mcp
         }
         return ['id' => $t['id'], 'name' => $t['name'], 'kind' => $t['kind'], 'target' => $t['target'],
             'applies_to' => Templates::label($t['kind'], $t['target']), 'active' => !empty($t['enabled']), 'inside_theme' => !empty($t['wrap']),
-            'html' => (string)$t['html'], 'css' => (string)$t['css'], 'updated_at' => self::iso($t['updated_at'] ?? null)];
+            'conditions' => Templates::conditions($t), 'shows_on' => Templates::summary($t), 'html' => (string)$t['html'], 'css' => (string)$t['css'], 'updated_at' => self::iso($t['updated_at'] ?? null)];
     }
 
     // ------------------------------------------------------------------ tools: media

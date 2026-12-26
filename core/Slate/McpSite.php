@@ -249,9 +249,12 @@ final class McpSite
         // -------------------------------------------------------------- templates
         $t['save_template'] = ['group' => 'Templates', 'title' => 'Create or change a template', 'write' => true, 'cap' => 'manage_content_model',
             'description' => 'Create a site template or change one by id (send only what changes; the previous HTML/CSS is kept as a version, undo_template puts it back). '
-                . 'kind/target: single/<post type> (every item of a type; single/<type>__<slug> for one item), archive/<post type> (listing), term/<taxonomy> (term archive), special/404, special/search or special/<module page> (list_templates › special_pages), header/site or footer/site (the header or footer of every page, '
-                . 'replacing the theme\'s; header/<post type> or footer/<post type> for one type\'s pages only, falling back to the whole-site one; inside_theme does not apply). '
-                . 'Only one template per kind/target is active: enabled:true switches the others off. inside_theme:true renders it between the theme header and footer. '
+                . 'kind/target: single/<post type> (every item of a type; single/<type>__<slug> for one item), archive/<post type> (listing), term/<taxonomy> (term archive), special/404, special/search or special/<module page> (list_templates › special_pages), header/site or footer/site (a header or footer replacing the theme\'s; make several with different conditions, inside_theme does not apply). '
+                . 'conditions: where it shows, {"show": [rules], "hide": [rules]}; no show rule means everywhere its kind applies. Rules: all, front, search, 404, type:<post type>, item:<id>, '
+                . 'children:<id> (pages under that parent), in_term:<term id> (items in a category/tag), archive:<post type> (listing), tax:<taxonomy> (its term archives), term:<term id>, '
+                . 'url:</path/> (* matches the rest, e.g. url:/services/*). Headers and footers take every rule; single takes item, children, in_term, url; term takes term, url; archive takes url. '
+                . 'When several active templates fit a page the most specific wins (one item before its type, the front page before the whole site), then the newest. '
+                . 'enabled:true switches off the others with the same kind, target and conditions. inside_theme:true renders it between the theme header and footer. '
                 . 'Without html, a new template starts from Slate\'s starter for that kind. HTML uses template tags, not PHP: {{title}} {{{content}}} {{excerpt}} {{url}} {{date}} {{image}} {{image:thumb|priority}} (main image above the fold) {{image_url}} '
                 . '{{link:123}} (address of content item 123: link pages by id, never a typed path) '
                 . '{{field:name}} {{{field:name}}} {{field:photo|image}} {{terms:category}} {{#if field:name}}…{{else}}…{{/if}} {{#each field:repeater}}{{item:sub}}{{/each}} '
@@ -270,7 +273,9 @@ final class McpSite
                 'html' => $str(self::MAX_HTML),
                 'css' => $str(self::MAX_CSS, 'CSS for this template (plain CSS, may use var(--color-primary) etc.).'),
                 'inside_theme' => ['type' => 'boolean', 'description' => 'Wrap in the theme header and footer. Default true for new templates.'],
-                'enabled' => ['type' => 'boolean', 'description' => 'Make it the active template for its kind/target. Default false for new templates.'],
+                'enabled' => ['type' => 'boolean', 'description' => 'Put it in use. Default false for new templates.'],
+                'conditions' => self::obj(['show' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'string', 'maxLength' => 200]],
+                    'hide' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'string', 'maxLength' => 200]]]) + ['description' => 'Where it shows, e.g. {"show": ["front"]} or {"show": ["children:12", "url:/services/*"], "hide": ["item:40"]}. Omit to keep the current ones.'],
             ])];
         $t['undo_template'] = ['group' => 'Templates', 'title' => 'Undo a template change', 'write' => true, 'cap' => 'manage_content_model',
             'description' => 'Put back the previous HTML and CSS of a template (each save keeps up to 20 earlier versions).',
@@ -1072,12 +1077,12 @@ final class McpSite
             } elseif ($t['kind'] === 'term' && ($term = Terms::all((string)$t['target'])[0] ?? null)) {
                 $example = Terms::link($term, true);
             } elseif (in_array($t['kind'], Templates::PARTS, true)) {
-                $p = $t['target'] === 'site' ? null : (Posts::query(['type' => $t['target'], 'status' => 'publish', 'limit' => 1, 'count' => false])['items'][0] ?? null);
-                $example = $p ? Posts::permalink($p, true) : url('/');
+                $example = Templates::exampleUrl($t);
             }
         }
         return ['id' => $t['id'], 'name' => $t['name'], 'kind' => $t['kind'], 'target' => $t['target'], 'applies_to' => Templates::label($t['kind'], $t['target']),
-            'active' => !empty($t['enabled']), 'inside_theme' => !empty($t['wrap']), 'versions' => count(Templates::versions((string)$t['id'])),
+            'active' => !empty($t['enabled']), 'inside_theme' => !empty($t['wrap']), 'conditions' => Templates::conditions($t), 'shows_on' => Templates::summary($t),
+            'versions' => count(Templates::versions((string)$t['id'])),
             'updated_at' => Mcp::iso($t['updated_at'] ?? null), 'example_url' => $example];
     }
 
@@ -1106,7 +1111,7 @@ final class McpSite
             'css' => array_key_exists('css', $a) ? (string)$a['css'] : (string)($current['css'] ?? (array_key_exists('html', $a) ? '' : Templates::starterCss($kind))),
             'wrap' => array_key_exists('inside_theme', $a) ? (bool)$a['inside_theme'] : ($current ? !empty($current['wrap']) : true),
             'enabled' => array_key_exists('enabled', $a) ? (bool)$a['enabled'] : ($current ? !empty($current['enabled']) : false),
-        ]);
+        ] + (array_key_exists('conditions', $a) ? ['conditions' => (array)$a['conditions']] : []));
         $t = (array)Templates::find($id);
         log_activity('mcp_template_saved', $t['name'] . (!empty($t['enabled']) ? ' (active)' : ''));
         return ['saved' => true, 'created' => !$current] + self::templateOut($t) + ($warnings ? ['warnings' => $warnings] : [])

@@ -32,13 +32,25 @@
   - The component editor shows a live preview first, then the design, then the slots.
   - The user editor adds a summary (last sign-in, two-factor, content written per type, each linking to the list).
   - The module detail page lists the module's files and its details beside the code check.
-- **Header and footer templates.** Templates has two new groups, Header and Footer: one whole-site header and footer,
-  with an optional one per content type, each with HTML, CSS, versions and undo, and a styled starter (brand, menu,
-  dropdowns, phone layout). When one is in use, the theme prints it instead of its own header or footer on every page,
-  blog, search and 404 included. Designed pages place them where they like with `{{template:header}}` and
-  `{{template:footer}}`, for example the footer inside the last section. `{{menu:primary}}`, `{{link:123}}`,
-  `{{site.name}}` and `{{year}}` work inside them. AI tools: save_template takes kind header/footer with target "site"
-  or a post type; list_templates returns the active ones as site_parts.
+- **Header and footer templates.** Templates has two new groups, Header and Footer. Make as many as you need, each with
+  HTML, CSS, versions and undo, and a styled starter (brand, menu, dropdowns, phone layout). The one that fits a page
+  replaces the theme's header or footer there, blog, search and 404 included; pages none fits keep the theme's own.
+  Designed pages place them with `{{template:header}}` and `{{template:footer}}`, for example the footer inside the last
+  section. `{{menu:primary}}`, `{{link:123}}`, `{{site.name}}` and `{{year}}` work inside them.
+- **Display conditions for every template.** A template says where it shows: "Show on" rules and "Don't show on"
+  exceptions.
+  - Rules: entire site, front page, one item, pages under a parent, items in a category or tag, all items of a type, a
+    listing, a taxonomy's archives, one term's archive, search results, 404, or an address (`/services/*` covers
+    /services/ and everything under it).
+  - Headers and footers take every rule. Item templates narrow their content type (for example only posts in "News", or
+    every page except a few), category templates take terms, and every kind takes addresses.
+  - When several templates in use fit a page, the most specific wins (one page before its type, the front page before
+    the whole site), then the newest. A new template with the same conditions replaces the old one.
+  - The Header and Footer tabs list each template with where it shows; other cards show a template's conditions under
+    its name. Previews open on a page where the template shows.
+  - AI tools: save_template takes `conditions` (`{"show": ["front", "children:12"], "hide": ["item:40"]}`);
+    list_templates and get_template return them with a plain summary, and site_parts lists every header and footer in
+    use.
 - **Menus mark the section you are in.** Besides `current` on the exact page, a menu item now gets `current-parent` when
   one of its sub-items is the current page, when the page is below its address, when it links to a parent page of the
   current one, or when the page is listed in its new "Also current on" setting (one address per line, `*` for the rest,

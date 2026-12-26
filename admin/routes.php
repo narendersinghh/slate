@@ -944,6 +944,7 @@ function admin_dispatch(string $path): void
         $id = \Slate\Templates::save([
             'id' => (string)input('id', ''), 'name' => (string)input('name', ''), 'kind' => (string)input('kind', 'single'), 'target' => (string)input('target', ''),
             'html' => (string)input('html', ''), 'css' => (string)input('css', ''), 'wrap' => (bool)input('wrap'), 'enabled' => (bool)input('enabled'),
+            'conditions' => (string)input('conditions', ''),
         ]);
         log_activity('template_saved', $id);
         if (is_ajax()) {
@@ -957,6 +958,7 @@ function admin_dispatch(string $path): void
         Auth::require('manage_content_model');
         $in = ['kind' => (string)input('kind', 'single'), 'target' => (string)input('target', ''), 'html' => (string)input('html', ''),
             'css' => (string)input('css', ''), 'wrap' => (bool)input('wrap')];
+        $in['conditions'] = \Slate\Templates::cleanConditions((string)input('conditions', ''), $in['kind']);
         \Slate\Templates::putDraft($in);
         $url = admin_template_preview_url(['id' => 'draft'] + $in, (int)input('item', 0));
         json_response($url !== '' ? ['ok' => true, 'url' => $url . '&_=' . time()] : ['ok' => false, 'error' => 'Nothing to preview yet: create at least one item of this type first.']);
@@ -968,7 +970,14 @@ function admin_dispatch(string $path): void
         $target = explode('__', preg_replace('/[^a-z0-9_-]/', '', (string)($_GET['target'] ?? '')), 2)[0];
         $q = trim((string)($_GET['q'] ?? ''));
         $out = [];
-        if ($kind === 'single') {
+        if ($kind === 'any') {
+            // Display conditions: any public item, by title.
+            $types = array_keys(array_filter(\Slate\ContentModel::types(), static fn($t) => !empty($t['public'])));
+            $res = \Slate\Posts::query(['type' => $types, 'status' => ['publish', 'private', 'draft'], 'search' => $q, 'limit' => 20, 'count' => false, 'orderby' => 'updated_at', 'order' => 'DESC']);
+            foreach ($res['items'] as $p) {
+                $out[] = ['id' => (int)$p['id'], 'label' => $p['title'] ?: '(no title)', 'group' => \Slate\ContentModel::type($p['type'])['singular'] ?? $p['type']];
+            }
+        } elseif ($kind === 'single') {
             $res = \Slate\Posts::query(['type' => $target, 'status' => ['publish', 'private', 'draft'], 'search' => $q, 'limit' => 20, 'count' => false, 'orderby' => 'updated_at', 'order' => 'DESC']);
             foreach ($res['items'] as $p) {
                 $out[] = ['id' => (int)$p['id'], 'label' => $p['title'] ?: '(no title)'];
@@ -2117,6 +2126,10 @@ function admin_template_preview_url(?array $t, int $item = 0): string
     $type = explode('__', (string)$t['target'], 2)[0];
     switch ($t['kind']) {
         case 'single':
+            // Without a chosen item: the first item its conditions name.
+            if (!$item && preg_match('/^(?:item|children):(\d+)$/', (string)(\Slate\Templates::conditions($t)['show'][0] ?? ''), $m)) {
+                $item = (int)$m[1];
+            }
             $p = $item ? \Slate\Posts::find($item) : null;
             if (!$p || $p['type'] !== $type) {
                 $p = \Slate\Posts::query(['type' => $type, 'status' => 'publish', 'limit' => 1, 'count' => false])['items'][0]
@@ -2133,8 +2146,8 @@ function admin_template_preview_url(?array $t, int $item = 0): string
             return $term ? \Slate\Terms::link($term) . '?' . $q : '';
         case 'header':
         case 'footer':
-            $p = $t['target'] === 'site' ? null : (\Slate\Posts::query(['type' => $t['target'], 'status' => 'publish', 'limit' => 1, 'count' => false])['items'][0] ?? null);
-            return $p ? \Slate\Posts::permalink($p) . '?' . $q : url('?' . $q);
+            $u = \Slate\Templates::exampleUrl($t);
+            return $u . (str_contains($u, '?') ? '&' : '?') . $q;
         default:
             return $t['target'] === 'search' ? url('?s=a&' . $q) : url('slate-preview-not-found/?' . $q);
     }

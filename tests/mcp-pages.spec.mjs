@@ -225,8 +225,8 @@ test('header and footer templates: theme pages, designed pages, links by id; men
     made.templates.push(foot.id);
 
     const list = await ok(request, 'list_templates');
-    expect(list.site_parts.header.id).toBe(head.id);
-    expect(list.site_parts.footer.id).toBe(foot.id);
+    expect(list.site_parts.header.map((x) => x.id)).toContain(head.id);
+    expect(list.site_parts.footer.map((x) => x.id)).toContain(foot.id);
     expect((await ok(request, 'get_template', { id: foot.id })).html).toContain('{{link:');
 
     // Theme pages (a page, the 404) use them instead of the theme's own header and footer; the footer never prints itself.
@@ -262,6 +262,30 @@ test('header and footer templates: theme pages, designed pages, links by id; men
     const a = (await visit(request, about.url)).html;
     expect(a).toMatch(/<li class="menu-item current-parent has-children"><a href="#">Company<\/a>/);
     expect(a).toMatch(new RegExp(`<li class="menu-item current"><a href="/about-parts-${rid}/" aria-current="page">`));
+
+    // Display conditions: a second header only on pages under About and on /web-design-…/, never on one child; the most specific wins.
+    const child = await ok(request, 'create_content', { type: 'page', title: `Team ${rid}`, slug: `team-${rid}`, parent_id: about.id, content: '<p>Team</p>', publish: true });
+    const quiet = await ok(request, 'create_content', { type: 'page', title: `Jobs ${rid}`, slug: `jobs-${rid}`, parent_id: about.id, content: '<p>Jobs</p>', publish: true });
+    made.items.push(child.id, quiet.id);
+    const special = await ok(request, 'save_template', { name: `Section header ${rid}`, kind: 'header', target: 'site', enabled: true,
+      html: `<header class="e2e-section-${rid}">Section</header>`, conditions: { show: [`children:${about.id}`, `url:/web-design-${rid}/*`, 'bogus:1'], hide: [`item:${quiet.id}`] } });
+    made.templates.push(special.id);
+    expect(special.conditions).toEqual({ show: [`children:${about.id}`, `url:/web-design-${rid}/*`], hide: [`item:${quiet.id}`] });
+    expect(special.shows_on).toContain(`Pages under “About parts ${rid}”`);
+    expect(special.active).toBe(true);
+    expect((await ok(request, 'get_template', { id: head.id })).active).toBe(true); // different conditions: both stay in use
+    const header = async (url) => ((await visit(request, url)).html.match(/class="e2e-(head|section)-/) || [])[1];
+    expect(await header(child.url)).toBe('section');
+    expect(await header(svc.url)).toBe('section');
+    expect(await header(quiet.url)).toBe('head');
+    expect(await header(about.url)).toBe('head');
+    // An item template narrowed to pages under About.
+    const tpl = await ok(request, 'save_template', { name: `Under about ${rid}`, kind: 'single', target: 'page', enabled: true,
+      html: `<main class="e2e-under-${rid}">{{title}}</main>`, conditions: { show: [`children:${about.id}`, 'front'] } });
+    made.templates.push(tpl.id);
+    expect(tpl.conditions.show).toEqual([`children:${about.id}`]); // "front" does not fit an item template
+    expect((await visit(request, child.url)).html).toContain(`class="e2e-under-${rid}"`);
+    expect((await visit(request, about.url)).html).not.toContain(`class="e2e-under-${rid}"`);
   } finally {
     if (made.menu) await ok(request, 'delete_menu', { id: made.menu, confirm: true });
     if (primaryBefore) {
@@ -270,6 +294,6 @@ test('header and footer templates: theme pages, designed pages, links by id; men
     }
     for (const id of made.templates) await ok(request, 'delete_template', { id, confirm: true });
     for (const id of made.items) await call(request, 'trash_content', { id, any_status: true });
-    expect(list0.site_parts.header).toBeNull();
+    expect(Array.isArray(list0.site_parts.header)).toBe(true);
   }
 });

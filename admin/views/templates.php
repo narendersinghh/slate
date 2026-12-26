@@ -27,14 +27,13 @@ foreach (ContentModel::taxonomies() as $slug => $tax) {
 foreach (Templates::specialPages() as $k => $d) {
     $groups['Special pages'][] = ['special', $k, $d['label'], $d['help'], $d['icon']];
 }
-// Header and footer: one for the whole site, optionally another for one content type's pages.
-foreach (['header' => ['Header', 'panel-top', 'Top of every page: logo, menu, buttons'], 'footer' => ['Footer', 'panel-bottom', 'Bottom of every page: links, contact, copyright']] as $part => [$name, $pic, $help]) {
-    $groups[$name][] = [$part, 'site', 'Whole site', $help . '. Replaces the theme\'s ' . strtolower($name) . '.', $pic];
-    foreach (ContentModel::types() as $slug => $type) {
-        if (!empty($type['public'])) {
-            $groups[$name][] = [$part, $slug, $type['plural'], 'Only on ' . strtolower($type['plural']) . ', instead of the whole-site ' . strtolower($name) . '.', $type['icon'] ?? 'file'];
-        }
-    }
+// Header and footer: any number of templates, each with display conditions (where it shows).
+$parts = ['header' => ['Header', 'panel-top', 'Top of the page: logo, menu, buttons.'], 'footer' => ['Footer', 'panel-bottom', 'Bottom of the page: links, contact, copyright.']];
+$partList = [];
+foreach ($parts as $part => [$name]) {
+    $partList[$name] = array_values(array_filter($templates, static fn($t) => $t['kind'] === $part));
+    usort($partList[$name], static fn($a, $b) => [(int)!$a['enabled'], $b['updated_at'] ?? ''] <=> [(int)!$b['enabled'], $a['updated_at'] ?? '']);
+    $groups[$name] = [];
 }
 $active = count(array_filter($templates, static fn($t) => !empty($t['enabled'])));
 $ai = \Slate\Ai::enabled() && \Slate\Auth::can('use_ai');
@@ -44,15 +43,17 @@ echo AdminUi::header('Templates', 'How each kind of page on your site looks. Wit
   <div class="kpis kpis-inline">
     <div class="kpi"><span>Active templates</span><strong><?= $active ?></strong></div>
     <div class="kpi"><span>Drafts</span><strong><?= count($templates) - $active ?></strong></div>
-    <div class="kpi"><span>Places to design</span><strong><?= array_sum(array_map('count', $groups)) ?></strong></div>
+    <div class="kpi"><span>Page types</span><strong><?= array_sum(array_map('count', $groups)) ?></strong></div>
   </div>
 </div>
 <?php $gkey = static fn(string $g): string => strtolower(preg_replace('/[^a-z]+/i', '-', $g)); ?>
 <div class="mod-toolbar tpl-toolbar">
   <div class="mod-seg" role="tablist" aria-label="Page types" data-tpl-tabs>
-    <?php foreach ($groups as $group => $list): $inUse = 0; foreach ($list as [$k, $t]) { foreach ($byKey["$k/$t"] ?? [] as $x) { if (!empty($x['enabled'])) { $inUse++; break; } } } ?>
+    <?php foreach ($groups as $group => $list): if (isset($partList[$group])): $n = count(array_filter($partList[$group], static fn($x) => !empty($x['enabled']))); ?>
+      <button type="button" role="tab" data-tab="<?= e($gkey($group)) ?>" title="<?= $n ?> in use"><?= e($group) ?> <span><?= count($partList[$group]) ?></span></button>
+    <?php else: $inUse = 0; foreach ($list as [$k, $t]) { foreach ($byKey["$k/$t"] ?? [] as $x) { if (!empty($x['enabled'])) { $inUse++; break; } } } ?>
       <button type="button" role="tab" data-tab="<?= e($gkey($group)) ?>" title="<?= $inUse ?> of <?= count($list) ?> use a template"><?= e($group) ?> <span><?= count($list) ?></span></button>
-    <?php endforeach; ?>
+    <?php endif; endforeach; ?>
     <button type="button" role="tab" data-tab="all">All <span><?= array_sum(array_map('count', $groups)) ?></span></button>
   </div>
   <label class="tpl-find"><?= icon('search', 15) ?><input class="input" type="search" placeholder="Find a page type" data-tpl-find aria-label="Find a page type"></label>
@@ -61,6 +62,30 @@ echo AdminUi::header('Templates', 'How each kind of page on your site looks. Wit
 <?php foreach ($groups as $group => $list): ?>
 <section class="tpl-group" data-tpl-group="<?= e($gkey($group)) ?>" role="tabpanel">
   <h2 class="section-title tpl-group-title"><?= e($group) ?></h2>
+  <?php if (isset($partList[$group])): $part = array_search($group, array_column($parts, 0, null), true); $part = array_keys($parts)[$part]; [, $pic, $help] = $parts[$part]; $lc = strtolower($group); ?>
+  <p class="muted small tpl-part-help"><?= e($help) ?> Make as many as you need and say where each shows. When several in use fit a page, the most specific wins; pages no <?= e($lc) ?> fits keep the theme's own.</p>
+  <div class="tpl-grid">
+    <?php foreach ($partList[$group] as $t): $pv = admin_template_preview_url($t); ?>
+    <article class="tpl-card tpl-part<?= $t['enabled'] ? ' is-active' : '' ?>" data-tpl-card data-search="<?= e(strtolower($t['name'] . ' ' . $group . ' ' . Templates::summary($t))) ?>">
+      <div class="tpl-card-head">
+        <span class="tpl-card-icon"><?= icon($pic, 17) ?></span>
+        <div class="tpl-card-title"><strong><a href="<?= e(admin_url('templates/' . $t['id'])) ?>"><?= e($t['name']) ?></a></strong><small class="muted"><?= !empty($t['updated_at']) ? 'Saved ' . e(time_ago($t['updated_at'])) : 'Not saved yet' ?></small></div>
+        <span class="pill<?= $t['enabled'] ? ' pill-success' : '' ?>"><?= $t['enabled'] ? 'In use' : 'Draft' ?></span>
+      </div>
+      <div class="tpl-shows"><span class="muted small">Shows on</span><p><?= e(Templates::summary($t)) ?></p></div>
+      <div class="tpl-card-foot">
+        <a class="btn btn-sm" href="<?= e(admin_url('templates/' . $t['id'])) ?>"><?= icon('edit', 14) ?> Edit</a>
+        <?php if ($pv): ?><a class="btn btn-sm btn-ghost" href="<?= e($pv) ?>" target="_blank" rel="noopener"><?= icon('eye', 14) ?> Preview</a><?php endif; ?>
+      </div>
+    </article>
+    <?php endforeach; ?>
+    <a class="tpl-card tpl-add" href="<?= e(admin_url('templates/new?kind=' . $part . '&target=site')) ?>" data-tpl-card data-search="<?= e('add new ' . $lc) ?>">
+      <span class="tpl-add-icon"><?= icon('plus', 18) ?></span>
+      <strong><?= $partList[$group] ? 'Add a ' . e($lc) : 'Create your ' . e($lc) ?></strong>
+      <small class="muted"><?= $partList[$group] ? 'For example one for the front page, or for pages under Services.' : 'Replaces the theme\'s ' . e($lc) . ' wherever you choose.' ?></small>
+    </a>
+  </div>
+  <?php else: ?>
   <div class="tpl-grid">
     <?php foreach ($list as [$kind, $target, $label, $desc, $ic]):
         $existing = $byKey["$kind/$target"] ?? [];
@@ -84,6 +109,7 @@ echo AdminUi::header('Templates', 'How each kind of page on your site looks. Wit
               <span class="tpl-dot<?= $t['enabled'] ? ' is-on' : '' ?>" aria-hidden="true"></span>
               <span class="tpl-version-name"><?= e($t['name']) ?></span>
               <small class="muted"><?= $t['enabled'] ? 'In use' : 'Draft' ?><?= !empty($t['updated_at']) ? ' · ' . e(time_ago($t['updated_at'])) : '' ?></small>
+              <?php $c = Templates::conditions($t); if ($c['show'] || $c['hide']): ?><small class="tpl-version-where" title="Where it shows"><?= icon('filter', 12) ?> <?= e(Templates::summary($t)) ?></small><?php endif; ?>
             </a>
             <?php if ($pv): ?><a class="icon-btn" href="<?= e($pv) ?>" target="_blank" rel="noopener" title="Preview" aria-label="Preview <?= e($t['name']) ?>"><?= icon('eye', 15) ?></a><?php endif; ?>
           </li>
@@ -93,12 +119,13 @@ echo AdminUi::header('Templates', 'How each kind of page on your site looks. Wit
       <p class="tpl-empty muted small"><?= $siteOn ? 'Uses the whole-site ' . e($kind) . '.' : 'Uses the theme\'s design.' ?></p>
       <?php endif; ?>
       <div class="tpl-card-foot">
-        <a class="btn btn-sm<?= $existing ? '' : ' btn-primary' ?>" href="<?= e($new) ?>"><?= icon('plus', 14) ?> <?= $existing ? 'New version' : 'Create template' ?></a>
+        <a class="btn btn-sm<?= $existing ? '' : ' btn-primary' ?>" href="<?= e($new) ?>"><?= icon('plus', 14) ?> <?= $existing ? 'Add template' : 'Create template' ?></a>
         <?php if ($ai): ?><button type="button" class="btn btn-sm btn-ghost" data-goraiya-ask="<?= e('Design a template for the ' . $label . ' (' . $kind . ' / ' . $target . ') in my site\'s style, using its fields. Keep it as a draft.') ?>"><?= icon('sparrow', 14) ?> Ask Goraiya</button><?php endif; ?>
       </div>
     </article>
     <?php endforeach; ?>
   </div>
+  <?php endif; ?>
 </section>
 <?php endforeach; ?>
 <p class="muted small tpl-none" hidden data-tpl-none>No page type matches.</p>

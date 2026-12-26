@@ -103,8 +103,108 @@
   // kind / target change the summary and the preview items
   const where = () => {
     const opt = form.target.selectedOptions[0];
-    $('[data-where]', form).textContent = form.kind.selectedOptions[0].textContent + ': ' + (opt ? opt.textContent : '');
+    const c = condSummary();
+    $('[data-where]', form).textContent = form.kind.selectedOptions[0].textContent + ': ' + (['header', 'footer'].includes(form.kind.value) ? c || 'Entire site' : (opt ? opt.textContent : '') + (c ? ', only ' + c : ''));
   };
+
+  // ---- display conditions: "Show on" and "Don't show on" rules (stored as "rule" or "rule:value") ----
+  const conds = $('[data-conds]', form);
+  const D = conds ? JSON.parse(conds.dataset.conds) : null;
+  let cs = { show: [], hide: [] };
+  try { cs = Object.assign(cs, JSON.parse(form.conditions.value || '{}')); } catch (e) { /* empty */ }
+  const allowed = () => (D && D.allowed[form.kind.value]) || [];
+  const opts = (list, sel) => list.map(([v, l]) => '<option value="' + esc(v) + '"' + (String(v) === String(sel) ? ' selected' : '') + '>' + esc(l) + '</option>').join('');
+  const split = (rule) => { const i = rule.indexOf(':'); return i < 0 ? [rule, ''] : [rule.slice(0, i), rule.slice(i + 1)]; };
+  const valueUi = (r, v) => {
+    if (r === 'type' || r === 'archive') return '<select class="input input-sm" data-cv aria-label="Content type">' + opts(D.types, v) + '</select>';
+    if (r === 'tax') return '<select class="input input-sm" data-cv aria-label="Taxonomy">' + opts(D.taxes, v) + '</select>';
+    if (r === 'term' || r === 'in_term') {
+      const g = Object.entries(D.terms);
+      return g.length ? '<select class="input input-sm" data-cv aria-label="Term">' + g.map(([n, l]) => '<optgroup label="' + esc(n) + '">' + opts(l, v) + '</optgroup>').join('') + '</select>' : '<span class="muted small">No categories or tags yet</span>';
+    }
+    if (r === 'item' || r === 'children') return '<input class="input input-sm" data-cv data-pick list="tpe-items" autocomplete="off" placeholder="Search by title" aria-label="Item" value="' + esc(v ? (D.items[v] || '#' + v) + ' (#' + v + ')' : '') + '">';
+    if (r === 'url') return '<input class="input input-sm" data-cv placeholder="/services/*" aria-label="Address, * matches the rest" value="' + esc(v) + '">';
+    return '';
+  };
+  const row = (side, rule) => {
+    const [r, v] = split(rule);
+    return '<div class="tpe-cond" data-side="' + side + '"><select class="input input-sm" data-cr aria-label="Condition">' + opts(allowed().map((k) => [k, D.rules[k]]), r) + '</select>' +
+      '<span class="tpe-cv">' + valueUi(r, v) + '</span><button type="button" class="icon-btn" data-cond-del title="Remove" aria-label="Remove condition"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>';
+  };
+  const ruleText = (rule) => {
+    const [r, v] = split(rule);
+    if (r === 'url') return v;
+    if (r === 'item') return D.items[v] || 'one item';
+    if (r === 'children') return 'pages under ' + (D.items[v] || 'an item');
+    const name = (list) => (list.find((x) => String(x[0]) === v) || [0, v])[1];
+    const term = () => name(Object.values(D.terms).flat());
+    if (r === 'type') return 'all ' + name(D.types).toLowerCase();
+    if (r === 'archive') return name(D.types) + ' listing';
+    if (r === 'tax') return name(D.taxes) + ' archives';
+    if (r === 'term') return term() + ' archive';
+    if (r === 'in_term') return 'items in ' + term();
+    return D.rules[r] || r;
+  };
+  function condSummary() {
+    if (!D) return '';
+    const s = cs.show.map(ruleText).join(', ');
+    return s + (cs.hide.length ? (s ? '; ' : 'Entire site; ') + 'not on ' + cs.hide.map(ruleText).join(', ') : '');
+  }
+  const drawConds = () => {
+    if (!conds) return;
+    const ok = allowed();
+    cs.show = cs.show.filter((r) => ok.includes(split(r)[0]));
+    cs.hide = cs.hide.filter((r) => ok.includes(split(r)[0]));
+    conds.hidden = !ok.length;
+    const part = ['header', 'footer'].includes(form.kind.value);
+    ['show', 'hide'].forEach((side) => {
+      $('[data-cond-list="' + side + '"]', conds).innerHTML = cs[side].map((r) => row(side, r)).join('') ||
+        '<p class="tpe-cond-empty muted small">' + (side === 'show' ? (part ? 'Everywhere on the site.' : 'Everywhere this template applies.') : 'No exceptions.') + '</p>';
+    });
+    $('[data-cond-note]', conds).textContent = part ? 'With several in use, the most specific match wins: one page before a content type, the front page before the whole site.' : 'Narrow where it applies, for example only pages under one parent, or posts in one category.';
+    form.conditions.value = JSON.stringify(cs);
+  };
+  const readConds = () => {
+    cs = { show: [], hide: [] };
+    $$('.tpe-cond', conds).forEach((el) => {
+      const r = $('[data-cr]', el).value;
+      const cv = $('[data-cv]', el);
+      let v = cv ? cv.value.trim() : '';
+      if (cv && cv.hasAttribute('data-pick')) { const m = v.match(/#(\d+)\)?\s*$/); v = m ? m[1] : ''; if (v) D.items[v] = cv.value.replace(/\s*\(#\d+\)\s*$/, ''); }
+      cs[el.dataset.side].push(v ? r + ':' + v : r);
+    });
+    form.conditions.value = JSON.stringify(cs);
+    where(); markDirty(true);
+  };
+  if (conds) {
+    conds.addEventListener('click', (e) => {
+      const add = e.target.closest('[data-cond-add]');
+      const del = e.target.closest('[data-cond-del]');
+      if (add) {
+        const ok = allowed();
+        const side = add.dataset.condAdd;
+        cs[side].push(side === 'show' ? (ok.includes('front') && !cs.show.includes('front') ? 'front' : ok[0]) : (ok.includes('search') ? 'search' : ok[0]));
+        drawConds(); where(); markDirty(true);
+        const rows = $$('[data-cond-list="' + side + '"] .tpe-cond', conds);
+        if (rows.length) $('[data-cr]', rows[rows.length - 1]).focus();
+      } else if (del) { del.closest('.tpe-cond').remove(); readConds(); drawConds(); }
+    });
+    conds.addEventListener('change', (e) => {
+      if (e.target.matches('[data-cr]')) { $('.tpe-cv', e.target.closest('.tpe-cond')).innerHTML = valueUi(e.target.value, ''); }
+      readConds();
+    });
+    const list = $('#tpe-items', conds);
+    const find = debounce(async (q) => {
+      try {
+        const r = await fetch(form.dataset.itemsUrl + '?kind=any&q=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const d = await r.json();
+        list.innerHTML = (d.items || []).map((x) => '<option value="' + esc(x.label + ' (#' + x.id + ')') + '">' + esc(x.group || '') + '</option>').join('');
+      } catch (e) { /* keep the list */ }
+    }, 200);
+    conds.addEventListener('input', (e) => { if (e.target.hasAttribute('data-pick')) find(e.target.value.replace(/\s*\(#\d+\)\s*$/, '')); else if (e.target.matches('[data-cv]')) readConds(); });
+    conds.addEventListener('focusin', (e) => { if (e.target.hasAttribute('data-pick') && !list.children.length) find(''); });
+    drawConds();
+  }
   // "Applies to" offers only the groups of the chosen kind (data-kinds); headers and footers have no theme wrap.
   const kindTargets = () => {
     const kind = form.kind.value;
@@ -120,6 +220,9 @@
     }
     const wrapRow = $('[data-wrap-row]', form);
     if (wrapRow) wrapRow.hidden = ['header', 'footer'].includes(kind);
+    const targetRow = $('[data-target-row]', form);
+    if (targetRow) targetRow.hidden = ['header', 'footer'].includes(kind);
+    drawConds();
   };
   kindTargets();
   form.kind.addEventListener('change', kindTargets);

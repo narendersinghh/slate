@@ -79,9 +79,11 @@
     const act = a.dataset.action;
     const root = document.documentElement;
     if (act === 'theme') {
-      const next = root.dataset.mode === 'dark' ? 'light' : 'dark';
-      root.dataset.mode = next;
-      document.cookie = 'slate_theme=' + next + ';path=/;max-age=31536000;samesite=lax';
+      const next = a.dataset.themeValue || (root.dataset.mode === 'dark' ? 'mixed' : 'dark');
+      root.dataset.theme = next;
+      root.dataset.mode = next === 'dark' ? 'dark' : 'light';
+      document.cookie = 'slate_ui=' + next + ';path=/;max-age=31536000;samesite=lax';
+      $$('[data-theme-value]').forEach((b) => { const on = b.dataset.themeValue === next; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     } else if (act === 'collapse-nav') {
       root.classList.toggle('nav-collapsed');
       try { localStorage.setItem('slate_nav', root.classList.contains('nav-collapsed') ? 'collapsed' : ''); } catch (err) {}

@@ -79,7 +79,8 @@ test('import a site: pages keep their design, links and assets work, parts becom
 test('Goraiya creates a draft page from a description', async ({ page }) => {
   test.skip(!process.env.SLATE_MOCK_AI, 'set SLATE_MOCK_AI=1 when the fake AI provider runs');
   await login(page);
-  await page.click('[data-goraiya-open]');
+  await page.click('[data-ai-menu]');
+  await page.click('.ai-menu [data-goraiya-open]');
   await expect(page.locator('#goraiya')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/goraiya-open.png` });
   await page.fill('[data-goraiya-text]', 'Create a services page for my agency');

@@ -511,8 +511,10 @@ final class DesignSystem
                 $css .= "--o-$k:" . self::mix($primary, '#000000', $t) . ';';
             }
         }
-        $css .= '--serif:' . self::family($ds['fonts']['heading']) . ';--font:' . self::family($ds['fonts']['body']) . '}';
-        $out = '<style id="slate-admin-brand">' . $css . '</style>';
+        $heading = self::family($ds['fonts']['heading']);
+        $css .= '--heading:' . $heading . ';--serif:' . $heading . ';--font:' . self::family($ds['fonts']['body'])
+            . (in_array($ds['fonts']['heading'], self::SINGLE_WEIGHT_FONTS, true) ? ';--hw:400' : '') . '}';
+        $out = Fonts::head($ds) . '<style id="slate-admin-brand">' . $css . '</style>';
         if ($url = self::fontsUrl($ds)) {
             $out = '<link rel="stylesheet" href="' . e($url) . '">' . $out;
         }

@@ -14,12 +14,15 @@ $update = Auth::can('manage_updates') ? \Slate\Updater::info() : null;
 $hasUpdate = $update && \Slate\Updater::available($update);
 $updateLabel = $hasUpdate ? \Slate\Updater::label($update) : '';
 $flashes = Session::takeFlash();
+$uiTheme = $_COOKIE['slate_ui'] ?? (($_COOKIE['slate_theme'] ?? '') === 'dark' ? 'dark' : 'mixed');
+$uiTheme = in_array($uiTheme, ['mixed', 'light', 'dark'], true) ? $uiTheme : 'mixed';
+$userName = $user['display_name'] ?: $user['username'];
 $navItem = static function (string $href, string $iconName, string $label, bool $active, string $extra = '') {
     return '<a class="nav-link' . ($active ? ' active' : '') . '" href="' . e($href) . '"' . ($active ? ' aria-current="page"' : '') . '>'
         . icon($iconName) . '<span>' . e($label) . '</span>' . $extra . '</a>';
 };
 ?><!doctype html>
-<html lang="en" data-theme="<?= e($_COOKIE['slate_theme'] ?? 'auto') ?>">
+<html lang="en" data-theme="<?= e($uiTheme) ?>" data-mode="<?= $uiTheme === 'dark' ? 'dark' : 'light' ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -27,12 +30,11 @@ $navItem = static function (string $href, string $iconName, string $label, bool 
 <?= \Slate\ErrorLog::script('admin') ?>
 <title><?= e(($title ?? 'Dashboard') . ' ‹ ' . Options::get('site_title') . ' · Slate') ?></title>
 <link rel="preload" href="<?= e(url('admin/assets/fonts/inter.woff2')) ?>" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="<?= e(url('admin/assets/fonts/instrument-serif.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="icon" type="image/svg+xml" href="<?= e(url('admin/assets/brand/favicon.svg')) ?>">
 <link rel="stylesheet" href="<?= e(asset_url('admin/assets/admin.css')) ?>">
 <?= \Slate\DesignSystem::adminCss() ?>
 <script>
-(function(){var t=document.documentElement.dataset.theme;if(t==='auto'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.mode=t;if(localStorage.getItem('slate_nav')==='collapsed')document.documentElement.classList.add('nav-collapsed')})();
+try{if(localStorage.getItem('slate_nav')==='collapsed')document.documentElement.classList.add('nav-collapsed')}catch(e){}
 window.SLATE = <?= json_encode([
     'admin' => admin_url(), 'api' => admin_url('api'), 'csrf' => Csrf::token(), 'site' => url(),
     'ai' => Ai::enabled() && Auth::can('use_ai'), 'aiActions' => array_map(static fn($a) => $a['label'], Ai::ACTIONS),
@@ -196,8 +198,12 @@ window.SLATE = <?= json_encode([
       </div>
     </nav>
     <div class="sidebar-foot">
-      <span>Slate <?= e(SLATE_VERSION) ?></span>
-      <?php if ($hasUpdate): ?><a href="<?= e(admin_url('settings/system/updates')) ?>" class="pill pill-accent">Update <?= e($updateLabel) ?></a><?php endif; ?>
+      <a class="sb-user" href="<?= e(admin_url('profile')) ?>" title="Profile & security">
+        <span class="avatar avatar-sm"><?= e(mb_strtoupper(mb_substr($userName, 0, 1))) ?></span>
+        <span class="sb-user-text"><strong><?= e($userName) ?></strong><small><?= e(\Slate\Roles::label($user['role'])) ?></small></span>
+        <?= icon('chevron-right', 15) ?>
+      </a>
+      <div class="sb-version"><span>Slate <?= e(SLATE_VERSION) ?></span><?php if ($hasUpdate): ?><a href="<?= e(admin_url('settings/system/updates')) ?>" class="pill pill-accent">Update <?= e($updateLabel) ?></a><?php endif; ?></div>
     </div>
   </aside>
   <div class="sidebar-backdrop" data-action="close-nav"></div>
@@ -209,11 +215,21 @@ window.SLATE = <?= json_encode([
         <?= icon('search', 16) ?><span>Search or jump to…</span><kbd>⌘K</kbd>
       </button>
       <div class="topbar-actions">
-        <?php if (Auth::can('use_ai') && Auth::can('edit_posts')): ?>
-        <button class="btn btn-sm goraiya-btn" type="button" data-goraiya-open aria-label="Open Goraiya, your AI assistant"><?= icon('sparrow', 17) ?> <span class="hide-sm">Goraiya</span></button>
-        <?php endif; ?>
-        <?php if (Auth::can('manage_settings')): ?>
-        <a class="btn btn-sm connect-ai-btn<?= \Slate\Mcp::enabled() ? ' is-on' : '' ?>" href="<?= e(\Slate\Settings::url('ai', 'connect')) ?>" title="Connect Claude, ChatGPT, Cursor or any AI app to build this site"><?= icon('plug', 16) ?> <span class="hide-sm">Connect AI</span></a>
+        <?php $aiWays = require __DIR__ . '/partials/ai-ways.php'; if ($aiWays): ?>
+        <div class="dropdown">
+          <button class="btn btn-sm ai-menu-btn" type="button" data-dropdown data-ai-menu aria-label="Build with AI"><?= icon('sparkles', 16) ?> <span class="hide-sm">Build with AI</span></button>
+          <div class="dropdown-menu dropdown-right ai-menu">
+            <div class="ai-menu-head"><strong>Build with AI</strong><small>Ways to work with AI in Slate. Everything AI makes starts as a draft.</small></div>
+            <?php foreach ($aiWays as $w): ?>
+            <?php if ($w['goraiya']): ?><button type="button" class="ai-way" data-goraiya-open><?php else: ?><a class="ai-way" href="<?= e($w['href']) ?>"><?php endif; ?>
+              <span class="ai-way-ic"><?= icon($w['icon'], 17) ?></span>
+              <span class="ai-way-text"><b><?= e($w['title']) ?><?php if ($w['state'] !== ''): ?> <em class="ai-state<?= $w['on'] ? ' is-on' : '' ?>"><?= e($w['state']) ?></em><?php endif; ?></b><small><?= e($w['text']) ?></small></span>
+              <?= icon('chevron-right', 15) ?>
+            <?= $w['goraiya'] ? '</button>' : '</a>' ?>
+            <?php endforeach; ?>
+            <div class="ai-menu-foot"><span class="muted">Shortcut: Ctrl/⌘ J opens Goraiya</span><?php if (admin_can_settings('ai')): ?><a href="<?= e(\Slate\Settings::url('ai')) ?>">AI settings</a><?php endif; ?></div>
+          </div>
+        </div>
         <?php endif; ?>
         <a class="btn btn-ghost btn-sm hide-sm" href="<?= e(url()) ?>" target="_blank" rel="noopener"><?= icon('external', 15) ?> View site</a>
         <?php if (Auth::can('edit_posts')): ?>
@@ -240,9 +256,17 @@ window.SLATE = <?= json_encode([
           </div>
         </div>
         <?php endif; ?>
-        <button class="icon-btn" type="button" data-action="theme" aria-label="Toggle dark mode"><span class="show-light"><?= icon('moon') ?></span><span class="show-dark"><?= icon('sun') ?></span></button>
         <div class="dropdown">
-          <button class="avatar" type="button" data-dropdown aria-label="Account menu"><?= e(mb_strtoupper(mb_substr($user['display_name'] ?: $user['username'], 0, 1))) ?></button>
+          <button class="icon-btn" type="button" data-dropdown aria-label="Theme" title="Theme"><span class="show-light"><?= icon('sun') ?></span><span class="show-dark"><?= icon('moon') ?></span></button>
+          <div class="dropdown-menu dropdown-right theme-menu">
+            <div class="dropdown-head"><strong>Theme</strong><small>How the dashboard looks to you</small></div>
+            <?php foreach (['mixed' => ['Mixed', 'Dark menu and highlights, light pages'], 'light' => ['Light', 'Light everywhere'], 'dark' => ['Dark', 'Dark everywhere']] as $tk => [$tl, $th]): ?>
+            <button type="button" data-action="theme" data-theme-value="<?= $tk ?>" class="theme-opt<?= $uiTheme === $tk ? ' is-on' : '' ?>" aria-pressed="<?= $uiTheme === $tk ? 'true' : 'false' ?>"><span class="theme-swatch theme-swatch-<?= $tk ?>" aria-hidden="true"><i></i><i></i></span><span><b><?= $tl ?></b><small><?= $th ?></small></span><?= icon('check', 15) ?></button>
+            <?php endforeach; ?>
+          </div>
+        </div>
+        <div class="dropdown">
+          <button class="avatar" type="button" data-dropdown aria-label="Account menu"><?= e(mb_strtoupper(mb_substr($userName, 0, 1))) ?></button>
           <div class="dropdown-menu dropdown-right">
             <div class="dropdown-head"><strong><?= e($user['display_name']) ?></strong><small><?= e(\Slate\Roles::label($user['role'])) ?></small></div>
             <a href="<?= e(admin_url('profile')) ?>"><?= icon('user', 15) ?> Profile & security</a>

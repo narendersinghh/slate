@@ -2,7 +2,7 @@
 #slate-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:center;gap:4px;padding:6px;background:#0D0D0E;color:#F3F0EC;border-radius:16px;border:1px solid #26262A;box-shadow:0 10px 40px rgba(0,0,0,.35);font:500 13px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;max-width:calc(100vw - 24px);overflow-x:auto}
 #slate-bar a,#slate-bar button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:9px;color:#CFC9C1;background:none;border:0;font:inherit;cursor:pointer;text-decoration:none;white-space:nowrap}
 #slate-bar a:hover,#slate-bar button:hover{background:#1E1E22;color:#fff}
-#slate-bar .sb-logo{color:#fff;font:400 19px/1 "Instrument Serif",Georgia,serif;padding-left:6px}
+#slate-bar .sb-logo{color:#fff;font:700 16px/1 Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.03em;padding-left:6px}
 #slate-bar #sb-edit,#slate-bar .sb-primary{background:#F26B2D;color:#fff}
 #slate-bar #sb-edit:hover,#slate-bar .sb-primary:hover{background:#DB5419}
 #slate-bar #sb-save{background:#fff;color:#0D0D0E}

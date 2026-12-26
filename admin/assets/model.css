@@ -14,7 +14,7 @@
 [data-mode="dark"] .cm-icon { background: var(--surface-3); }
 .cm-icon-sm { width: 34px; height: 34px; border-radius: 10px; }
 .cm-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.cm-name strong { font: 400 20px/1.15 var(--serif); overflow-wrap: anywhere; transition: color .15s; }
+.cm-name strong { font: 400 20px/1.15 var(--heading); overflow-wrap: anywhere; transition: color .15s; }
 .cm-name small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .cm-name code { font-size: 11.5px; padding: 0 5px; }
 .cm-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -185,7 +185,7 @@ a.cm-chip:hover .ic { color: var(--accent); }
 .cm-urls small { color: var(--muted); font-size: 11.5px; }
 .cm-urls code { display: block; padding: 6px 8px; font-size: 11.5px; overflow-wrap: anywhere; line-height: 1.45; }
 .cm-editor-mock { border: 1px solid var(--border); border-radius: 12px; padding: 10px; background: var(--surface-2); display: flex; flex-direction: column; gap: 8px; }
-.cm-mock-title { font: 400 17px/1.2 var(--serif); color: var(--text); overflow-wrap: anywhere; }
+.cm-mock-title { font: 400 17px/1.2 var(--heading); color: var(--text); overflow-wrap: anywhere; }
 .cm-mock-cols { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 8px; }
 .cm-mock-main, .cm-mock-side { display: flex; flex-direction: column; gap: 6px; }
 .cm-mock-box { border: 1px solid var(--border); border-radius: 7px; background: var(--surface); padding: 7px; display: flex; flex-direction: column; gap: 5px; }
@@ -306,7 +306,7 @@ a.cm-chip:hover .ic { color: var(--accent); }
 /* Preview of the box in the editor */
 .fb-preview { display: flex; flex-direction: column; }
 .fbp-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
-.fbp-head { padding: 9px 12px; border-bottom: 1px solid var(--border); font: 400 16px/1.2 var(--serif); overflow-wrap: anywhere; }
+.fbp-head { padding: 9px 12px; border-bottom: 1px solid var(--border); font: 400 16px/1.2 var(--heading); overflow-wrap: anywhere; }
 .fbp-tabs { display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--border); overflow: hidden; }
 .fbp-tabs span { font-size: 11.5px; padding: 4px 8px; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
 .fbp-tabs span.is-on { color: var(--text); border-bottom-color: var(--accent); }

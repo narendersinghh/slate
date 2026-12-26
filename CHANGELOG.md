@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased: dashboard redesign, three themes, Build with AI
+- **New dashboard look.** Rounded white cards, pill buttons, round icon buttons, a calmer type scale with Inter headings
+  and a profile card at the foot of the sidebar. Every screen, dialog, menu and module page uses the same parts, at
+  every screen width.
+- **Three themes: Mixed (default), Light and Dark.** Mixed keeps the sidebar and the key panels (first stat, AI section,
+  bulk bar) dark on a light page. Choose one from the sun button in the top bar; the choice is kept per browser.
+- **Build with AI.** One top-bar button lists every way to work with AI in Slate (Goraiya, connecting Claude, ChatGPT or
+  Cursor over MCP, importing HTML pages, writing with AI in the editor) with what is ready and what needs setting up. The
+  dashboard shows the same as a section; the AI box in the sidebar is gone.
+- **Simpler dashboard.** Stat cards, Build with AI, then recent edits and activity beside site status, SEO health and a
+  quick draft. "New page" sits next to "Write a post".
+- **"Match the site's design" also follows the heading font.** The dashboard takes the site's heading and body fonts
+  (self-hosted families included) and its primary colour, in every theme.
+- **New logo.**
+
 ## Unreleased: share preview links, self-hosted fonts, trash_content, directory sites
 - **Searchable lists: `{{#list}}`.** `{{#list type=listing per_page=24 filters=topic,region placeholder="Search listings"}}…{{else}}…{{/list}}`
   shows a search box, one row of chips per taxonomy with live counts (each row counts with the other filters and the search

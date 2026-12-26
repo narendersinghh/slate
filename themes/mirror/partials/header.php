@@ -12,7 +12,7 @@
 <body class="<?= e(wpm_body_class()) ?>">
 <?php slate_body_open(); ?>
 <?= $site['wrap_open'] ?>
-<?php if (!$bare): ?>
+<?php if (!$bare && !site_part('header')): ?>
   <?php if ($site['header'] !== ''): ?><?= wpm_part('header') ?><?php else: ?>
   <header class="slate-mirror-header"><div class="smx-wrap"><a href="<?= e(home_url()) ?>" class="smx-brand"><?= e(site_name()) ?></a><nav><?= menu('primary', 'smx-menu') ?></nav></div></header>
   <?php endif; ?>

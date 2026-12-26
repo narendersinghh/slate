@@ -24,6 +24,27 @@
   "ready to install" link instead of a second list. Available shows only modules that are not installed, with topic
   chips and search, and says when everything is already installed. Tabs show counts. A pending automatic update can be
   installed straight away with "Update now" on the module's card. Auto-update switches are orange.
+- **Edit screens share one structure.** Every editor (users, terms, post types, taxonomies, custom fields, components,
+  module details, revisions) has the same header: back button, section label, name and a one-line summary such as who
+  uses it. Under it, the work area sits on the left and a side column on the right holds Save first, then settings,
+  related links ("Where it is used") and a quiet Delete card at the end. Lists use the same page header with icon and
+  description. Sections on every page keep an even gap, so cards no longer touch.
+  - The component editor shows a live preview first, then the design, then the slots.
+  - The user editor adds a summary (last sign-in, two-factor, content written per type, each linking to the list).
+  - The module detail page lists the module's files and its details beside the code check.
+- **Header and footer templates.** Templates has two new groups, Header and Footer: one whole-site header and footer,
+  with an optional one per content type, each with HTML, CSS, versions and undo, and a styled starter (brand, menu,
+  dropdowns, phone layout). When one is in use, the theme prints it instead of its own header or footer on every page,
+  blog, search and 404 included. Designed pages place them where they like with `{{template:header}}` and
+  `{{template:footer}}`, for example the footer inside the last section. `{{menu:primary}}`, `{{link:123}}`,
+  `{{site.name}}` and `{{year}}` work inside them. AI tools: save_template takes kind header/footer with target "site"
+  or a post type; list_templates returns the active ones as site_parts.
+- **Menus mark the section you are in.** Besides `current` on the exact page, a menu item now gets `current-parent` when
+  one of its sub-items is the current page, when the page is below its address, when it links to a parent page of the
+  current one, or when the page is listed in its new "Also current on" setting (one address per line, `*` for the rest,
+  e.g. `/website-design/` under Services). The default theme highlights it; save_menu takes it as `match`.
+- **Links by id in AI-written pages.** The write_page instructions now ask for `{{link:123}}` for the site's own pages, so
+  links keep working when a slug changes.
 - **Side menu keeps the current page in view** when the menu is longer than the screen.
 - **Phones.** The hidden menu no longer shades the left edge; tab rows scroll to the active tab and fade at the edges;
   the activity log, redirects and schema tables stack into cards; the Pages list keeps its dates; page headers, the

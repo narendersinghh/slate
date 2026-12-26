@@ -113,6 +113,8 @@ final class McpSite
             'object_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Item or term id for post/term links.'],
             'new_tab' => ['type' => 'boolean'],
             'class' => $str(100, 'CSS classes for the menu item (e.g. "btn").'),
+            'match' => $str(2000, 'Other pages this item stands for, one address per line, * for the rest (e.g. "/website-design/\n/services/*"). On them the item gets the class current-parent; '
+                . 'it also gets it on its sub-items, pages under its address and child pages of a linked page.'),
             'children' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'object'], 'description' => 'Sub-menu items (same shape, up to 3 levels).'],
         ]];
         $colors = ['type' => 'array', 'maxItems' => 40, 'items' => self::obj(['id' => $str(40, 'e.g. "primary"; becomes var(--color-ID), .text-ID, .bg-ID.'),
@@ -247,7 +249,8 @@ final class McpSite
         // -------------------------------------------------------------- templates
         $t['save_template'] = ['group' => 'Templates', 'title' => 'Create or change a template', 'write' => true, 'cap' => 'manage_content_model',
             'description' => 'Create a site template or change one by id (send only what changes; the previous HTML/CSS is kept as a version, undo_template puts it back). '
-                . 'kind/target: single/<post type> (every item of a type; single/<type>__<slug> for one item), archive/<post type> (listing), term/<taxonomy> (term archive), special/404, special/search or special/<module page> (list_templates › special_pages). '
+                . 'kind/target: single/<post type> (every item of a type; single/<type>__<slug> for one item), archive/<post type> (listing), term/<taxonomy> (term archive), special/404, special/search or special/<module page> (list_templates › special_pages), header/site or footer/site (the header or footer of every page, '
+                . 'replacing the theme\'s; header/<post type> or footer/<post type> for one type\'s pages only, falling back to the whole-site one; inside_theme does not apply). '
                 . 'Only one template per kind/target is active: enabled:true switches the others off. inside_theme:true renders it between the theme header and footer. '
                 . 'Without html, a new template starts from Slate\'s starter for that kind. HTML uses template tags, not PHP: {{title}} {{{content}}} {{excerpt}} {{url}} {{date}} {{image}} {{image:thumb|priority}} (main image above the fold) {{image_url}} '
                 . '{{link:123}} (address of content item 123: link pages by id, never a typed path) '
@@ -333,7 +336,7 @@ final class McpSite
             'inputSchema' => self::obj([])];
         $t['save_menu'] = ['group' => 'Menus', 'title' => 'Create or change a menu', 'write' => true, 'cap' => $siteCap,
             'description' => 'Create a menu or replace one by id: name, location (a theme location from list_menus; assigning it takes it from any other menu) and items (custom links, content items, terms; nested children for sub-menus). '
-                . 'Shown by the theme and in templates with {{menu:<location>}}.',
+                . 'Shown by the theme and in templates with {{menu:<location>}}. The current page\'s item gets the class current (aria-current="page"); an item whose section contains it gets current-parent (see match).',
             'inputSchema' => self::obj([
                 'id' => $str(40, 'Existing menu id to replace it.'), 'name' => $str(100),
                 'location' => ['type' => ['string', 'null'], 'maxLength' => 40, 'description' => 'Theme location, "" or null for none.'],
@@ -1053,6 +1056,7 @@ final class McpSite
             'archive' => ContentModel::type($target) ? null : "Unknown post type “{$target}”.",
             'term' => ContentModel::taxonomy($target) ? null : "Unknown taxonomy “{$target}”.",
             'special' => isset(Templates::specials()[$target]) ? null : 'Special templates: ' . implode(', ', array_map(static fn($k) => '"' . $k . '"', array_keys(Templates::specials()))) . '.',
+            'header', 'footer' => $target === 'site' || ContentModel::type($target) ? null : 'A header or footer applies to "site" (every page) or a post type.',
             default => 'Unknown kind.',
         };
     }
@@ -1067,6 +1071,9 @@ final class McpSite
                 $example = $p ? Posts::permalink($p, true) : null;
             } elseif ($t['kind'] === 'term' && ($term = Terms::all((string)$t['target'])[0] ?? null)) {
                 $example = Terms::link($term, true);
+            } elseif (in_array($t['kind'], Templates::PARTS, true)) {
+                $p = $t['target'] === 'site' ? null : (Posts::query(['type' => $t['target'], 'status' => 'publish', 'limit' => 1, 'count' => false])['items'][0] ?? null);
+                $example = $p ? Posts::permalink($p, true) : url('/');
             }
         }
         return ['id' => $t['id'], 'name' => $t['name'], 'kind' => $t['kind'], 'target' => $t['target'], 'applies_to' => Templates::label($t['kind'], $t['target']),
@@ -1096,7 +1103,7 @@ final class McpSite
         }
         $id = Templates::save([
             'id' => $current['id'] ?? '', 'name' => $a['name'] ?? ($current['name'] ?? ''), 'kind' => $kind, 'target' => $target, 'html' => $html,
-            'css' => array_key_exists('css', $a) ? (string)$a['css'] : (string)($current['css'] ?? ''),
+            'css' => array_key_exists('css', $a) ? (string)$a['css'] : (string)($current['css'] ?? (array_key_exists('html', $a) ? '' : Templates::starterCss($kind))),
             'wrap' => array_key_exists('inside_theme', $a) ? (bool)$a['inside_theme'] : ($current ? !empty($current['wrap']) : true),
             'enabled' => array_key_exists('enabled', $a) ? (bool)$a['enabled'] : ($current ? !empty($current['enabled']) : false),
         ]);
@@ -1272,7 +1279,7 @@ final class McpSite
                 continue;
             }
             $out[] = ['label' => (string)($it['label'] ?? ''), 'type' => $type, 'url' => (string)($it['url'] ?? ''), 'object_id' => $oid,
-                'target' => !empty($it['new_tab']), 'class' => (string)($it['class'] ?? ''),
+                'target' => !empty($it['new_tab']), 'class' => (string)($it['class'] ?? ''), 'match' => (string)($it['match'] ?? ''),
                 'children' => $depth < 3 ? self::menuItemsIn((array)($it['children'] ?? []), $warnings, $depth + 1) : []];
         }
         return $out;
@@ -1282,7 +1289,7 @@ final class McpSite
     {
         $map = static function (array $items) use (&$map): array {
             return array_map(static fn($it) => array_filter(['label' => $it['label'], 'type' => $it['type'], 'url' => $it['url'],
-                'object_id' => $it['type'] !== 'custom' ? (int)$it['object_id'] : null, 'new_tab' => !empty($it['target']), 'class' => ($it['class'] ?? '') ?: null,
+                'object_id' => $it['type'] !== 'custom' ? (int)$it['object_id'] : null, 'new_tab' => !empty($it['target']), 'class' => ($it['class'] ?? '') ?: null, 'match' => ($it['match'] ?? '') ?: null,
                 'children' => $it['children'] ? $map($it['children']) : null], static fn($v) => $v !== null), $items);
         };
         return ['id' => $m['id'], 'name' => $m['name'], 'location' => ($m['location'] ?? '') ?: null, 'items' => $map(Menus::resolve((array)$m['items']))];

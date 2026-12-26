@@ -39,21 +39,32 @@ $logic = $tag("{{#if field:name}}\n  …\n{{else}}\n  …\n{{/if}}", 'If / else'
     . $tag('{{{pagination}}}', 'Page numbers');
 $site = $tag('{{{breadcrumbs}}}', 'Breadcrumbs') . $tag('{{{menu:primary}}}', 'Menu') . $tag('{{site.name}}', 'Site name')
     . $tag('{{archive.title}}', 'Listing title') . $tag('{{year}}', 'Current year');
-$targets = '<optgroup label="Content types">';
+// Every group says which kinds it is for (data-kinds); template-editor.js shows only the groups of the chosen kind.
+$isPart = in_array($t['kind'], Templates::PARTS, true);
+$opt = static fn(string $value, string $label, bool $mine) => '<option value="' . e($value) . '"' . ($mine && $t['target'] === $value ? ' selected' : '') . '>' . e($label) . '</option>';
+$targets = '<optgroup label="Everywhere" data-kinds="header footer"' . ($isPart ? '' : ' disabled hidden') . '>' . $opt('site', 'Whole site', $isPart) . '</optgroup>';
+$targets .= '<optgroup label="Pages of one content type" data-kinds="header footer"' . ($isPart ? '' : ' disabled hidden') . '>';
 foreach (ContentModel::types() as $slug => $ty) {
-    $targets .= '<option value="' . e($slug) . '"' . ($t['target'] === $slug ? ' selected' : '') . '>' . e($ty['plural']) . '</option>';
+    if (!empty($ty['public'])) {
+        $targets .= $opt($slug, $ty['plural'], $isPart);
+    }
 }
-$targets .= '</optgroup><optgroup label="Taxonomies">';
+$groupFor = static fn(string $kinds) => in_array($t['kind'], explode(' ', $kinds), true) ? '' : ' disabled hidden';
+$targets .= '</optgroup><optgroup label="Content types" data-kinds="single archive"' . $groupFor('single archive') . '>';
+foreach (ContentModel::types() as $slug => $ty) {
+    $targets .= $opt($slug, $ty['plural'], !$isPart);
+}
+$targets .= '</optgroup><optgroup label="Taxonomies" data-kinds="term"' . $groupFor('term') . '>';
 foreach (ContentModel::taxonomies() as $slug => $tx) {
-    $targets .= '<option value="' . e($slug) . '"' . ($t['target'] === $slug ? ' selected' : '') . '>' . e($tx['plural']) . '</option>';
+    $targets .= $opt($slug, $tx['plural'], !$isPart);
 }
 $targets .= '</optgroup>';
 if (str_contains((string)$t['target'], '__')) {
-    $targets .= '<optgroup label="One item"><option value="' . e($t['target']) . '" selected>' . e(Templates::label('single', (string)$t['target'])) . '</option></optgroup>';
+    $targets .= '<optgroup label="One item" data-kinds="single"' . $groupFor('single') . '>' . $opt((string)$t['target'], Templates::label('single', (string)$t['target']), true) . '</optgroup>';
 }
-$targets .= '<optgroup label="Special">';
+$targets .= '<optgroup label="Special" data-kinds="special"' . $groupFor('special') . '>';
 foreach (Templates::specials() as $k => $l) {
-    $targets .= '<option value="' . e($k) . '"' . ($t['target'] === $k ? ' selected' : '') . '>' . e($l) . '</option>';
+    $targets .= $opt((string)$k, $l, !$isPart);
 }
 $targets .= '</optgroup>';
 ?>
@@ -65,6 +76,7 @@ $targets .= '</optgroup>';
   <header class="tpe-bar">
     <a class="icon-btn" href="<?= e(admin_url('templates')) ?>" aria-label="Back to templates" title="All templates"><?= icon('chevron-left') ?></a>
     <div class="tpe-title">
+      <small class="muted">Templates</small>
       <input class="tpe-name" name="name" value="<?= e($t['name']) ?>" aria-label="Template name" placeholder="Template name">
       <button type="button" class="tpe-where" data-toggle-settings aria-expanded="<?= $t['id'] === '' ? 'true' : 'false' ?>"><?= icon('settings', 13) ?> <span data-where><?= e(Templates::label($t['kind'], (string)$t['target'])) ?></span><?= icon('chevron-down', 13) ?></button>
     </div>
@@ -79,7 +91,7 @@ $targets .= '</optgroup>';
   <section class="tpe-settings card" data-settings<?= $t['id'] === '' ? '' : ' hidden' ?>>
     <label class="field"><span>Kind of page</span><select class="input" name="kind"><?php foreach (Templates::KINDS as $k => $l): ?><option value="<?= e($k) ?>"<?= $t['kind'] === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></label>
     <label class="field"><span>Applies to</span><select class="input" name="target"><?= $targets ?></select></label>
-    <label class="switch-row"><input type="checkbox" class="switch" name="wrap" value="1"<?= $t['wrap'] ? ' checked' : '' ?>><span>Show the site's header and footer around it</span></label>
+    <label class="switch-row" data-wrap-row<?= $isPart ? ' hidden' : '' ?>><input type="checkbox" class="switch" name="wrap" value="1"<?= $t['wrap'] ? ' checked' : '' ?>><span>Show the site's header and footer around it</span></label>
     <div class="tpe-settings-actions">
       <button type="button" class="btn btn-sm btn-ghost" data-starter><?= icon('refresh', 14) ?> Start again from the starter</button>
       <?php if ($t['id']): ?><button class="btn btn-sm btn-ghost btn-danger" type="submit" formaction="<?= e(admin_url('templates/' . $t['id'] . '/delete')) ?>" data-confirm="Delete this template? Pages fall back to the theme design."><?= icon('trash', 14) ?> Delete template</button><?php endif; ?>

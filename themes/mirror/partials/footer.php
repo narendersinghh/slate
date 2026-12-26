@@ -1,5 +1,5 @@
 <?php $site = wpm_site(); $bare = !empty($bare); ?>
-<?php if (!$bare): ?>
+<?php if (!$bare && !site_part('footer')): ?>
   <?php if ($site['footer'] !== ''): ?><?= wpm_part('footer') ?><?php else: ?>
   <footer class="slate-mirror-footer"><div class="smx-wrap">© <?= date('Y') ?> <?= e(site_name()) ?> <?= menu('footer', 'smx-menu') ?></div></footer>
   <?php endif; ?>

@@ -48,6 +48,20 @@ function post(): ?array
     return Frontend::$data['post'] ?? null;
 }
 
+/**
+ * Print the site's header or footer when one is designed under Design › Templates (Header / Footer) and return true;
+ * return false when none is active, so the theme prints its own.
+ */
+function site_part(string $part): bool
+{
+    $html = \Slate\Templates::sitePart($part);
+    if ($html === null) {
+        return false;
+    }
+    echo $html;
+    return true;
+}
+
 function page_data(string $key, mixed $default = null): mixed
 {
     return Frontend::$data[$key] ?? $default;

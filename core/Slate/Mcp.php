@@ -192,7 +192,8 @@ final class Mcp
             . "7. Deleting a type, taxonomy, field group, term, template or menu needs confirm:true; ask the user first.\n"
             . "8. New features: check list_available_modules first (install_module), otherwise write a module (prompt “create_module”, get_module_guide, create_module). Call create_backup before big changes.\n"
             . "Repeated sections (CTA bands, stats rows, testimonial cards) are components: save_component once, then place <div data-component=\"name\"><h2 data-slot=\"title\">…</h2></div> in write_page HTML; a design change updates every page (delete_component needs confirm:true).\n"
-            . "Template tags work in designs and templates: {{site.name}}, {{title}}, {{{content}}}, {{field:name}}, {{menu:primary}}, {{form:slug}}, {{#query type=\"post\" limit=\"3\"}}<a href=\"{{url}}\">{{title}}</a>{{/query}}.";
+            . "Template tags work in designs and templates: {{site.name}}, {{title}}, {{{content}}}, {{field:name}}, {{menu:primary}}, {{form:slug}}, {{#query type=\"post\" limit=\"3\"}}<a href=\"{{url}}\">{{title}}</a>{{/query}}, {{link:123}} (address of item 123: link pages by id), "
+            . "{{template:header}} and {{template:footer}} (the site header and footer from Templates, for designed pages).";
     }
 
     // ------------------------------------------------------------------ auth, origin, limits
@@ -345,7 +346,10 @@ final class Mcp
             . 'Rules: put CSS in <style> in the head (or <link> to public https stylesheets/fonts), make it responsive, use the global classes (.container, .section, .btn, .eyebrow and the ones in get_site) '
             . 'and the design-system CSS variables (var(--color-primary), var(--font-heading), var(--fs-h2), …) so it matches the site; keep page CSS to one-off layout (no hard-coded brand colours, fonts or sizes: add a missing reusable style with update_design_system instead). '
             . 'Real copy (no lorem ipsum), alt text on images. Scripts are kept only for users allowed to use unfiltered HTML. '
-            . 'Images: upload_media_from_url first, then <img src="URL" alt="…">. Template tags work for live content: {{site.name}}, {{title}}, {{#query type="post" limit="3"}}<a href="{{url}}">{{title}}</a>{{/query}}.';
+            . 'Images: upload_media_from_url first, then <img src="URL" alt="…">. Template tags work for live content: {{site.name}}, {{title}}, {{#query type="post" limit="3"}}<a href="{{url}}">{{title}}</a>{{/query}}. '
+            . 'Link to the site\'s own pages by id: <a href="{{link:123}}"> (the address of content item 123; it keeps working when the slug changes), so write internal links this way from the start. '
+            . 'Menus: {{menu:primary}}, {{menu:footer}}. The site\'s header and footer (Templates › Header / Footer, list_templates › site_parts): place {{template:header}} at the top of <body> and {{template:footer}} at the end, or inside the last section; '
+            . 'a page that uses them needs no copy of its own, and every page follows when they change.';
         $tools = [
             'get_site' => ['title' => 'Site overview', 'annotations' => $ro,
                 'description' => 'Overview of the website: name, URL, active theme, content types with their custom fields and taxonomies (with terms), the design system (colour, font, type-scale and layout CSS variables and the utility classes such as .container .section .btn .btn-outline .eyebrow), templates, menus and menu locations, active modules, and what this key may do (you.tools lists the tools it can use). Call this first.',
@@ -408,10 +412,10 @@ final class Mcp
                     'publish' => ['type' => 'boolean', 'description' => 'Publish as well (only when the user asked for it). Default false.'],
                 ]]],
             'list_templates' => ['title' => 'List templates', 'annotations' => $ro,
-                'description' => 'Site-wide templates (Templates screen): which HTML template renders single items, archives, taxonomy archives, 404, search and module pages (special_pages), and which are active. Read-only.',
+                'description' => 'Site-wide templates (Templates screen): which HTML template renders single items, archives, taxonomy archives, 404, search and module pages (special_pages), the site header and footer (kind header/footer), and which are active. Read-only.',
                 'inputSchema' => ['type' => 'object', 'properties' => new \stdClass(), 'additionalProperties' => false]],
             'get_template' => ['title' => 'Get template', 'annotations' => $ro,
-                'description' => 'HTML and CSS of one template (template tags such as {{title}}, {{{content}}}, {{field:name}}, {{#query}}). Read-only.',
+                'description' => 'HTML and CSS of one template (template tags such as {{title}}, {{{content}}}, {{field:name}}, {{#query}}, {{menu:primary}}, {{link:123}}). Read-only.',
                 'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['id'], 'properties' => ['id' => ['type' => 'string', 'maxLength' => 40, 'description' => 'Template id from list_templates.']]]],
             'list_media' => ['title' => 'List media', 'annotations' => $ro,
                 'description' => 'Files in the media library (newest first) with URL, size and alt text.',
@@ -1217,8 +1221,14 @@ final class Mcp
         foreach (Templates::specialPages() as $k => $d) {
             $special[] = ['target' => $k, 'label' => $d['label'], 'help' => $d['help']] + (($d['tags'] ?? '') !== '' ? ['tags' => $d['tags']] : []);
         }
-        return ['items' => $items, 'total' => count($items), 'special_pages' => $special,
+        $parts = [];
+        foreach (Templates::PARTS as $p) {
+            $on = Templates::resolve($p, 'site');
+            $parts[$p] = $on ? ['id' => $on['id'], 'name' => $on['name']] : null;
+        }
+        return ['items' => $items, 'total' => count($items), 'special_pages' => $special, 'site_parts' => $parts,
             'note' => 'Without an active template, items render with the theme. Items with a visual design (write_page) use that design instead of the single template. '
+                . 'site_parts: the active whole-site header and footer templates (null: the theme prints its own). The theme prints them around every page; designed pages (write_page) place them with {{template:header}} and {{template:footer}}. '
                 . 'special_pages lists the targets of kind "special", including pages modules render through a template (their "tags" say which {{data.…}} values they pass).'];
     }
 

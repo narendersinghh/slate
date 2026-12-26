@@ -2388,3 +2388,21 @@ html:not([data-theme="light"]) .sidebar::before{display:block;opacity:1;width:au
 .mod-morelink{display:flex;align-items:center;gap:14px;margin-top:18px;padding:16px 18px;border:1px dashed var(--border-strong);border-radius:var(--radius-lg);color:var(--text);text-decoration:none;transition:border-color .15s,background .15s}.mod-morelink:hover{border-color:var(--accent);background:var(--accent-soft)}.mod-morelink>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.mod-morelink small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mod-instnote{display:flex;align-items:center;gap:6px;margin-top:16px}
 .mod-card:not(.is-active)[data-state~="inactive"] .mod-desc{opacity:.7}
+/* Page structure: top-level sections always keep the page rhythm, edit screens share one header and side column */
+.main>:is(.card,section,form,.grid-2,.grid-3,.stack,.table-wrap,.editor-layout,.banner,.alert)+:is(.card,section,form,.grid-2,.grid-3,.stack,.table-wrap,.editor-layout){margin-top:20px}
+.edit-head .h-compact{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.edit-meta{margin:3px 0 0}
+.editor-main{display:flex;flex-direction:column;gap:20px;min-width:0}.editor-main>.card{margin:0}
+.editor-side{display:flex;flex-direction:column;gap:14px}.editor-side>.card{margin:0}
+.editor-side .card-head .pill{margin-left:auto}
+.side-list{list-style:none;margin:0;padding:6px 0}.side-list li{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 18px;border-top:1px solid var(--border)}.side-list li:first-child{border-top:0}.side-list a{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.side-list .small{flex:none}
+.btn-danger-ghost{background:transparent;border-color:color-mix(in srgb,var(--danger) 35%,var(--border));color:var(--danger)}.btn-danger-ghost:hover{background:var(--danger-soft);border-color:var(--danger)}
+.side-danger{background:transparent;box-shadow:none;border-style:dashed}
+.cmp-preview{width:100%;height:340px;border:0;display:block;background:#fff;border-radius:0 0 var(--radius-lg) var(--radius-lg)}
+.tpl-top+.tpl-toolbar{margin-top:18px}
+
+/* Helper B: template editor header (section label, name like other edit headers) and module details screen */
+.tpe-title>small{font-size:12.5px;line-height:1.3}.tpe-name{font:var(--hw,650) 20px/1.2 var(--heading);letter-spacing:-.02em}
+.mod-detail .card-head{flex-wrap:wrap;gap:8px 12px}.mod-detail .card-head h2 small{font:500 12.5px var(--font);margin-left:4px}.mod-about{margin:0;font-size:14px;line-height:1.6;color:var(--text-2)}
+.mod-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 16px;margin:0;font-size:13px}.mod-facts dt{color:var(--muted)}.mod-facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.mod-files{max-height:420px;overflow-y:auto}.mod-files code{background:none;padding:0;font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mod-detail .side-danger label.check{align-items:flex-start;font-size:12.5px}.mod-detail .side-danger label.check input{margin-top:2px}

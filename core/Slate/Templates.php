@@ -24,7 +24,7 @@ namespace Slate;
  *   {{field:name|terms}} (taxonomy field: linked term names)
  *   {{site.name}} {{site.tagline}} {{site.url}} {{site.privacy_url}} {{year}}  {{menu:primary}}  {{{breadcrumbs}}}  {{{pagination}}}
  *   {{{toc}}} {{{toc:4}}} (table of contents from the item's h2 sections; empty below 3, or the given minimum)
- *   {{link:123}} (address of content item 123, follows slug changes)   {{image:thumb|priority}} (main image above the fold)
+ *   {{link:123}} (address of content item 123, follows slug changes)   {{template:header}} {{template:footer}} (the site's active header/footer template)   {{image:thumb|priority}} (main image above the fold)
  *   {{archive.title}} {{{archive.description}}} {{archive.count}}
  *   {{author.name}} {{author.bio}} {{{author.bio}}} (line breaks kept) {{author.image}} {{author.image:full}} {{author.image_url}} {{author.url}}
  *     {{author.job_title}} {{author.website}}  (from the author's profile; {{#if author.image}} … {{/if}})
@@ -53,7 +53,9 @@ namespace Slate;
  */
 final class Templates
 {
-    public const KINDS = ['single' => 'Single item', 'archive' => 'Archive / listing', 'term' => 'Taxonomy archive', 'special' => 'Special page'];
+    public const KINDS = ['single' => 'Single item', 'archive' => 'Archive / listing', 'term' => 'Taxonomy archive', 'special' => 'Special page', 'header' => 'Header', 'footer' => 'Footer'];
+    /** Kinds that design a part around every page (target "site", or one content type's pages) instead of a page. */
+    public const PARTS = ['header', 'footer'];
     public const SPECIAL = ['404' => 'Not found (404)', 'search' => 'Search results'];
 
     /**
@@ -82,6 +84,9 @@ final class Templates
 
     private static int $depth = 0;
 
+    /** Header/footer templates being rendered right now (a part never prints itself). */
+    private static array $inPart = [];
+
     /**
      * While a team member edits the current item on the page (PageEditor::begin): ['post' => id] or ['term' => id].
      * Values of that item printed as text by the page's template are then marked with data-se-bind, and lists and
@@ -96,7 +101,7 @@ final class Templates
     public static array $items = ['post' => [], 'term' => []];
     private static bool $binding = false;
     private const BUILTIN_TAGS = ['form', 'title', 'content', 'excerpt', 'url', 'link', 'id', 'slug', 'type', 'date', 'modified', 'author', 'image',
-        'image_url', 'index', 'year', 'menu', 'breadcrumbs', 'toc', 'pagination', 'edit', 'terms', 'field', 'item', 'else', 'reviewed'];
+        'image_url', 'index', 'year', 'menu', 'template', 'breadcrumbs', 'toc', 'pagination', 'edit', 'terms', 'field', 'item', 'else', 'reviewed'];
 
     public static function all(): array
     {
@@ -134,7 +139,35 @@ final class Templates
         if (str_contains($target, '__')) {
             return self::resolve($kind, explode('__', $target, 2)[0]);
         }
+        // A header or footer for one content type falls back to the whole-site one.
+        if (in_array($kind, self::PARTS, true) && $target !== 'site') {
+            return self::resolve($kind, 'site');
+        }
         return null;
+    }
+
+    /**
+     * The site's header or footer designed as a template, rendered for the current page, or null when none is active
+     * (the theme then prints its own). Themes call it through site_part().
+     */
+    public static function sitePart(string $part): ?string
+    {
+        if (!in_array($part, self::PARTS, true)) {
+            return null;
+        }
+        $post = Frontend::$data['post'] ?? null;
+        $tpl = self::resolve($part, is_array($post) ? (string)$post['type'] : 'site');
+        if (!$tpl) {
+            return null;
+        }
+        self::$inPart[$part] = true;
+        try {
+            $html = ($tpl['css'] !== '' ? '<style id="tpl-css-' . e($tpl['id']) . '">' . $tpl['css'] . '</style>' : '')
+                . self::render($tpl['html'], is_array($post) ? ['post' => $post] : []);
+        } finally {
+            unset(self::$inPart[$part]);
+        }
+        return '<div class="site-part site-part-' . $part . '" data-site-part="' . $part . '">' . $html . '</div>';
     }
 
     /** Keep the editor's unsaved template for its live preview (see resolve()). */
@@ -234,6 +267,9 @@ final class Templates
             [$ty, $slug] = explode('__', $target, 2);
             $p = Posts::findBySlug($ty, $slug, false);
             return (ContentModel::type($ty)['singular'] ?? ucfirst($ty)) . ' “' . ($p['title'] ?? $slug) . '”, single';
+        }
+        if (in_array($kind, self::PARTS, true)) {
+            return self::KINDS[$kind] . ', ' . ($target === 'site' ? 'whole site' : strtolower(ContentModel::type($target)['plural'] ?? $target));
         }
         return match ($kind) {
             'single' => (ContentModel::type($target)['singular'] ?? ucfirst($target)) . ', single',
@@ -975,6 +1011,9 @@ final class Templates
                 return date('Y');
             case 'menu':
                 return menu((string)$arg, 'menu');
+            case 'template':
+                // {{template:header}} / {{template:footer}}: the site's active header or footer template (designed pages place them where they like).
+                return in_array($arg, self::PARTS, true) && !isset(self::$inPart[$arg]) ? (self::sitePart((string)$arg) ?? '') : '';
             case 'toc':
                 return toc($post, ctype_digit((string)$arg) ? (int)$arg : 3);
             case 'breadcrumbs':
@@ -1102,8 +1141,24 @@ final class Templates
     // ------------------------------------------------------------------ starters
 
     /** A working starter template that shows every field of the target. */
+    /** Starting CSS for a new template of this kind (header and footer come styled with the design system's colours). */
+    public static function starterCss(string $kind): string
+    {
+        return match ($kind) {
+            'header' => ".site-head{background:var(--color-background,#fff);border-bottom:1px solid var(--color-border,#e5e7eb)}\n.site-head-inner{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:72px}\n.site-head-brand{font-weight:700;font-size:1.2rem;color:var(--color-heading,inherit);text-decoration:none;white-space:nowrap}\n.site-head-nav ul{list-style:none;margin:0;padding:0}\n.site-head-nav .menu{display:flex;flex-wrap:wrap;gap:6px 24px}\n.site-head-nav li{position:relative}\n.site-head-nav a{color:var(--color-text,inherit);text-decoration:none}\n.site-head-nav a:hover,.site-head-nav .current>a,.site-head-nav .current-parent>a{color:var(--color-primary,inherit)}\n.site-head-nav .sub-menu{position:absolute;top:100%;left:-12px;z-index:50;min-width:200px;padding:8px 0;background:var(--color-background,#fff);border:1px solid var(--color-border,#e5e7eb);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.08);opacity:0;visibility:hidden;transition:opacity .15s}\n.site-head-nav li:hover>.sub-menu,.site-head-nav li:focus-within>.sub-menu{opacity:1;visibility:visible}\n.site-head-nav .sub-menu a{display:block;padding:6px 14px}\n@media (max-width:720px){.site-head-inner{flex-wrap:wrap;padding-block:12px}.site-head-nav .sub-menu{position:static;opacity:1;visibility:visible;box-shadow:none;border:0;padding:4px 0 0 12px;min-width:0}}\n",
+            'footer' => ".site-foot{background:var(--color-surface,#f8fafc);border-top:1px solid var(--color-border,#e5e7eb);padding:32px 0;font-size:.95rem}\n.site-foot-inner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}\n.site-foot p{margin:0;color:var(--color-muted,inherit)}\n.site-foot ul{list-style:none;margin:0;padding:0}\n.site-foot .menu{display:flex;flex-wrap:wrap;gap:6px 20px}\n.site-foot .sub-menu{display:none}\n.site-foot a{color:inherit;text-decoration:none}\n",
+            default => '',
+        };
+    }
+
     public static function starter(string $kind, string $target): string
     {
+        if ($kind === 'header') {
+            return "<header class=\"site-head\">\n  <div class=\"container site-head-inner\">\n    <a class=\"site-head-brand\" href=\"{{site.url}}\" rel=\"home\">{{site.name}}</a>\n    <nav class=\"site-head-nav\" aria-label=\"Primary\">{{menu:primary}}</nav>\n  </div>\n</header>\n";
+        }
+        if ($kind === 'footer') {
+            return "<footer class=\"site-foot\">\n  <div class=\"container site-foot-inner\">\n    <p>© {{year}} {{site.name}}. {{site.tagline}}</p>\n    <nav aria-label=\"Footer\">{{menu:footer}}</nav>\n  </div>\n</footer>\n";
+        }
         if ($kind === 'single') {
             $type = ContentModel::type($target);
             $lines = ["<article class=\"container section\">", "  {{{breadcrumbs}}}", "  <header>", "    {{edit:title}}"];

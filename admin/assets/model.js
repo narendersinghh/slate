@@ -12,7 +12,7 @@
   const plural = $('[data-cm-plural]', form);
   const key = $('[data-cm-key]', form);
   const rewrite = $('[data-cm-rewrite]', form);
-  const title = $('[data-cm-title]', form);
+  const title = $('[data-cm-title]'); // in the page header, above the form
   const pub = $('[data-cm-public]', form);
   const archive = $('[data-cm-archive]', form);
   const advanced = $('[data-cm-advanced]', form);
@@ -97,7 +97,7 @@
       const svg = e.target.nextElementSibling.innerHTML;
       $('[data-cm-icon-current]', picker).innerHTML = svg;
       $('[data-cm-icon-name]', picker).textContent = e.target.value;
-      $$('[data-cm-icon-preview], [data-cm-icon-mini]', form).forEach((el) => { el.innerHTML = svg; });
+      $$('[data-cm-icon-preview], [data-cm-icon-mini]').forEach((el) => { el.innerHTML = svg; });
     });
   }
 
@@ -109,7 +109,7 @@
   function update() {
     const pl = plural.value.trim();
     const sg = singular.value.trim();
-    title.textContent = pl || title.dataset.new;
+    if (title) title.textContent = pl || title.dataset.new;
     const addHint = $('[data-cm-add-hint]', form);
     if (addHint && sg) addHint.textContent = sg.toLowerCase();
     const err = keyError();
@@ -152,7 +152,8 @@
         '</div></div>';
     } else {
       const hier = ($('[data-cm-hier]:checked', form) || {}).value === '1';
-      $('[data-cm-tax-icon]', form).innerHTML = $('.cm-kind-opt input:checked + .cm-feature-icon', form).innerHTML;
+      const taxIcon = $('[data-cm-tax-icon]');
+      if (taxIcon) taxIcon.innerHTML = $('.cm-kind-opt input:checked + .cm-feature-icon', form).innerHTML;
       $$('[data-cm-needs-hier]', form).forEach((el) => { el.hidden = !hier; });
       const mini = $('[data-cm-rw-mini]', form);
       if (mini) mini.textContent = base || 'term';

@@ -932,7 +932,7 @@ function admin_dispatch(string $path): void
         $kind = (string)($_GET['kind'] ?? 'single');
         $target = preg_replace('/[^a-z0-9_-]/', '', (string)($_GET['target'] ?? 'post'));
         $tpl = ['id' => '', 'name' => \Slate\Templates::label($kind, $target), 'kind' => $kind, 'target' => $target,
-            'html' => \Slate\Templates::starter($kind, $target), 'css' => '', 'wrap' => true, 'enabled' => false];
+            'html' => \Slate\Templates::starter($kind, $target), 'css' => \Slate\Templates::starterCss($kind), 'wrap' => true, 'enabled' => false];
         admin_view('template-edit', ['tpl' => $tpl, 'title' => 'New template', 'bodyClass' => 'is-editor']);
     });
     $r->get('/templates/{id}', static function (string $id) {
@@ -2131,6 +2131,10 @@ function admin_template_preview_url(?array $t, int $item = 0): string
             $term = $item ? \Slate\Terms::find($item) : null;
             $term = $term && $term['taxonomy'] === $t['target'] ? $term : (\Slate\Terms::all($t['target'])[0] ?? null);
             return $term ? \Slate\Terms::link($term) . '?' . $q : '';
+        case 'header':
+        case 'footer':
+            $p = $t['target'] === 'site' ? null : (\Slate\Posts::query(['type' => $t['target'], 'status' => 'publish', 'limit' => 1, 'count' => false])['items'][0] ?? null);
+            return $p ? \Slate\Posts::permalink($p) . '?' . $q : url('?' . $q);
         default:
             return $t['target'] === 'search' ? url('?s=a&' . $q) : url('slate-preview-not-found/?' . $q);
     }

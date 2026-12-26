@@ -13,7 +13,10 @@ namespace Slate;
  */
 final class AdminUi
 {
-    /** Page title row: icon, title, one-line description and action buttons (label => url, or label => [url, 'primary'|'ghost'|'danger', icon]). */
+    /**
+     * Page title row: icon, title, one-line description and action buttons (label => url, or label => [url, 'primary'|'ghost'|'danger', icon]).
+     * An entry without a label (a numeric key) is ready HTML, for a control that is not a link (an upload button, a form).
+     */
     public static function header(string $title, string $description = '', string $icon = '', array $actions = []): string
     {
         $html = '<div class="mod-head"><div class="mod-head-title">' . ($icon !== '' ? '<span class="mod-head-icon">' . icon($icon, 19) . '</span>' : '')
@@ -22,6 +25,11 @@ final class AdminUi
             $html .= '<div class="page-actions">';
             $first = true;
             foreach ($actions as $label => $a) {
+                if (is_int($label)) {
+                    $html .= (string)$a;
+                    $first = false;
+                    continue;
+                }
                 [$url, $style, $ic] = array_pad((array)$a, 3, null);
                 $style ??= $first ? 'primary' : '';
                 $html .= '<a class="btn' . ($style ? ' btn-' . e($style) : '') . '" href="' . e((string)$url) . '">' . ($ic ? icon($ic, 16) . ' ' : '') . e((string)$label) . '</a>';
@@ -30,6 +38,19 @@ final class AdminUi
             $html .= '</div>';
         }
         return $html . '</div><!--slate:module-tabs-->';
+    }
+
+    /**
+     * Header of an edit screen: back button to the list, the list's name above the item's title, optional status pill,
+     * a short line under the title and actions on the right (ready HTML: links, buttons). Every edit screen uses it.
+     * $backLabel names where the back button goes when that is not the list of $section (a sub-screen of one item).
+     */
+    public static function editHeader(string $section, string $backUrl, string $title, string $actions = '', string $meta = '', string $pill = '', string $backLabel = ''): string
+    {
+        $back = $backLabel !== '' ? $backLabel : 'All ' . strtolower($section);
+        return '<div class="page-head edit-head"><div class="page-head-left"><a class="icon-btn" href="' . e($backUrl) . '" aria-label="' . e($backLabel !== '' ? $backLabel : 'Back to ' . strtolower($section)) . '" title="' . e($back) . '">' . icon('chevron-left') . '</a>'
+            . '<div><small class="muted">' . e($section) . '</small><h1 class="h-compact">' . e($title) . ($pill !== '' ? ' ' . $pill : '') . '</h1>' . ($meta !== '' ? '<p class="muted small edit-meta">' . $meta . '</p>' : '') . '</div></div>'
+            . ($actions !== '' ? '<div class="page-actions">' . $actions . '</div>' : '') . '</div>';
     }
 
     /**

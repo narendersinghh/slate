@@ -10,6 +10,7 @@
 <?php slate_body_open(); ?>
 <?php if (empty($bare)): ?>
 <a class="skip-link" href="#content">Skip to content</a>
+<?php if (!site_part('header')): ?>
 <header class="site-header">
   <div class="wrap header-inner">
     <a class="site-brand" href="<?= e(home_url()) ?>" rel="home">
@@ -20,5 +21,6 @@
     <nav id="site-nav" class="site-nav" aria-label="Primary"><?= menu('primary', 'menu') ?></nav>
   </div>
 </header>
+<?php endif; ?>
 <?php endif; ?>
 <main id="content" class="site-main">

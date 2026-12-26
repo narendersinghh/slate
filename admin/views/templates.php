@@ -27,6 +27,15 @@ foreach (ContentModel::taxonomies() as $slug => $tax) {
 foreach (Templates::specialPages() as $k => $d) {
     $groups['Special pages'][] = ['special', $k, $d['label'], $d['help'], $d['icon']];
 }
+// Header and footer: one for the whole site, optionally another for one content type's pages.
+foreach (['header' => ['Header', 'panel-top', 'Top of every page: logo, menu, buttons'], 'footer' => ['Footer', 'panel-bottom', 'Bottom of every page: links, contact, copyright']] as $part => [$name, $pic, $help]) {
+    $groups[$name][] = [$part, 'site', 'Whole site', $help . '. Replaces the theme\'s ' . strtolower($name) . '.', $pic];
+    foreach (ContentModel::types() as $slug => $type) {
+        if (!empty($type['public'])) {
+            $groups[$name][] = [$part, $slug, $type['plural'], 'Only on ' . strtolower($type['plural']) . ', instead of the whole-site ' . strtolower($name) . '.', $type['icon'] ?? 'file'];
+        }
+    }
+}
 $active = count(array_filter($templates, static fn($t) => !empty($t['enabled'])));
 $ai = \Slate\Ai::enabled() && \Slate\Auth::can('use_ai');
 echo AdminUi::header('Templates', 'How each kind of page on your site looks. Without a template, the theme decides.', 'code');
@@ -35,7 +44,7 @@ echo AdminUi::header('Templates', 'How each kind of page on your site looks. Wit
   <div class="kpis kpis-inline">
     <div class="kpi"><span>Active templates</span><strong><?= $active ?></strong></div>
     <div class="kpi"><span>Drafts</span><strong><?= count($templates) - $active ?></strong></div>
-    <div class="kpi"><span>Page types</span><strong><?= array_sum(array_map('count', $groups)) ?></strong></div>
+    <div class="kpi"><span>Places to design</span><strong><?= array_sum(array_map('count', $groups)) ?></strong></div>
   </div>
 </div>
 <?php $gkey = static fn(string $g): string => strtolower(preg_replace('/[^a-z]+/i', '-', $g)); ?>
@@ -58,12 +67,14 @@ echo AdminUi::header('Templates', 'How each kind of page on your site looks. Wit
         usort($existing, static fn($a, $b) => [(int)!$a['enabled'], $b['updated_at'] ?? ''] <=> [(int)!$b['enabled'], $a['updated_at'] ?? '']);
         $on = array_values(array_filter($existing, static fn($t) => !empty($t['enabled'])))[0] ?? null;
         $new = admin_url('templates/new?kind=' . $kind . '&target=' . $target);
+        $isPart = in_array($kind, Templates::PARTS, true);
     ?>
     <article class="tpl-card<?= $on ? ' is-active' : '' ?>" data-tpl-card data-search="<?= e(strtolower($label . ' ' . $desc . ' ' . $target)) ?>">
       <div class="tpl-card-head">
         <span class="tpl-card-icon"><?= icon($ic, 17) ?></span>
         <div class="tpl-card-title"><strong><?= e($label) ?></strong><small class="muted"><?= e($desc) ?></small></div>
-        <?php if ($on): ?><span class="pill pill-success">Template</span><?php else: ?><span class="pill">Theme</span><?php endif; ?>
+        <?php $siteOn = $isPart && $target !== 'site' && !$on && array_filter($byKey["$kind/site"] ?? [], static fn($x) => !empty($x['enabled'])); ?>
+        <?php if ($on): ?><span class="pill pill-success">Template</span><?php elseif ($siteOn): ?><span class="pill">Whole site</span><?php else: ?><span class="pill">Theme</span><?php endif; ?>
       </div>
       <?php if ($existing): ?>
       <ul class="tpl-versions">
@@ -79,7 +90,7 @@ echo AdminUi::header('Templates', 'How each kind of page on your site looks. Wit
         <?php endforeach; ?>
       </ul>
       <?php else: ?>
-      <p class="tpl-empty muted small">Uses the theme's design.</p>
+      <p class="tpl-empty muted small"><?= $siteOn ? 'Uses the whole-site ' . e($kind) . '.' : 'Uses the theme\'s design.' ?></p>
       <?php endif; ?>
       <div class="tpl-card-foot">
         <a class="btn btn-sm<?= $existing ? '' : ' btn-primary' ?>" href="<?= e($new) ?>"><?= icon('plus', 14) ?> <?= $existing ? 'New version' : 'Create template' ?></a>

@@ -20,7 +20,7 @@ h1,h2,h3,h4{line-height:1.2;letter-spacing:-.02em;margin:0 0 .5em;font-family:va
 .site-mark{width:28px;height:28px;border-radius:8px;background:#0D0D0E;box-shadow:inset 0 0 0 7px var(--accent)}
 .site-nav .menu{display:flex;gap:4px;list-style:none;margin:0;padding:0}
 .site-nav a{display:block;padding:8px 14px;border-radius:8px;color:var(--text-2);text-decoration:none;font-size:15px;font-weight:500}
-.site-nav a:hover,.site-nav .current>a{background:var(--soft);color:var(--text)}
+.site-nav a:hover,.site-nav .current>a,.site-nav .current-parent>a{background:var(--soft);color:var(--text)}
 .site-nav .has-children{position:relative}
 .site-nav .sub-menu{display:none;position:absolute;top:100%;left:0;min-width:200px;list-style:none;margin:0;padding:6px;background:var(--bg);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
 .site-nav .has-children:hover>.sub-menu,.site-nav .has-children:focus-within>.sub-menu{display:block}

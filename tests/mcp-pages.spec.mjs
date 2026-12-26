@@ -207,3 +207,69 @@ test('trash_content: drafts only unless any_status, never the homepage', async (
   const again = await ok(request, 'trash_content', { id: live.id });
   expect(again.trashed).toBe(false);
 });
+
+test('header and footer templates: theme pages, designed pages, links by id; menu marks the parent item', async ({ request }) => {
+  const list0 = await ok(request, 'list_templates');
+  const menus0 = await ok(request, 'list_menus');
+  const primaryBefore = menus0.locations.find((l) => l.location === 'primary')?.menu_id || null;
+  const made = { templates: [], items: [], menu: null };
+  try {
+    const about = await ok(request, 'create_content', { type: 'page', title: `About parts ${rid}`, slug: `about-parts-${rid}`, content: '<p>About</p>', publish: true });
+    made.items.push(about.id);
+    const head = await ok(request, 'save_template', { name: `Header ${rid}`, kind: 'header', target: 'site', enabled: true,
+      html: `<header class="e2e-head-${rid}"><a href="{{site.url}}">{{site.name}}</a>{{menu:primary}}</header>`, css: `.e2e-head-${rid}{padding:10px}` });
+    made.templates.push(head.id);
+    expect(head.kind).toBe('header');
+    const foot = await ok(request, 'save_template', { name: `Footer ${rid}`, kind: 'footer', target: 'site', enabled: true,
+      html: `<footer class="e2e-foot-${rid}">© {{year}} <a class="e2e-about" href="{{link:${about.id}}}">About</a>{{template:footer}}</footer>` });
+    made.templates.push(foot.id);
+
+    const list = await ok(request, 'list_templates');
+    expect(list.site_parts.header.id).toBe(head.id);
+    expect(list.site_parts.footer.id).toBe(foot.id);
+    expect((await ok(request, 'get_template', { id: foot.id })).html).toContain('{{link:');
+
+    // Theme pages (a page, the 404) use them instead of the theme's own header and footer; the footer never prints itself.
+    for (const url of [about.url, `${BASE}/no-such-page-${rid}/`]) {
+      const v = await visit(request, url);
+      expect(v.html).toContain(`class="e2e-head-${rid}"`);
+      expect(v.html.match(new RegExp(`class="e2e-foot-${rid}"`, 'g')).length).toBe(1);
+      expect(v.html).toContain(`href="/about-parts-${rid}/"`);
+      expect(v.html).toContain(String(new Date().getFullYear()));
+      expect(v.html).not.toContain('class="site-header"');
+      expect(v.html).not.toContain('class="site-footer"');
+    }
+
+    // A designed page places them with tags: the footer inside its last section.
+    const page = await ok(request, 'write_page', { title: `Parts page ${rid}`, slug: `parts-page-${rid}`, publish: true,
+      html: '<!doctype html><html><head><style>.x{color:red}</style></head><body>{{template:header}}<section class="x"><h1>Parts</h1></section><section class="last"><p>End</p>{{template:footer}}</section></body></html>' });
+    made.items.push(page.id);
+    const d = (await visit(request, page.url)).html;
+    expect(d).toContain(`class="e2e-head-${rid}"`);
+    expect(d).toMatch(new RegExp(`<section class="last">[\\s\\S]*class="e2e-foot-${rid}"[\\s\\S]*</section>`));
+
+    // Menus: the item for a section is marked on its pages ("Also current on"), on sub-items and below its address.
+    const svc = await ok(request, 'create_content', { type: 'page', title: `Design ${rid}`, slug: `web-design-${rid}`, content: '<p>Design</p>', publish: true });
+    made.items.push(svc.id);
+    const menu = await ok(request, 'save_menu', { name: `Parts menu ${rid}`, location: 'primary', items: [
+      { label: 'Services', type: 'custom', url: `/services-${rid}/`, match: `/web-design-${rid}/` },
+      { label: 'Company', type: 'custom', url: '#', children: [{ label: '', type: 'post', object_id: about.id }] },
+    ] });
+    made.menu = menu.menu.id;
+    expect(menu.menu.items[0].match).toBe(`/web-design-${rid}/`);
+    const s = (await visit(request, svc.url)).html;
+    expect(s).toMatch(new RegExp(`<li class="menu-item current-parent"><a href="/services-${rid}/">`));
+    const a = (await visit(request, about.url)).html;
+    expect(a).toMatch(/<li class="menu-item current-parent has-children"><a href="#">Company<\/a>/);
+    expect(a).toMatch(new RegExp(`<li class="menu-item current"><a href="/about-parts-${rid}/" aria-current="page">`));
+  } finally {
+    if (made.menu) await ok(request, 'delete_menu', { id: made.menu, confirm: true });
+    if (primaryBefore) {
+      const m = menus0.menus.find((x) => x.id === primaryBefore);
+      if (m) await ok(request, 'save_menu', { id: m.id, name: m.name, location: 'primary', items: m.items });
+    }
+    for (const id of made.templates) await ok(request, 'delete_template', { id, confirm: true });
+    for (const id of made.items) await call(request, 'trash_content', { id, any_status: true });
+    expect(list0.site_parts.header).toBeNull();
+  }
+});

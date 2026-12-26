@@ -763,6 +763,12 @@
     if (views && view !== 'all') { $$('[data-view]', views).forEach((x) => x.classList.toggle('active', x.dataset.view === view)); run(); }
   })();
 
+  // ---------- Component preview: as tall as what it shows ----------
+  $$('[data-component-preview]').forEach((f) => {
+    const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.min(640, Math.max(120, d.documentElement.scrollHeight)) + 'px'; } catch (e) {} };
+    f.addEventListener('load', () => { fit(); setTimeout(fit, 300); });
+  });
+
   // ---------- Side menu: keep the current page's link in view ----------
   (() => {
     const nav = $('.sidebar .nav');

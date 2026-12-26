@@ -66,7 +66,9 @@
         '<label class="field"><span>Label</span><input class="input" data-k="label" value="' + esc(it.label) + '" placeholder="' + esc((r || {}).label || '') + '"></label>' +
         (it.type === 'custom' ? '<label class="field"><span>Link</span><input class="input" data-k="url" value="' + esc(it.url || '') + '" placeholder="https://… or /page/"></label>'
           : '<p class="muted small">Links to the ' + esc(kindOf(it).toLowerCase()) + ' “' + esc((r || {}).label || '?') + '”. The link follows it if its address changes.</p>') +
-        '<label class="mb-check"><input type="checkbox" data-k="target"' + (it.target ? ' checked' : '') + '> Open in a new tab</label></div>' : '') +
+        '<label class="mb-check"><input type="checkbox" data-k="target"' + (it.target ? ' checked' : '') + '> Open in a new tab</label>' +
+        '<label class="field"><span>Also current on</span><textarea class="input" rows="2" data-k="match" placeholder="/website-design/&#10;/services/*">' + esc(it.match || '') + '</textarea>' +
+        '<small class="help">Pages that belong to this item, one address per line (* for the rest). It is also marked on its sub-items, pages under its address and its child pages.</small></label></div>' : '') +
       ((it.children || []).length ? '<ul class="mb-list">' + it.children.map((c) => itemHtml(c, level + 1)).join('') + '</ul>' : '') +
       '</li>';
   }

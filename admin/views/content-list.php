@@ -4,15 +4,9 @@ use Slate\Posts;
 $slug = $type['slug'];
 $base = admin_url("content/$slug");
 ?>
-<div class="page-head">
-  <div>
-    <h1><?= e($type['plural']) ?></h1>
-    <?php if (!empty($type['description'])): ?><p class="muted"><?= e($type['description']) ?></p><?php endif; ?>
-  </div>
-  <div class="page-actions">
-    <a class="btn btn-primary" href="<?= e($base . '/new') ?>"><?= icon('plus', 16) ?> Add <?= e(strtolower($type['singular'])) ?></a>
-  </div>
-</div>
+<?= \Slate\AdminUi::header($type['plural'],
+    !empty($type['description']) ? \Slate\AdminUi::lead((string)$type['description']) : 'Published, scheduled and draft ' . strtolower($type['plural']) . ' in one list.',
+    (string)($type['icon'] ?? 'file-text') ?: 'file-text', ['Add ' . strtolower($type['singular']) => [$base . '/new', 'primary', 'plus']]) ?>
 
 <?= $table->render($result['items'], $result['total']) ?>
 

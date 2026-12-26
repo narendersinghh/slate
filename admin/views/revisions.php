@@ -4,9 +4,12 @@ use Slate\Revisions;
 $slug = $post['type'];
 $editUrl = admin_url("content/$slug/{$post['id']}");
 ?>
-<div class="page-head">
-  <div><h1>Revisions</h1><p class="muted"><a href="<?= e($editUrl) ?>"><?= icon('arrow-left', 15) ?> <?= e($post['title'] ?: '(no title)') ?></a> · <?= count($list) ?> saved version<?= count($list) === 1 ? '' : 's' ?></p></div>
-</div>
+<?php
+$itemTitle = $post['title'] ?: '(no title)';
+echo \Slate\AdminUi::editHeader($itemTitle, $editUrl, 'Revisions', '<a class="btn btn-ghost" href="' . e($editUrl) . '">' . icon('edit', 16) . ' Back to the editor</a>',
+    $list ? count($list) . ' saved version' . (count($list) === 1 ? '' : 's') . ' of this ' . e(strtolower($type['singular'] ?? 'item')) . '. Pick one to compare it with the current version.' : 'No saved versions yet.',
+    '', 'Back to “' . $itemTitle . '”');
+?>
 <?php if (!$list): ?>
   <div class="card empty-state"><?= icon('refresh', 36) ?><h2>No revisions yet</h2><p class="muted">Each time you save changes in the editor, the previous version is kept here.</p></div>
 <?php else: ?>

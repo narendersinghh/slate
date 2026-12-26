@@ -56,6 +56,9 @@ final class Menus
                 'object_id' => $type !== 'custom' ? (int)($it['object_id'] ?? 0) : 0,
                 'target' => !empty($it['target']) ? '_blank' : '',
                 'class' => preg_replace('/[^a-z0-9 _-]/i', '', (string)($it['class'] ?? '')),
+                // Other pages this item stands for ("Also current on"): one address per line, * matches the rest, e.g. /website-design/ or /services/*.
+                'match' => implode("\n", array_slice(array_values(array_unique(array_filter(array_map(static fn($l) => (string)preg_replace('#[^a-z0-9/_*.\-~%]#i', '', trim($l)),
+                    preg_split('/[\r\n,]+/', (string)($it['match'] ?? ''))), static fn($l) => $l !== '' && $l[0] === '/'))), 0, 30)),
                 'children' => $depth < 3 ? self::cleanItems($it['children'] ?? [], $depth + 1) : [],
             ];
         }
@@ -101,14 +104,41 @@ final class Menus
         if (!$menu || empty($menu['items'])) {
             return '';
         }
-        $current = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
-        $html = static function (array $items, int $depth) use (&$html, $current, $class): string {
+        $current = (string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+        // Parent pages of the current item: a menu item linking to one of them is its section.
+        $parents = [];
+        for ($p = Frontend::$data['post'] ?? null, $n = 0; is_array($p) && !empty($p['parent_id']) && $n < 8; $n++) {
+            $parents[(int)$p['parent_id']] = true;
+            $p = Posts::find((int)$p['parent_id']);
+        }
+        $items = self::resolve($menu['items']);
+        // Does an item stand for the current page without being it? Its sub-items, its address as a prefix, a parent page, "Also current on".
+        $owns = static function (array $it) use (&$owns, $current, $parents): bool {
+            if ($it['url'] !== '' && $it['url'] !== '/' && $it['url'] !== $current && str_ends_with($it['url'], '/') && str_starts_with($current, $it['url'])) {
+                return true;
+            }
+            if ($it['type'] === 'post' && isset($parents[(int)$it['object_id']])) {
+                return true;
+            }
+            foreach (preg_split('/\n/', (string)($it['match'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $m) {
+                if ($m === $current || (str_contains($m, '*') && preg_match('#^' . str_replace('\*', '.*', preg_quote($m, '#')) . '$#i', $current))) {
+                    return true;
+                }
+            }
+            foreach ($it['children'] as $c) {
+                if ($c['url'] === $current || $owns($c)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        $html = static function (array $items, int $depth) use (&$html, $current, $class, $owns): string {
             $out = '<ul class="' . ($depth ? 'sub-menu' : e($class)) . '">';
             foreach ($items as $it) {
-                $active = $it['url'] === $current ? ' current' : '';
+                $active = $it['url'] === $current ? ' current' : ($owns($it) ? ' current-parent' : '');
                 $has = $it['children'] ? ' has-children' : '';
                 $out .= '<li class="menu-item' . $active . $has . ($it['class'] ? ' ' . e($it['class']) : '') . '">';
-                $out .= '<a href="' . e($it['url']) . '"' . ($it['target'] ? ' target="_blank" rel="noopener"' : '') . ($active ? ' aria-current="page"' : '') . '>' . e($it['label']) . '</a>';
+                $out .= '<a href="' . e($it['url']) . '"' . ($it['target'] ? ' target="_blank" rel="noopener"' : '') . ($active === ' current' ? ' aria-current="page"' : '') . '>' . e($it['label']) . '</a>';
                 if ($it['children']) {
                     $out .= $html($it['children'], $depth + 1);
                 }
@@ -116,6 +146,6 @@ final class Menus
             }
             return $out . '</ul>';
         };
-        return $html(self::resolve($menu['items']), 0);
+        return $html($items, 0);
     }
 }

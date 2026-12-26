@@ -105,6 +105,24 @@
     const opt = form.target.selectedOptions[0];
     $('[data-where]', form).textContent = form.kind.selectedOptions[0].textContent + ': ' + (opt ? opt.textContent : '');
   };
+  // "Applies to" offers only the groups of the chosen kind (data-kinds); headers and footers have no theme wrap.
+  const kindTargets = () => {
+    const kind = form.kind.value;
+    $$('optgroup[data-kinds]', form.target).forEach((g) => {
+      const on = g.dataset.kinds.split(' ').includes(kind);
+      g.disabled = !on; g.hidden = !on;
+    });
+    const cur = form.target.selectedOptions[0];
+    if (!cur || cur.parentNode.disabled) {
+      const same = cur && $$('optgroup:not([disabled]) option', form.target).find((o) => o.value === cur.value);
+      const pick = same || $('optgroup:not([disabled]) option', form.target);
+      if (pick) pick.selected = true;
+    }
+    const wrapRow = $('[data-wrap-row]', form);
+    if (wrapRow) wrapRow.hidden = ['header', 'footer'].includes(kind);
+  };
+  kindTargets();
+  form.kind.addEventListener('change', kindTargets);
   ['kind', 'target', 'wrap'].forEach((n) => form[n].addEventListener('change', () => { where(); markDirty(true); loadItems(); schedule(); }));
   form.name.addEventListener('input', () => markDirty(true));
   form.enabled.addEventListener('change', () => markDirty(true));

@@ -417,8 +417,8 @@
     }
   });
   titleInput.addEventListener('input', () => {
-    const h = $('[data-fb-title]', form);
-    h.textContent = titleInput.value.trim() || h.dataset.new;
+    const h = $('[data-fb-title]'); // in the page header, above the form
+    if (h) h.textContent = titleInput.value.trim() || h.dataset.new;
     titleInput.classList.remove('is-invalid');
     renderPreview();
     changed();

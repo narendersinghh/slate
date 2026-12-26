@@ -1,5 +1,5 @@
 </main>
-<?php if (empty($bare)): ?>
+<?php if (empty($bare) && !site_part('footer')): ?>
 <footer class="site-footer">
   <div class="wrap footer-inner">
     <p>© <?= date('Y') ?> <?= e(site_name()) ?>. <?= e(site_tagline()) ?></p>

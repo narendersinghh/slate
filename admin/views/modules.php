@@ -391,63 +391,106 @@ echo \Slate\AdminUi::header('Modules', 'Add features to your site from a registr
   </div>
   <?php endif; ?>
 
-<?php /* ================================================================ CHECK / DETAILS */ elseif ($tab === 'check'): $m = $module; $slug = $m['slug']; ?>
-  <div class="card">
-    <div class="card-head">
-      <h2><?= icon('puzzle', 18) ?> <?= e($m['name']) ?> <small class="muted">v<?= e($m['version']) ?></small></h2>
-      <div class="row-between">
-      <a class="btn" href="<?= e(admin_url("modules/$slug/download")) ?>"><?= icon('download', 15) ?> Download .zip</a>
-      <form method="post" action="<?= e(admin_url("modules/$slug/toggle")) ?>"><?= csrf_field() ?><input type="hidden" name="back" value="check">
-        <button class="btn <?= $m['active'] ? '' : 'btn-primary' ?>"<?= $scan['errors'] && !$m['active'] ? ' disabled' : '' ?>><?= $m['active'] ? 'Deactivate' : 'Activate' ?></button></form>
-      </div>
-    </div>
-    <div class="card-pad stack-sm">
-      <p><?= e($m['description']) ?></p>
-      <dl class="module-meta">
-        <dt>Folder</dt><dd><code>modules/<?= e($slug) ?>/</code></dd>
-        <dt>Author</dt><dd><?= e($m['author'] ?: '-') ?></dd>
-        <dt>Requires</dt><dd>Slate <?= e($m['requires']) ?><?= $m['requires_php'] ? ', PHP ' . e($m['requires_php']) : '' ?></dd>
-        <?php if ($m['depends']): ?><dt>Needs</dt><dd><?= e(implode(', ', array_map(static fn($d, $c) => $c === '*' ? $d : "$d $c", array_keys($m['depends']), $m['depends']))) ?></dd><?php endif; ?>
-        <?php if ($dependents): ?><dt>Needed by</dt><dd><?= e(implode(', ', $dependents)) ?></dd><?php endif; ?>
-        <?php if ($m['source']): ?><dt>Updates from</dt><dd><code><?= e($m['source']) ?></code></dd><?php endif; ?>
-        <dt>Status</dt><dd><?= $m['active'] ? '<span class="text-success">Active</span>' : 'Inactive' ?></dd>
-      </dl>
-    </div>
-  </div>
-  <div class="card">
-    <div class="card-head"><h2><?= icon('shield', 18) ?> Code check</h2></div>
-    <div class="card-pad"><?php $renderScan($scan); ?></div>
-  </div>
-  <?php if ($backups): ?>
-  <div class="card">
-    <div class="card-head"><h2><?= icon('refresh', 18) ?> Previous versions</h2>
-      <form method="post" action="<?= e(admin_url("modules/$slug/backups/delete")) ?>"><?= csrf_field() ?><input type="hidden" name="all" value="1">
-        <button class="btn btn-sm btn-danger" data-confirm="Delete all <?= count($backups) ?> backups of this module? They cannot be restored afterwards.">Delete all</button></form></div>
-    <p class="card-pad muted small">The <?= \Slate\ModuleInstaller::KEEP_BACKUPS ?> newest versions are kept; older ones are removed at each update.</p>
-    <ul class="list">
-      <?php foreach ($backups as $b): ?>
-        <li><span class="list-main"><span><strong>v<?= e($b['version']) ?></strong><small><?= e(local_date(gmdate('Y-m-d H:i:s', $b['time']))) ?> · <?= e(format_bytes($b['size'] ?? 0)) ?></small></span></span>
-          <form method="post" action="<?= e(admin_url("modules/$slug/restore")) ?>"><?= csrf_field() ?><input type="hidden" name="file" value="<?= e($b['file']) ?>">
-            <button class="btn btn-sm" data-confirm="Put v<?= e($b['version']) ?> back in place of the current files?"<?= $locked !== '' ? ' disabled' : '' ?>>Restore</button></form>
-          <form method="post" action="<?= e(admin_url("modules/$slug/backups/delete")) ?>"><?= csrf_field() ?><input type="hidden" name="file" value="<?= e($b['file']) ?>">
-            <button class="btn btn-sm btn-ghost" data-confirm="Delete the backup of v<?= e($b['version']) ?>? It cannot be restored afterwards."><?= icon('trash', 14) ?> Delete</button></form></li>
-      <?php endforeach; ?>
-    </ul>
-  </div>
-  <?php endif; ?>
-  <?php if (!$m['active']): ?>
-  <form class="card" method="post" action="<?= e(admin_url("modules/$slug/delete")) ?>">
-    <?= csrf_field() ?>
-    <div class="card-head"><h2><?= icon('trash', 18) ?> Delete</h2></div>
-    <div class="card-pad stack-sm">
-      <p class="muted">Removes <code>modules/<?= e($slug) ?>/</code>. A backup zip is kept in <code>content/backups/modules/</code>.</p>
-      <?php if (is_file(SLATE_MODULES . "/$slug/uninstall.php")): ?>
-        <label class="check"><input type="checkbox" name="purge" value="1"> Also delete its data (runs the module's uninstall script, cannot be undone)</label>
+<?php /* ================================================================ CHECK / DETAILS */ elseif ($tab === 'check'): $m = $module; $slug = $m['slug'];
+  // The module's files, for the Files card (hidden files skipped, at most 60 listed).
+  $files = [];
+  $dir = SLATE_MODULES . '/' . $slug;
+  if (is_dir($dir)) {
+      $it = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+          static fn($f) => $f->getFilename()[0] !== '.'));
+      foreach ($it as $f) {
+          if ($f->isFile()) {
+              $files[str_replace('\\', '/', substr($f->getPathname(), strlen($dir) + 1))] = $f->getSize();
+          }
+      }
+      ksort($files);
+  }
+  $nFiles = count($files);
+  $risky = count(array_filter($scan['findings'], static fn($f) => $f['risk'] === 'high'));
+  ?>
+  <div class="editor-layout mod-detail">
+    <div class="editor-main">
+      <section class="card">
+        <div class="card-head"><h2><?= e($m['name']) ?> <small class="muted">v<?= e($m['version']) ?></small></h2>
+          <?= $m['active'] ? '<span class="pill pill-success">Active</span>' : '<span class="pill">Inactive</span>' ?></div>
+        <div class="card-pad"><p class="mod-about"><?= e($m['description'] ?: 'No description.') ?></p></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Code check</h2>
+          <?php if ($scan['errors']): ?><span class="pill pill-danger">Syntax errors</span><?php elseif ($risky): ?><span class="pill pill-danger"><?= $risky ?> to review</span><?php else: ?><span class="pill pill-success">Nothing risky</span><?php endif; ?></div>
+        <div class="card-pad"><?php $renderScan($scan); ?></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Files</h2><span class="muted small"><code>modules/<?= e($slug) ?>/</code></span></div>
+        <?php if (!$files): ?><p class="card-pad muted small">No files found.</p><?php else: ?>
+        <ul class="side-list mod-files">
+          <?php foreach (array_slice($files, 0, 60, true) as $path => $size): ?><li><code><?= e($path) ?></code><span class="muted small"><?= e(format_bytes($size)) ?></span></li><?php endforeach; ?>
+          <?php if ($nFiles > 60): ?><li class="muted small">and <?= $nFiles - 60 ?> more</li><?php endif; ?>
+        </ul>
+        <?php endif; ?>
+      </section>
+      <?php if ($backups): ?>
+      <section class="card">
+        <div class="card-head"><h2>Previous versions</h2>
+          <form method="post" action="<?= e(admin_url("modules/$slug/backups/delete")) ?>"><?= csrf_field() ?><input type="hidden" name="all" value="1">
+            <button class="btn btn-sm btn-danger" data-confirm="Delete all <?= count($backups) ?> backups of this module? They cannot be restored afterwards.">Delete all</button></form></div>
+        <p class="card-pad muted small">The <?= \Slate\ModuleInstaller::KEEP_BACKUPS ?> newest versions are kept; older ones are removed at each update.</p>
+        <ul class="list">
+          <?php foreach ($backups as $b): ?>
+            <li><span class="list-main"><span><strong>v<?= e($b['version']) ?></strong><small><?= e(local_date(gmdate('Y-m-d H:i:s', $b['time']))) ?> · <?= e(format_bytes($b['size'] ?? 0)) ?></small></span></span>
+              <form method="post" action="<?= e(admin_url("modules/$slug/restore")) ?>"><?= csrf_field() ?><input type="hidden" name="file" value="<?= e($b['file']) ?>">
+                <button class="btn btn-sm" data-confirm="Put v<?= e($b['version']) ?> back in place of the current files?"<?= $locked !== '' ? ' disabled' : '' ?>>Restore</button></form>
+              <form method="post" action="<?= e(admin_url("modules/$slug/backups/delete")) ?>"><?= csrf_field() ?><input type="hidden" name="file" value="<?= e($b['file']) ?>">
+                <button class="btn btn-sm btn-ghost" data-confirm="Delete the backup of v<?= e($b['version']) ?>? It cannot be restored afterwards."><?= icon('trash', 14) ?> Delete</button></form></li>
+          <?php endforeach; ?>
+        </ul>
+      </section>
       <?php endif; ?>
-      <div><button class="btn btn-danger" data-confirm="Delete <?= e($m['name']) ?>?"<?= $locked !== '' ? ' disabled' : '' ?>>Delete module</button></div>
     </div>
-  </form>
-  <?php endif; ?>
+
+    <aside class="editor-side">
+      <section class="card">
+        <div class="card-pad stack-sm">
+          <form method="post" action="<?= e(admin_url("modules/$slug/toggle")) ?>"><?= csrf_field() ?><input type="hidden" name="back" value="check">
+            <button class="btn btn-block <?= $m['active'] ? '' : 'btn-primary' ?>"<?= $scan['errors'] && !$m['active'] ? ' disabled' : '' ?>><?= $m['active'] ? 'Deactivate' : 'Activate' ?></button></form>
+          <a class="btn btn-ghost btn-block" href="<?= e(admin_url("modules/$slug/download")) ?>"><?= icon('download', 15) ?> Download .zip</a>
+          <p class="muted small"><?= $m['active'] ? 'Active: its features are on for the whole site.' : ($scan['errors'] ? 'It cannot be activated while its code has syntax errors.' : 'Off: its code does not run until you activate it.') ?></p>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Details</h2></div>
+        <div class="card-pad">
+          <dl class="mod-facts">
+            <dt>Version</dt><dd><?= e($m['version']) ?></dd>
+            <dt>Status</dt><dd><?= $m['active'] ? '<span class="text-success">Active</span>' : 'Inactive' ?></dd>
+            <dt>Author</dt><dd><?= e($m['author'] ?: '-') ?></dd>
+            <dt>Requires</dt><dd>Slate <?= e($m['requires']) ?><?= $m['requires_php'] ? ', PHP ' . e($m['requires_php']) : '' ?></dd>
+            <?php if ($m['depends']): ?><dt>Needs</dt><dd><?= e(implode(', ', array_map(static fn($d, $c) => $c === '*' ? $d : "$d $c", array_keys($m['depends']), $m['depends']))) ?></dd><?php endif; ?>
+            <?php if ($dependents): ?><dt>Needed by</dt><dd><?= e(implode(', ', $dependents)) ?></dd><?php endif; ?>
+            <dt>Folder</dt><dd><code>modules/<?= e($slug) ?>/</code></dd>
+            <dt>Files</dt><dd><?= $nFiles ?></dd>
+            <?php if ($m['source']): ?><dt>Updates from</dt><dd><code><?= e($m['source']) ?></code></dd><?php endif; ?>
+          </dl>
+        </div>
+      </section>
+      <?php if (!$m['active']): ?>
+      <form class="card side-danger" method="post" action="<?= e(admin_url("modules/$slug/delete")) ?>">
+        <?= csrf_field() ?>
+        <div class="card-pad stack-sm">
+          <?php if (is_file(SLATE_MODULES . "/$slug/uninstall.php")): ?>
+            <label class="check small"><input type="checkbox" name="purge" value="1"> Also delete its data (runs the module's uninstall script, cannot be undone)</label>
+          <?php endif; ?>
+          <button class="btn btn-danger-ghost btn-block" data-confirm="Delete <?= e($m['name']) ?>?"<?= $locked !== '' ? ' disabled' : '' ?>><?= icon('trash', 16) ?> Delete module</button>
+          <p class="muted small">Removes <code>modules/<?= e($slug) ?>/</code>. A backup zip is kept in <code>content/backups/modules/</code>.</p>
+        </div>
+      </form>
+      <?php else: ?>
+      <section class="card side-danger">
+        <div class="card-pad"><p class="muted small">Deactivate the module to delete it.</p></div>
+      </section>
+      <?php endif; ?>
+    </aside>
+  </div>
 
 <?php /* ================================================================ AI DRAFT */ elseif ($tab === 'draft'): ?>
   <div class="card">

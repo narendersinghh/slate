@@ -1,4 +1,5 @@
 <?php
+use Slate\AdminUi;
 use Slate\ContentModel;
 use Slate\DB;
 use Slate\Icons;
@@ -42,25 +43,23 @@ $cfg = [
 ];
 ?>
 <link rel="stylesheet" href="<?= e(asset_url('admin/assets/model.css')) ?>">
+<?php
+$meta = !$def ? 'A kind of content with its own place in the menu, its own editor and its own addresses.'
+    : ($builtin ? 'Built-in · ' : '') . number_format($items) . ' ' . ($items === 1 ? 'item' : 'items') . ' · key <code>' . e($slug) . '</code>';
+echo str_replace('<h1 class="h-compact">', '<h1 class="h-compact" data-cm-title data-new="New post type">',
+    AdminUi::editHeader('Post types', admin_url('model/types'), $def ? $d['plural'] : 'New post type', '', $meta));
+?>
+<?php if ($def && !$builtin): ?><form id="cm-delete" method="post" action="<?= e(admin_url('model/types/' . $slug . '/delete')) ?>" hidden><?= csrf_field() ?></form><?php endif; ?>
+
 <form method="post" action="<?= e(admin_url('model/types/save')) ?>" class="cm-edit" data-cm-edit="type">
   <?= csrf_field() ?>
   <input type="hidden" name="original" value="<?= e($def['slug'] ?? '') ?>">
   <script type="application/json" data-cm-config><?= json_encode($cfg, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) ?></script>
 
-  <div class="cm-edit-head">
-    <a class="icon-btn" href="<?= e(admin_url('model/types')) ?>" aria-label="Back to post types"><?= icon('chevron-left') ?></a>
-    <span class="cm-icon" data-cm-icon-preview><?= icon($d['icon'], 20) ?></span>
-    <div class="cm-edit-title">
-      <small class="muted">Post types</small>
-      <h1 data-cm-title data-new="New post type"><?= e($def ? $d['plural'] : 'New post type') ?></h1>
-    </div>
-    <?php if ($builtin): ?><span class="pill">Built-in</span><?php endif; ?>
-  </div>
-
-  <div class="cm-edit-layout">
-    <div class="cm-edit-main">
+  <div class="editor-layout">
+    <div class="editor-main">
       <section class="card cm-section">
-        <div class="card-head"><h2><?= icon('edit', 17) ?> Basics</h2></div>
+        <div class="card-head"><h2>Names and address</h2></div>
         <div class="card-pad cm-fields-grid">
           <label class="field"><span>Name of one item</span>
             <input class="input" name="singular" value="<?= e($d['singular']) ?>" placeholder="Project" required maxlength="60" data-cm-singular autocomplete="off">
@@ -70,25 +69,6 @@ $cfg = [
             <small class="help">Shown in the dashboard menu. Filled in for you.</small></label>
           <label class="field span-2"><span>Description <small class="muted">optional</small></span>
             <input class="input" name="description" value="<?= e($d['description'] ?? '') ?>" placeholder="What is this content for?" maxlength="200"></label>
-
-          <div class="field span-2">
-            <span>Icon</span>
-            <div class="cm-iconpick" data-cm-iconpick>
-              <button type="button" class="cm-iconpick-current" data-cm-icon-toggle aria-expanded="false">
-                <span class="cm-icon cm-icon-sm" data-cm-icon-current><?= icon($d['icon'], 18) ?></span>
-                <span><strong data-cm-icon-name><?= e($d['icon']) ?></strong><small class="muted">Change icon</small></span>
-                <?= icon('chevron-down', 16) ?>
-              </button>
-              <div class="cm-iconpick-panel" data-cm-icon-panel hidden>
-                <label class="cm-search"><?= icon('search', 15) ?><input class="input input-sm" type="search" placeholder="Search icons" data-cm-icon-search aria-label="Search icons"></label>
-                <div class="cm-icon-grid" role="radiogroup" aria-label="Icon">
-                  <?php foreach ($icons as $ic): ?>
-                    <label title="<?= e($ic) ?>" data-name="<?= e($ic) ?>"><input type="radio" name="icon" value="<?= e($ic) ?>"<?= $d['icon'] === $ic ? ' checked' : '' ?> aria-label="<?= e($ic) ?>"><span><?= icon($ic, 18) ?></span></label>
-                  <?php endforeach; ?>
-                </div>
-              </div>
-            </div>
-          </div>
 
           <div class="field span-2">
             <span>Web address</span>
@@ -111,7 +91,7 @@ $cfg = [
       </section>
 
       <section class="card cm-section">
-        <div class="card-head"><h2><?= icon('layers', 17) ?> Features</h2><span class="muted small">What the editor shows for each item</span></div>
+        <div class="card-head"><h2>Features</h2><span class="muted small">What the editor shows for each item</span></div>
         <div class="card-pad cm-feature-grid">
           <?php foreach (ContentModel::SUPPORTS as $k => $l): [$fi, $fh] = $featureInfo[$k] ?? ['check', '']; ?>
             <label class="cm-feature"><input type="checkbox" name="supports[]" value="<?= e($k) ?>"<?= in_array($k, (array)$d['supports'], true) ? ' checked' : '' ?>>
@@ -129,62 +109,103 @@ $cfg = [
       </section>
 
       <section class="card cm-section">
-        <div class="card-head"><h2><?= icon('globe', 17) ?> Where it appears</h2></div>
-        <div class="cm-switches">
-          <label class="cm-switch"><span><strong>On the website</strong><small>Each item gets its own page and can show up in site search, the sitemap and the REST API.</small></span>
-            <input type="checkbox" class="switch" name="public" value="1"<?= !empty($d['public']) ? ' checked' : '' ?> data-cm-public></label>
-          <label class="cm-switch" data-cm-needs-public><span><strong>List page</strong><small>A page that lists all items<span data-cm-archive-hint><?= $urlMode === 'base' && $d['rewrite'] !== '' ? ' at /' . e($d['rewrite']) . '/' : '' ?></span>.</small></span>
-            <input type="checkbox" class="switch" name="has_archive" value="1"<?= !empty($d['has_archive']) ? ' checked' : '' ?> data-cm-archive></label>
-          <label class="cm-switch"><span><strong>In the dashboard menu</strong><small>Editors find it in the sidebar on the left.</small></span>
-            <input type="hidden" name="show_in_menu" value="0"><input type="checkbox" class="switch" name="show_in_menu" value="1"<?= !empty($d['show_in_menu']) ? ' checked' : '' ?> data-cm-menu></label>
+        <div class="card-head"><h2>Preview</h2><span class="muted small">Updates as you type</span></div>
+        <div class="card-pad cm-preview-grid">
+          <div class="stack-sm">
+            <span class="small-label">Addresses</span>
+            <ul class="cm-urls" data-cm-urls data-mode="<?= e($urlMode) ?>"></ul>
+          </div>
+          <div class="stack-sm">
+            <span class="small-label">Editor</span>
+            <div class="cm-editor-mock" data-cm-editor-mock></div>
+          </div>
         </div>
       </section>
 
       <details class="card cm-section cm-advanced" data-cm-advanced>
-        <summary class="card-head"><h2><?= icon('settings', 17) ?> Advanced</h2><span class="cm-summary-hint muted small">Key and menu order</span><?= icon('chevron-down', 16) ?></summary>
+        <summary class="card-head"><h2>Advanced</h2><span class="cm-summary-hint muted small">Key used by themes and the API</span><?= icon('chevron-down', 16) ?></summary>
         <div class="card-pad cm-fields-grid">
           <label class="field"><span>Key</span>
             <input class="input" name="slug" value="<?= e($slug) ?>" placeholder="project" pattern="[a-z][a-z0-9_\-]{1,38}" <?= $builtin ? 'disabled' : 'required' ?> data-cm-key autocomplete="off" spellcheck="false">
-            <small class="help" data-cm-key-help><?= $builtin ? 'Built-in types keep their key.' : 'Used by themes and the API. Lowercase letters, numbers, dashes and underscores. Filled in for you.' ?><?= $def && !$builtin ? ' Changing it moves all existing items to the new key.' : '' ?></small>
             <small class="cm-error" data-cm-key-error hidden></small></label>
+          <p class="help cm-key-help" data-cm-key-help><?= $builtin ? 'Built-in types keep their key.' : 'Used by themes and the API. Lowercase letters, numbers, dashes and underscores. Filled in for you.' ?><?= $def && !$builtin ? ' Changing it moves all existing items to the new key.' : '' ?></p>
+        </div>
+      </details>
+    </div>
+
+    <aside class="editor-side">
+      <section class="card">
+        <div class="card-pad stack-sm cm-save-bar">
+          <button class="btn btn-primary btn-block" type="submit"><?= icon('check', 16) ?> <?= $def ? 'Save changes' : 'Create post type' ?></button>
+          <?php if ($def && $items): ?><p class="muted small">Existing items keep their content.</p><?php endif; ?>
+        </div>
+      </section>
+
+      <section class="card cm-section">
+        <div class="card-head"><h2>On the website</h2></div>
+        <div class="cm-switches">
+          <label class="cm-switch"><span><strong>Own page per item</strong><small>Each item gets a page, and shows up in site search, the sitemap and the REST API.</small></span>
+            <input type="checkbox" class="switch" name="public" value="1"<?= !empty($d['public']) ? ' checked' : '' ?> data-cm-public></label>
+          <label class="cm-switch" data-cm-needs-public><span><strong>List page</strong><small>A page that lists all items<span data-cm-archive-hint><?= $urlMode === 'base' && $d['rewrite'] !== '' ? ' at /' . e($d['rewrite']) . '/' : '' ?></span>.</small></span>
+            <input type="checkbox" class="switch" name="has_archive" value="1"<?= !empty($d['has_archive']) ? ' checked' : '' ?> data-cm-archive></label>
+        </div>
+      </section>
+
+      <section class="card cm-section">
+        <div class="card-head"><h2>Dashboard menu</h2></div>
+        <div class="cm-switches">
+          <label class="cm-switch"><span><strong>Show in the menu</strong><small>Editors find it in the sidebar on the left.</small></span>
+            <input type="hidden" name="show_in_menu" value="0"><input type="checkbox" class="switch" name="show_in_menu" value="1"<?= !empty($d['show_in_menu']) ? ' checked' : '' ?> data-cm-menu></label>
+        </div>
+        <div class="card-pad stack cm-menu-pad">
+          <div class="cm-menu-mock" data-cm-menu-mock>
+            <span class="cm-menu-item"><span data-cm-icon-mini><?= icon($d['icon'], 16) ?></span><span data-cm-plural-mock><?= e($d['plural'] ?: 'Projects') ?></span></span>
+          </div>
+          <div class="field">
+            <span>Icon</span>
+            <div class="cm-iconpick" data-cm-iconpick>
+              <button type="button" class="cm-iconpick-current" data-cm-icon-toggle aria-expanded="false">
+                <span class="cm-icon cm-icon-sm" data-cm-icon-current><?= icon($d['icon'], 18) ?></span>
+                <span><strong data-cm-icon-name><?= e($d['icon']) ?></strong><small class="muted">Change icon</small></span>
+                <?= icon('chevron-down', 16) ?>
+              </button>
+              <div class="cm-iconpick-panel" data-cm-icon-panel hidden>
+                <label class="cm-search"><?= icon('search', 15) ?><input class="input input-sm" type="search" placeholder="Search icons" data-cm-icon-search aria-label="Search icons"></label>
+                <div class="cm-icon-grid" role="radiogroup" aria-label="Icon">
+                  <?php foreach ($icons as $ic): ?>
+                    <label title="<?= e($ic) ?>" data-name="<?= e($ic) ?>"><input type="radio" name="icon" value="<?= e($ic) ?>"<?= $d['icon'] === $ic ? ' checked' : '' ?> aria-label="<?= e($ic) ?>"><span><?= icon($ic, 18) ?></span></label>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+            </div>
+          </div>
           <label class="field"><span>Position in the menu</span>
             <input class="input" type="number" name="menu_position" value="<?= (int)$d['menu_position'] ?>" min="0" max="999">
             <small class="help">Lower numbers sit higher. Posts are 10, pages 20.</small></label>
         </div>
-      </details>
+      </section>
 
-      <?php if ($def && !$builtin): ?>
-      <section class="card cm-danger">
-        <div class="cm-danger-text">
-          <h2>Delete this post type</h2>
-          <p class="muted"><?= $items ? 'It has ' . number_format($items) . ' ' . ($items === 1 ? 'item' : 'items') . '. They stay in the database and come back if you create the type again, unless you also delete them.' : 'It has no items yet.' ?></p>
-          <?php if ($items): ?><label class="choice"><input type="checkbox" name="delete_content" value="1"> Also delete its <?= number_format($items) ?> <?= $items === 1 ? 'item' : 'items' ?> for good</label><?php endif; ?>
-        </div>
-        <button class="btn btn-danger" type="submit" formaction="<?= e(admin_url('model/types/' . $slug . '/delete')) ?>" formnovalidate data-confirm="Delete the post type “<?= e($d['plural']) ?>”?"><?= icon('trash', 15) ?> Delete post type</button>
+      <?php if ($def): ?>
+      <section class="card">
+        <div class="card-head"><h2>Items</h2><span class="pill"><?= number_format($items) ?></span></div>
+        <ul class="side-list">
+          <li><a href="<?= e(admin_url('content/' . $slug)) ?>"><?= icon('list', 14) ?> All <?= e(strtolower($d['plural'])) ?></a><span class="muted small"><?= number_format($items) ?></span></li>
+          <li><a href="<?= e(admin_url('content/' . $slug . '/new')) ?>"><?= icon('plus', 14) ?> Add <?= e(strtolower($d['singular'])) ?></a></li>
+          <li><a href="<?= e(admin_url('model/fields')) ?>"><?= icon('rows', 14) ?> Custom fields</a></li>
+        </ul>
       </section>
       <?php endif; ?>
-    </div>
 
-    <aside class="cm-edit-side">
-      <section class="card cm-preview">
-        <div class="card-head"><h2><?= icon('eye', 17) ?> Preview</h2></div>
+      <?php if ($def && !$builtin): ?>
+      <section class="card side-danger cm-danger">
         <div class="card-pad stack-sm">
-          <span class="small-label">Dashboard menu</span>
-          <div class="cm-menu-mock" data-cm-menu-mock>
-            <span class="cm-menu-item"><span data-cm-icon-mini><?= icon($d['icon'], 16) ?></span><span data-cm-plural-mock><?= e($d['plural'] ?: 'Projects') ?></span></span>
-          </div>
-          <span class="small-label">Addresses</span>
-          <ul class="cm-urls" data-cm-urls data-mode="<?= e($urlMode) ?>"></ul>
-          <span class="small-label">Editor</span>
-          <div class="cm-editor-mock" data-cm-editor-mock></div>
+          <?php if ($items): ?><label class="choice small"><input type="checkbox" name="delete_content" value="1" form="cm-delete"> Also delete its <?= number_format($items) ?> <?= $items === 1 ? 'item' : 'items' ?> for good</label><?php endif; ?>
+          <button class="btn btn-danger-ghost btn-block" type="submit" form="cm-delete" data-confirm="Delete the post type “<?= e($d['plural']) ?>”?"><?= icon('trash', 16) ?> Delete post type</button>
+          <p class="muted small"><?= $items ? 'Its items stay in the database and come back if you create the type again, unless you tick the box above.' : 'It has no items yet.' ?></p>
         </div>
       </section>
+      <?php endif; ?>
     </aside>
-  </div>
-
-  <div class="save-bar cm-save-bar">
-    <a class="btn btn-ghost" href="<?= e(admin_url('model/types')) ?>">Cancel</a>
-    <button class="btn btn-primary" type="submit"><?= icon('check', 15) ?> <?= $def ? 'Save changes' : 'Create post type' ?></button>
   </div>
 </form>
 <?php $scripts = ['model.js']; ?>

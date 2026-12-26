@@ -1,16 +1,13 @@
-<?php use Slate\Options; ?>
-<div class="page-head">
-  <div>
-    <h1>Media library</h1>
-    <p class="muted">
-      <?php if (Options::get('media_optimize', true)): ?>
-        <?= icon('zap', 14) ?> Auto-optimization on: <?= Options::get('media_webp', true) ? 'WebP' : 'original format' ?>, <?= (int)Options::get('media_quality', 87) ?>% quality, max <?= (int)Options::get('media_max_edge', 1600) ?>px<?= Options::get('media_keep_transparency', true) ? ', transparency kept' : '' ?>.
-      <?php else: ?>Images are stored as uploaded.<?php endif; ?>
-      <?php if (\Slate\Auth::can('manage_settings')): ?><a href="<?= e(admin_url('settings/content/optimization')) ?>">Change</a><?php endif; ?>
-    </p>
-  </div>
-  <div class="page-actions"><label class="btn btn-primary"><?= icon('upload', 16) ?> Upload files<input type="file" multiple hidden data-upload-input></label></div>
-</div>
+<?php
+use Slate\Options;
+
+$mediaNote = Options::get('media_optimize', true)
+    ? 'Uploads are optimized: ' . (Options::get('media_webp', true) ? 'WebP' : 'original format') . ', ' . (int)Options::get('media_quality', 87) . '% quality, max ' . (int)Options::get('media_max_edge', 1600) . 'px' . (Options::get('media_keep_transparency', true) ? ', transparency kept' : '') . '.'
+    : 'Images are stored as uploaded.';
+$mediaActions = \Slate\Auth::can('manage_settings') ? ['Optimization' => [admin_url('settings/content/optimization'), 'ghost', 'settings']] : [];
+$mediaActions[] = '<label class="btn btn-primary">' . icon('upload', 16) . ' Upload files<input type="file" multiple hidden data-upload-input></label>';
+echo \Slate\AdminUi::header('Media library', 'Images and files for your pages. ' . $mediaNote, 'image', $mediaActions);
+?>
 <?php $mediaTab = ($_GET['tab'] ?? '') === 'unused' && \Slate\Auth::can('manage_media') ? 'unused' : 'all'; ?>
 <nav class="tabs-line" aria-label="Media library views">
   <a href="<?= e(admin_url('media')) ?>"<?= $mediaTab === 'all' ? ' class="active" aria-current="page"' : '' ?>><?= icon('image', 15) ?> All images</a>

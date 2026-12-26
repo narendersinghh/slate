@@ -13,12 +13,11 @@ if (!empty($meta['author_page']) && !in_array((int)$meta['author_page'], array_m
 }
 $isSelf = (int)$u['id'] === Auth::id();
 ?>
+<?php if ($profile): ?>
 <div class="page-head">
   <div><h1><?= e($title) ?></h1><?php if ($user): ?><p class="muted">@<?= e($u['username']) ?> · member since <?= e(local_date($u['created_at'])) ?></p><?php endif; ?></div>
-  <?php if (!$profile): ?><div class="page-actions"><a class="btn" href="<?= e(admin_url('users')) ?>"><?= icon('arrow-left', 15) ?> All users</a></div><?php endif; ?>
 </div>
 
-<?php if ($profile): ?>
 <div class="profile-layout">
   <div class="profile-col">
   <form class="card" method="post" action="<?= e($profile ? admin_url('profile') : admin_url('users/save')) ?>" autocomplete="off">
@@ -150,48 +149,102 @@ $isSelf = (int)$u['id'] === Auth::id();
   </aside>
 </div>
 <?php else: ?>
-<div class="user-edit-single">
-  <form class="card" method="post" action="<?= e($profile ? admin_url('profile') : admin_url('users/save')) ?>" autocomplete="off">
-    <?= csrf_field() ?>
-    <input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
-    <div class="card-head"><h2>Account</h2></div>
-    <div class="card-pad grid-form">
-      <div class="field"><label>Username</label><input class="input" name="username" value="<?= e($u['username']) ?>" <?= $user ? 'disabled' : 'required' ?> autocomplete="off"></div>
-      <div class="field"><label>Email</label><input class="input" type="email" name="email" value="<?= e($u['email']) ?>" required></div>
-      <div class="field"><label>Display name</label><input class="input" name="display_name" value="<?= e($u['display_name']) ?>"></div>
-      <div class="field"><label>Website</label><input class="input" type="url" name="website" value="<?= e($meta['website'] ?? '') ?>"></div>
-      <?php if (!$profile): ?>
-      <div class="field"><label>Role</label>
-        <select class="input" name="role"<?= $isSelf ? ' disabled' : '' ?>>
-          <?php foreach (Roles::all() as $k => $r): ?><option value="<?= e($k) ?>"<?= $u['role'] === $k ? ' selected' : '' ?>><?= e($r['label']) ?></option><?php endforeach; ?>
-        </select></div>
-      <div class="field"><label>Status</label>
-        <select class="input" name="status"<?= $isSelf ? ' disabled' : '' ?>>
-          <option value="active"<?= $u['status'] === 'active' ? ' selected' : '' ?>>Active</option>
-          <option value="suspended"<?= $u['status'] === 'suspended' ? ' selected' : '' ?>>Suspended</option>
-        </select></div>
+<?php
+$roles = Roles::all();
+$display = trim((string)$u['display_name']) ?: (string)$u['username'];
+// What this person wrote, per content type: one query.
+$written = $user ? \Slate\DB::all("SELECT type, COUNT(*) n FROM {{posts}} WHERE author_id = :id AND status <> 'trash' GROUP BY type ORDER BY n DESC", ['id' => (int)$u['id']]) : [];
+$pill = $user && $u['status'] !== 'active' ? \Slate\AdminUi::pill('Suspended', 'danger') : '';
+$headMeta = $user ? '@' . e($u['username']) . ' · ' . e($roles[$u['role']]['label'] ?? ucfirst((string)$u['role'])) . ' · member since ' . e(local_date($u['created_at']))
+    : 'Someone who can sign in: choose what they can do with the role.';
+echo \Slate\AdminUi::editHeader('Users', admin_url('users'), $user ? $display : 'Add user', '', $headMeta, $pill);
+?>
+<?php if ($user && !$isSelf): ?><form id="user-delete" method="post" action="<?= e(admin_url('users/' . $u['id'] . '/delete')) ?>" hidden><?= csrf_field() ?></form><?php endif; ?>
+
+<form method="post" action="<?= e(admin_url('users/save')) ?>" autocomplete="off">
+  <?= csrf_field() ?>
+  <input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
+  <div class="editor-layout">
+    <div class="editor-main">
+      <section class="card">
+        <div class="card-head"><h2>Account details</h2></div>
+        <div class="card-pad grid-form">
+          <div class="field"><label for="user-username">Username</label><input class="input" id="user-username" name="username" value="<?= e($u['username']) ?>" <?= $user ? 'disabled' : 'required' ?> autocomplete="off">
+            <?php if ($user): ?><small class="help">Used to sign in; cannot change.</small><?php else: ?><small class="help">3–60 letters, numbers, dot, dash or underscore.</small><?php endif; ?></div>
+          <div class="field"><label for="user-email">Email</label><input class="input" id="user-email" type="email" name="email" value="<?= e($u['email']) ?>" required></div>
+          <div class="field"><label for="user-display">Display name</label><input class="input" id="user-display" name="display_name" value="<?= e($u['display_name']) ?>">
+            <small class="help">Shown as the author of their content.</small></div>
+          <div class="field"><label for="user-website">Website</label><input class="input" id="user-website" type="url" name="website" value="<?= e($meta['website'] ?? '') ?>"></div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Author profile</h2><span class="muted small">Author boxes and author schema</span></div>
+        <div class="card-pad grid-form">
+          <div class="field span-2"><label for="user-bio">Bio</label><textarea class="input" id="user-bio" name="bio" rows="3"><?= e($meta['bio'] ?? '') ?></textarea>
+            <small class="help">A short description for author boxes ({{author.bio}}) and author schema.</small></div>
+          <?php include __DIR__ . '/partials/author-fields.php'; ?>
+        </div>
+      </section>
+    </div>
+
+    <aside class="editor-side">
+      <section class="card">
+        <div class="card-pad stack-sm">
+          <button class="btn btn-primary btn-block" type="submit"><?= icon('check', 16) ?> <?= $user ? 'Save changes' : 'Create user' ?></button>
+          <?php if (!$user): ?><p class="muted small">They sign in with the username or email and the password below.</p><?php endif; ?>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Role and status</h2></div>
+        <div class="card-pad stack">
+          <div class="field"><label for="user-role">Role</label>
+            <select class="input" id="user-role" name="role"<?= $isSelf ? ' disabled' : '' ?>>
+              <?php foreach ($roles as $k => $r): ?><option value="<?= e($k) ?>"<?= $u['role'] === $k ? ' selected' : '' ?>><?= e($r['label']) ?></option><?php endforeach; ?>
+            </select>
+            <small class="help"><a href="<?= e(admin_url('users')) ?>#roles">What each role can do</a></small></div>
+          <div class="field"><label for="user-status">Status</label>
+            <select class="input" id="user-status" name="status"<?= $isSelf ? ' disabled' : '' ?>>
+              <option value="active"<?= $u['status'] === 'active' ? ' selected' : '' ?>>Active</option>
+              <option value="suspended"<?= $u['status'] === 'suspended' ? ' selected' : '' ?>>Suspended</option>
+            </select>
+            <small class="help"><?= $isSelf ? 'You cannot change your own role or status.' : 'A suspended user cannot sign in; their content stays.' ?></small></div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2><?= $user ? 'Change password' : 'Password' ?></h2></div>
+        <div class="card-pad">
+          <div class="field">
+            <label for="user-password"><?= $user ? 'New password' : 'Password' ?></label>
+            <span class="input-group"><input class="input" id="user-password" type="password" name="password" autocomplete="new-password" <?= $user ? '' : 'required' ?> data-password>
+            <button class="btn btn-ghost" type="button" data-generate-password>Generate</button></span>
+            <div class="strength" data-strength><i></i></div>
+            <small class="help">At least <?= (int)\Slate\Options::get('security_min_password', 10) ?> characters.<?= $user ? ' Leave empty to keep the current password.' : '' ?></small>
+          </div>
+        </div>
+      </section>
+      <?php if ($user): ?>
+      <section class="card">
+        <div class="card-head"><h2>Summary</h2></div>
+        <ul class="side-list">
+          <li><span class="muted">Member since</span><span><?= e(local_date($u['created_at'])) ?></span></li>
+          <li><span class="muted">Last sign-in</span><span><?= !empty($u['last_login']) ? e(time_ago($u['last_login'])) : 'Never' ?></span></li>
+          <li><span class="muted">Two-factor</span><span><?= !empty($u['totp_secret']) ? 'On' : 'Off' ?></span></li>
+          <?php foreach ($written as $w): $wt = \Slate\ContentModel::type((string)$w['type']); $n = (int)$w['n']; ?>
+          <li><span class="muted"><?= e($wt['plural'] ?? (string)$w['type']) ?></span><a href="<?= e(admin_url('content/' . $w['type']) . '?f%5Bauthor%5D=' . (int)$u['id']) ?>" title="<?= e('Show their ' . strtolower($wt['plural'] ?? (string)$w['type'])) ?>"><?= number_format($n) ?></a></li>
+          <?php endforeach; ?>
+          <?php if (!$written): ?><li><span class="muted">Content</span><span>None yet</span></li><?php endif; ?>
+        </ul>
+      </section>
+      <?php if (!$isSelf): ?>
+      <section class="card side-danger">
+        <div class="card-pad stack-sm">
+          <button class="btn btn-danger-ghost btn-block" type="submit" form="user-delete" data-confirm="Delete this user? Their content will be reassigned to you."><?= icon('trash', 16) ?> Delete user</button>
+          <p class="muted small"><?= $written ? 'Their content is kept and reassigned to you.' : 'They have no content.' ?> To only stop them signing in, suspend them instead.</p>
+        </div>
+      </section>
       <?php endif; ?>
-      <div class="field span-2"><label>Bio</label><textarea class="input" name="bio" rows="3"><?= e($meta['bio'] ?? '') ?></textarea>
-        <small class="help">A short description for author boxes ({{author.bio}}) and author schema.</small></div>
-      <?php include __DIR__ . '/partials/author-fields.php'; ?>
-    </div>
-    <div class="card-head"><h2><?= $user ? 'Change password' : 'Password' ?></h2></div>
-    <div class="card-pad grid-form">
-      <?php if ($profile): ?><div class="field"><label>Current password</label><input class="input" type="password" name="current_password" autocomplete="current-password"></div><?php endif; ?>
-      <div class="field">
-        <label><?= $user ? 'New password' : 'Password' ?></label>
-        <span class="input-group"><input class="input" type="password" name="password" autocomplete="new-password" <?= $user ? '' : 'required' ?> data-password>
-        <button class="btn btn-ghost" type="button" data-generate-password>Generate</button></span>
-        <div class="strength" data-strength><i></i></div>
-        <small class="help">At least <?= (int)\Slate\Options::get('security_min_password', 10) ?> characters.<?= $user ? ' Leave empty to keep the current password.' : '' ?></small>
-      </div>
-    </div>
-    <div class="card-foot">
-      <button class="btn btn-primary" type="submit"><?= $user ? 'Save changes' : 'Create user' ?></button>
-      <?php if ($user && !$profile && !$isSelf): ?>
-        <button class="btn btn-ghost btn-danger" type="submit" formaction="<?= e(admin_url('users/' . $u['id'] . '/delete')) ?>" data-confirm="Delete this user? Their content will be reassigned to you.">Delete user</button>
       <?php endif; ?>
-    </div>
-  </form>
-</div>
+    </aside>
+  </div>
+</form>
 <?php endif; ?>

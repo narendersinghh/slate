@@ -244,7 +244,7 @@ test('dashboard: list, create, see slots and usage, delete with confirmation', a
   await page.fill('#cmp-name', name);
   await page.fill('#cmp-html', '<div class="ui-band"><h2 data-slot="heading">Hello</h2><img data-slot="photo" src="/x.jpg" alt=""></div>');
   await page.fill('#cmp-css', '& { padding: 8px }');
-  await page.click('[data-component-form] button[type=submit]');
+  await page.click('[data-component-save]');
   await expect(page).toHaveURL(new RegExp(`/admin/components/${name}$`));
   await expect(page.locator('[data-component-slots] tbody tr')).toHaveCount(2);
   await expect(page.locator('[data-component-preview]')).toBeVisible();
@@ -252,7 +252,7 @@ test('dashboard: list, create, see slots and usage, delete with confirmation', a
 
   // A mistake is explained and the typed design is kept.
   await page.fill('#cmp-html', '<div><p data-slot="x">1</p><p data-slot="x">2</p></div>');
-  await page.click('[data-component-form] button[type=submit]');
+  await page.click('[data-component-save]');
   await expect(page.locator('.alert, .toast, [role=alert]').first()).toContainText(/used twice/);
   await expect(page.locator('#cmp-html')).toHaveValue(/data-slot="x"/);
 

@@ -10,8 +10,9 @@ use Slate\Modules;
 use Slate\ModuleUpdater;
 
 $tabs = ['installed' => ['Installed', 'modules', 'puzzle'], 'available' => ['Available', 'modules/available', 'download'],
-    'add' => ['Add new', 'modules/add', 'plus'], 'sources' => ['Sources', 'modules/sources', 'link']];
-$activeTab = in_array($tab, ['check', 'draft', 'log'], true) ? '' : $tab;
+    'add' => ['Add new', 'modules/add', 'plus'], 'sources' => ['Sources', 'modules/sources', 'link'], 'log' => ['Update log', 'modules/log', 'clock']];
+// Detail screens highlight the tab they belong to: a module's details under Installed, an AI draft under Add new.
+$activeTab = ['check' => 'installed', 'draft' => 'add'][$tab] ?? $tab;
 $updates ??= [];
 $available ??= [];
 $riskPill = ['high' => 'pill-danger', 'medium' => 'pill-warn', 'info' => 'pill-soft'];

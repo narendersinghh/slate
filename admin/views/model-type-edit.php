@@ -101,10 +101,10 @@ $cfg = [
               <small class="help">Every item lives under this address. You can use a taxonomy in it, like <code>work/%service%</code>.</small>
             <?php elseif ($urlMode === 'root'): ?>
               <input type="hidden" name="rewrite" value="">
-              <p class="help cm-note"><?= icon('info', 14) ?> Pages live at the top of your site, like <code>/about/</code>. Child pages add their parent: <code>/about/team/</code>.</p>
+              <p class="help cm-note"><?= icon('info', 14) ?> <span>Pages live at the top of your site, like <code>/about/</code>. Child pages add their parent: <code>/about/team/</code>.</span></p>
             <?php else: ?>
               <input type="hidden" name="rewrite" value="<?= e($d['rewrite']) ?>">
-              <p class="help cm-note"><?= icon('info', 14) ?> Post addresses follow the pattern in <a href="<?= e(admin_url('settings/general/permalinks')) ?>">Settings, Permalinks</a>.</p>
+              <p class="help cm-note"><?= icon('info', 14) ?> <span>Post addresses follow the pattern in <a href="<?= e(admin_url('settings/general/permalinks')) ?>">Settings, Permalinks</a>.</span></p>
             <?php endif; ?>
           </div>
         </div>

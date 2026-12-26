@@ -60,6 +60,13 @@ final class PageEditor
 
     // ------------------------------------------------------------------ assets / config
 
+    /** The editor's colour mode: dark when the user picked the dashboard's dark theme, light otherwise. */
+    public static function uiMode(): string
+    {
+        $theme = $_COOKIE['slate_ui'] ?? (($_COOKIE['slate_theme'] ?? '') === 'dark' ? 'dark' : 'mixed');
+        return $theme === 'dark' ? 'dark' : 'light';
+    }
+
     /** Inline config + stylesheet + script for the editor (printed in <head> by HtmlPages::render). */
     public static function assets(array $post): string
     {
@@ -70,7 +77,7 @@ final class PageEditor
             'save' => admin_url('page-editor/' . (int)$post['id'] . '/save'),
             'ai' => self::aiAvailable() ? admin_url('page-editor/' . (int)$post['id'] . '/ai') : null,
             'goraiya' => ['connect' => admin_url() . '#goraiya', 'canUse' => Auth::can('use_ai')],
-            'csrf' => Csrf::token(),
+            'csrf' => Csrf::token(), 'uiMode' => self::uiMode(),
             'media' => Auth::can('upload_media') ? admin_url('api/media') : null,
             'terms' => admin_url('page-editor/terms'),
             'dashboard' => admin_url('content/' . $post['type'] . '/' . (int)$post['id']),
@@ -1216,7 +1223,7 @@ final class PageEditor
             'save' => $c ? admin_url($isPost ? 'page-editor/' . $id . '/save' : 'page-editor/term/' . $id . '/save') : null,
             'ai' => self::aiAvailable() ? admin_url('page-editor/ai') : null,
             'goraiya' => ['connect' => admin_url() . '#goraiya', 'canUse' => Auth::can('use_ai')],
-            'csrf' => Csrf::token(),
+            'csrf' => Csrf::token(), 'uiMode' => self::uiMode(),
             'media' => Auth::can('upload_media') ? admin_url('api/media') : null,
             'terms' => admin_url('page-editor/terms'),
             'dashboard' => !$c ? null : ($isPost ? admin_url('content/' . $c['post']['type'] . '/' . $id) : admin_url('terms/' . $c['term']['taxonomy'] . '/' . $id)),

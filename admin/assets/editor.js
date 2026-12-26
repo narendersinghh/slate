@@ -428,7 +428,14 @@
     const sep = panel.dataset.seoSep || '-';
     let seoVarMap = {};
     try { seoVarMap = JSON.parse(panel.dataset.seoVars || '{}'); } catch (e) { seoVarMap = {}; }
-    const textOf = (html) => { const d = document.createElement('div'); d.innerHTML = html; return (d.innerText || d.textContent || '').replace(/\s+/g, ' ').trim(); };
+    // Plain text of the content: block tags and line breaks separate words ("<h2>Hi</h2><p>There</p>" is "Hi There"), parsed inert.
+    const blockTag = /<(?:\/?(?:p|div|h[1-6]|li|ul|ol|dl|dt|dd|section|article|header|footer|main|nav|aside|blockquote|figure|figcaption|table|thead|tbody|tr|td|th|pre|address|details|summary|form|fieldset|legend|label|option|button)\b[^>]*|br\b[^>]*|hr\b[^>]*)>/gi;
+    const textOf = (html) => {
+      const t = document.createElement('template');
+      t.innerHTML = String(html || '').replace(blockTag, ' $&');
+      t.content.querySelectorAll('script, style, template, noscript').forEach((n) => n.remove());
+      return (t.content.textContent || '').replace(/\s+/g, ' ').trim();
+    };
     // Variables: the page title live, the rest from the examples the server sent (core and module variables alike).
     const applyVars = (t) => {
       let s = t.replace(/%title%|%term%/g, pageTitle?.value || '').replace(/%sitename%/g, site).replace(/%sep%/g, sep);

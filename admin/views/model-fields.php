@@ -24,7 +24,7 @@ $stored = Options::get('field_groups') ?: [];
   <div><a class="btn btn-primary" href="<?= e(admin_url('model/fields/new')) ?>"><?= icon('plus', 16) ?> Create a field group</a></div>
 </section>
 <?php else: ?>
-<div class="card cm-list">
+<div class="card cm-list cm-list-fields">
   <div class="cm-list-head" aria-hidden="true">
     <span>Field group</span><span>Fields</span><span>Shows on</span><span></span>
   </div>

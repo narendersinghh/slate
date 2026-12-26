@@ -19,7 +19,7 @@ $richTest = static fn(string $url) => 'https://search.google.com/test/rich-resul
 <div class="card-pad stack seo-sd">
 <?php if ($editing === ''): ?>
   <h3 class="section-title">Content types</h3>
-  <div class="table-wrap"><table class="table table-form">
+  <div class="table-wrap"><table class="table table-form table-stack">
     <thead><tr><th>Type</th><th>Schema</th><th>Properties</th><th></th></tr></thead>
     <tbody>
     <?php foreach ($public as $slug => $t):
@@ -34,8 +34,8 @@ $richTest = static fn(string $url) => 'https://search.google.com/test/rich-resul
     ?>
       <tr data-sd-row="<?= e($slug) ?>">
         <td><strong><?= e($t['plural']) ?></strong><br><code class="muted"><?= e($slug) ?></code></td>
-        <td><?= e(Seo::SCHEMA_TYPES[$schema] ?? $schema) ?></td>
-        <td class="small">
+        <td data-label="Schema"><?= e(Seo::SCHEMA_TYPES[$schema] ?? $schema) ?></td>
+        <td class="small" data-label="Properties">
           <?php if (!$mappable): ?><span class="muted">Describes the page itself</span>
           <?php elseif ($legacyDefault): ?><span class="muted">Basic (name, description, image)</span>
           <?php else: ?><?= $used ?> mapped<?= $saved === null ? ' <span class="pill">suggested</span>' : '' ?>
@@ -53,7 +53,7 @@ $richTest = static fn(string $url) => 'https://search.google.com/test/rich-resul
 
   <h3 class="section-title">Taxonomy archives</h3>
   <p class="help">Archive pages are marked up as a CollectionPage. Add an ItemList to also list the items shown on each page.</p>
-  <div class="table-wrap"><table class="table table-form">
+  <div class="table-wrap"><table class="table table-form table-stack">
     <thead><tr><th>Taxonomy</th><th>Archive schema</th><th></th></tr></thead>
     <tbody>
     <?php foreach (ContentModel::taxonomies() as $slug => $t): if (empty($t['public'])) continue;
@@ -63,7 +63,7 @@ $richTest = static fn(string $url) => 'https://search.google.com/test/rich-resul
     ?>
       <tr>
         <td><strong><?= e($t['plural']) ?></strong><br><code class="muted"><?= e($slug) ?></code></td>
-        <td><select class="input input-sm" name="sd[tax][<?= e($slug) ?>]" aria-label="Archive schema for <?= e($t['plural']) ?>">
+        <td data-label="Archive schema"><select class="input input-sm" name="sd[tax][<?= e($slug) ?>]" aria-label="Archive schema for <?= e($t['plural']) ?>">
           <option value="collection"<?= $mode === 'collection' ? ' selected' : '' ?>>Collection page</option>
           <option value="itemlist"<?= $mode === 'itemlist' ? ' selected' : '' ?>>Collection page with item list</option>
         </select></td>
@@ -119,13 +119,13 @@ $richTest = static fn(string $url) => 'https://search.google.com/test/rich-resul
     <?php if ($saved === null): ?>
       <div class="setting-note"><?= icon('sparkles', 16) ?><div><strong>Suggested mapping.</strong> <span class="muted">Matched by field names and types<?= in_array($schema, StructuredData::LEGACY, true) ? '. Until you save, this type keeps its basic output (name, description, image)' : '' ?>. Check it and save.</span></div></div>
     <?php endif; ?>
-    <div class="table-wrap"><table class="table table-form seo-map">
+    <div class="table-wrap"><table class="table table-form table-stack seo-map">
       <thead><tr><th>Property</th><th>Value from</th></tr></thead>
       <tbody>
       <?php foreach ($props as $path => $p): $cur = (string)($map[$path] ?? ''); $fixed = str_starts_with($cur, '='); ?>
         <tr>
           <td><strong><?= e($p['label']) ?></strong><?php if ($p['req']): ?> <span class="pill pill-warn" title="Required for Google rich results">required</span><?php endif; ?><br><code class="muted"><?= e($path) ?></code></td>
-          <td>
+          <td data-label="Value from">
             <div class="seo-map-src">
               <select class="input input-sm" name="sd[map][<?= e($path) ?>]" data-sd-source aria-label="Value for <?= e($p['label']) ?>">
                 <option value="">Not used</option>

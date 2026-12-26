@@ -10,7 +10,13 @@ if ($solo && $tab === 'modules') {
     // A module's settings: the module's own header and tabs (its pages and Settings), like its other screens.
     $grp = \Slate\Modules::adminGroups()[$section] ?? null;
     $meta = \Slate\Modules::all()[$section] ?? [];
-    echo \Slate\AdminUi::header($grp['name'] ?? $def['label'], (string)($meta['description'] ?? ''), (string)($grp['icon'] ?? 'puzzle'));
+    // The module description once: short in the header; the settings intro (or the rest of a long description) below the tabs.
+    $about = trim(preg_replace('/\s+/', ' ', (string)($meta['description'] ?? '')));
+    $lead = \Slate\AdminUi::lead($about);
+    if (empty($def['intro']) || trim((string)$def['intro']) === $about) {
+        $def['intro'] = $lead !== $about ? $about : '';
+    }
+    echo \Slate\AdminUi::header($grp['name'] ?? $def['label'], $lead, (string)($grp['icon'] ?? 'puzzle'));
     $nav = \Slate\AdminUi::moduleNav($section, Settings::url('modules', $section));
     echo $nav !== '' ? $nav : \Slate\AdminUi::tabs(['s' => ['Settings', Settings::url('modules', $section)]], 's');
 } elseif ($solo) {

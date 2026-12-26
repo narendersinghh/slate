@@ -28,8 +28,8 @@ A fast, secure, SEO-first content management system, the flexibility of WordPres
 
 ## Brand
 
-Logo files live in `admin/assets/brand/`, `logo.svg` (wordmark), `logo-white.svg`, `logo-mark.svg`, `logo-mark-light.svg`, `logo-glyph.svg`, `favicon.svg` and `brand-sheet.png`.
-Logo: a faceted origami songbird perched on a chalk line on a slate. Colours: brand orange `#F26B2D` (scale `#FFF5EF` → `#5C2008`) and ink `#0D0D0E`. Type: **Instrument Serif** for headings, **Inter** for UI text (self-hosted).
+Logo files live in `admin/assets/brand/`: `logo.svg` (wordmark for light backgrounds), `logo-white.svg` (for dark backgrounds), `logo-mark.svg`, `logo-mark-light.svg` (for dark backgrounds) and `favicon.svg` (follows the browser's light or dark tabs).
+Logo: two stacked slates, a dark one with chalk lines on an orange one. Colours: brand orange `#F26B2D` (scale `#FFF5EF` → `#5C2008`) and ink `#14171C`. Type: **Inter** for headings and UI text (self-hosted). The dashboard has three themes: Mixed (default), Light and Dark.
 
 ## Forms
 

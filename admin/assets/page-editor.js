@@ -71,6 +71,7 @@
   // ------------------------------------------------------------------ UI shell (shadow root: the site's CSS cannot reach it)
   const host = d.createElement('slate-page-editor');
   host.setAttribute('data-se-ui', '');
+  host.setAttribute('data-mode', C.uiMode === 'dark' ? 'dark' : 'light');
   host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483600;pointer-events:none;display:block';
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = '<link rel="stylesheet" href="' + esc(C.css) + '">'

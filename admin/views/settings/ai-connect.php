@@ -59,8 +59,9 @@ $step = static fn(int $n, string $html): string => '<li><span class="aic-n">' . 
       <div class="aic-panel" data-aic-panel="claude"<?= $app === 'claude' ? '' : ' hidden' ?>><ol class="aic-steps">
         <?= $step(1, 'Copy your site address:' . $copy($endpoint)) ?>
         <?= $step(2, 'In Claude, open <strong>Settings › Connectors</strong> and click <strong>Add custom connector</strong>. Name it <em>' . e($site) . '</em>, paste the address and click <strong>Add</strong>.') ?>
-        <?= $step(3, 'Click <strong>Connect</strong>. This site opens: sign in and click <strong>Allow access</strong>. Done.') ?>
-      </ol><p class="muted small">Works on claude.ai, Claude Desktop and the mobile apps. On Team or Enterprise plans an owner adds the connector once for everyone.</p></div>
+        <?= $step(3, 'Click <strong>Connect</strong>. This site opens: sign in and click <strong>Allow access</strong>. Done.'
+            . '<div class="muted small">Works on claude.ai, Claude Desktop and the mobile apps. On Team or Enterprise plans an owner adds the connector once for everyone.</div>') ?>
+      </ol></div>
 
       <div class="aic-panel" data-aic-panel="chatgpt"<?= $app === 'chatgpt' ? '' : ' hidden' ?>><ol class="aic-steps">
         <?= $step(1, 'Copy your site address:' . $copy($endpoint)) ?>
@@ -95,10 +96,11 @@ $step = static fn(int $n, string $html): string => '<li><span class="aic-n">' . 
         <?= $newKey && $app === 'vscode' ? '' : $keyBtn('vscode') ?></details></div>
 
       <div class="aic-panel" data-aic-panel="other"<?= $app === 'other' ? '' : ' hidden' ?>><ol class="aic-steps">
-        <?= $step(1, 'Add a <strong>remote MCP server</strong> (Streamable HTTP) with this address:' . $copy($endpoint)) ?>
+        <?= $step(1, 'Add a <strong>remote MCP server</strong> (Streamable HTTP) with this address:' . $copy($endpoint)
+            . '<div class="muted small">Apps that only run local servers can use the bridge <code>npx -y mcp-remote ' . e($endpoint) . '</code>.</div>') ?>
         <?= $step(2, 'If the app offers <strong>OAuth / sign in</strong>, use it and approve on this site. If it asks for a header or token instead:'
             . $keyBox('other') . ($newKey && $app === 'other' ? $copy("Authorization: Bearer $k", 'Copy header') : '<div>' . $keyBtn('other') . '</div>')) ?>
-      </ol><p class="muted small">Apps that only run local servers can use the bridge <code>npx -y mcp-remote <?= e($endpoint) ?></code>.</p></div>
+      </ol></div>
 
       <h3 class="aic-sub"><span class="aic-badge">3</span> Ask it to build</h3>
       <ul class="aic-asks">

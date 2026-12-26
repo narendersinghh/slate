@@ -33,6 +33,24 @@ final class AdminUi
     }
 
     /**
+     * Short form of a long description for a page header: the text itself when it fits in about two lines, otherwise
+     * its first sentence (or the part before a colon when that sentence is still long). Returns the text unchanged
+     * when no shorter form is found.
+     */
+    public static function lead(string $text, int $max = 170): string
+    {
+        $text = trim(preg_replace('/\s+/', ' ', $text));
+        if (mb_strlen($text) <= $max) {
+            return $text;
+        }
+        $first = preg_match('/^(.+?[.!?])\s+\p{Lu}/u', $text, $m) ? $m[1] : $text;
+        if (mb_strlen($first) > $max && ($c = mb_strpos($first, ': ')) !== false && $c >= 20 && $c <= $max) {
+            $first = mb_substr($first, 0, $c) . '.';
+        }
+        return $first;
+    }
+
+    /**
      * The standard navigation of a module: its sidebar pages (and Settings) as tabs. Printed by the dashboard on
      * every module page and on the module's settings screen, so modules never draw their own page tabs.
      */

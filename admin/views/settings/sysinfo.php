@@ -16,6 +16,6 @@ $rows = [
   'Queries on this page' => (string)DB::$count,
 ];
 ?>
-<div class="table-wrap"><table class="table table-compact">
-  <tbody><?php foreach ($rows as $k => $v): ?><tr><th style="width:220px"><?= e($k) ?></th><td><?= e($v) ?></td></tr><?php endforeach; ?></tbody>
+<div class="table-wrap"><table class="table table-compact sysinfo-table">
+  <tbody><?php foreach ($rows as $k => $v): ?><tr><th><?= e($k) ?></th><td><?= e($v) ?></td></tr><?php endforeach; ?></tbody>
 </table></div>

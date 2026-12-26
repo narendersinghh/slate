@@ -66,10 +66,20 @@
   $$('#toasts .toast').forEach((el, i) => setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 250); }, 4200 + i * 400));
 
   // ---------- Dropdowns ----------
+  const ddSync = (d) => { const t = d.querySelector(':scope > [data-dropdown]'); if (t) t.setAttribute('aria-expanded', d.classList.contains('open') ? 'true' : 'false'); };
+  $$('[data-dropdown]').forEach((t) => { t.setAttribute('aria-haspopup', 'true'); t.setAttribute('aria-expanded', 'false'); });
   document.addEventListener('click', (e) => {
     const trigger = e.target.closest('[data-dropdown]');
-    $$('.dropdown.open').forEach((d) => { if (!trigger || d !== trigger.parentElement) d.classList.remove('open'); });
-    if (trigger) trigger.parentElement.classList.toggle('open');
+    $$('.dropdown.open').forEach((d) => { if (!trigger || d !== trigger.parentElement) { d.classList.remove('open'); ddSync(d); } });
+    if (trigger) { trigger.parentElement.classList.toggle('open'); ddSync(trigger.parentElement); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const open = $$('.dropdown.open');
+    if (!open.length) return;
+    open.forEach((d) => { d.classList.remove('open'); ddSync(d); });
+    const t = open[open.length - 1].querySelector(':scope > [data-dropdown]');
+    if (t) t.focus();
   });
 
   // ---------- Theme / nav ----------
@@ -691,7 +701,7 @@
     form.elements.slug.value = d.slug || '';
     form.elements.status.value = d.status;
     form.elements.published_at.value = d.date || '';
-    modal({ title: 'Quick edit', body: form, foot: null });
+    modal({ title: 'Quick edit', body: form, foot: null, size: 'sm' });
     setTimeout(() => form.elements.title.focus(), 30);
   });
 
@@ -747,6 +757,31 @@
       $$('[data-view]', views).forEach((x) => x.classList.toggle('active', x === b));
       run();
     });
+  })();
+
+  // ---------- Scrolling tab rows: show the current tab, fade the edges that have more ----------
+  (() => {
+    const rows = $$('.tabs-line, .lt-top .tabs-pill, .mod-seg, .settings-side');
+    if (!rows.length) return;
+    const fade = (el) => {
+      const max = el.scrollWidth - el.clientWidth;
+      el.classList.toggle('fade-l', max > 2 && el.scrollLeft > 2);
+      el.classList.toggle('fade-r', max > 2 && el.scrollLeft < max - 2);
+    };
+    const center = (el) => {
+      const cur = $('.active, [aria-current="page"], [aria-selected="true"]', el);
+      if (!cur || el.scrollWidth <= el.clientWidth) return;
+      const off = cur.getBoundingClientRect().left - el.getBoundingClientRect().left;
+      el.scrollLeft += off - (el.clientWidth - cur.offsetWidth) / 2;
+    };
+    rows.forEach((el) => {
+      center(el);
+      fade(el);
+      el.addEventListener('scroll', () => fade(el), { passive: true });
+    });
+    let t;
+    window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => rows.forEach(fade), 100); });
+    window.addEventListener('load', () => rows.forEach((el) => { center(el); fade(el); }));
   })();
 
   // ---------- Small screens: show/hide list filters ----------

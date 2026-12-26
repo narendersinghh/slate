@@ -11,6 +11,21 @@
   dashboard shows the same as a section; the AI box in the sidebar is gone.
 - **Simpler dashboard.** Stat cards, Build with AI, then recent edits and activity beside site status, SEO health and a
   quick draft. "New page" sits next to "Write a post".
+- **Every screen checked in all three themes and on phones.** Settings pages with their own panels (redirects, system
+  info, backups, scheduled tasks, security check, webhooks, API and more) now sit in cards; info notes keep the card's
+  rounded corners; module switches are orange like every other switch; content-model icons are soft round chips; the
+  users list shows the avatar beside the name; code editors in settings use the full row; the save bar no longer shows
+  as a band. Menus stand out in the dark theme, close with Escape and report their state to screen readers; the focus
+  ring is easier to see; the bulk bar is light in the Light theme; quick edit opens in a smaller dialog.
+- **Dark theme: the side panel stands apart** from the page with a lighter shade and an edge line, and a soft orange
+  glow sits in the top corner of the page and the side panel.
+- **Phones.** The hidden menu no longer shades the left edge; tab rows scroll to the active tab and fade at the edges;
+  the activity log, redirects and schema tables stack into cards; the Pages list keeps its dates; page headers, the
+  permalink row, media search, security check, templates and modules fit the screen; top-bar menus stay on screen and
+  the background no longer scrolls behind the open menu.
+- **Page editor follows the dashboard theme** (dark when the dashboard is dark) instead of the device setting.
+- **Search preview** in the editor keeps a space between a heading and the next paragraph.
+- **Module pages** show a short description in the header and the full one once below; no duplicate Settings buttons.
 - **"Match the site's design" also follows the heading font.** The dashboard takes the site's heading and body fonts
   (self-hosted families included) and its primary colour, in every theme.
 - **Default theme no longer turns dark by itself.** It followed the visitor's device dark mode and only darkened the

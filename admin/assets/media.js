@@ -177,7 +177,7 @@
       grid.innerHTML = this.items.map((m) => '<button type="button" class="ml-item' + (this.selected.has(m.id) ? ' selected' : '') + '" data-id="' + m.id + '" title="' + esc(m.title) + '">' +
         (m.is_image ? '<img src="' + esc(m.thumb) + '" alt="' + esc(m.alt) + '" loading="lazy">' : '<span class="ml-ext">' + esc(m.ext) + '</span>') +
         (m.is_image && !m.alt ? '<span class="ml-badge" title="Missing alt text">no alt</span>' : '') +
-        '<span class="ml-check">✓</span></button>').join('') || '<p class="muted">No files yet. Drop some here.</p>';
+        '<span class="ml-check">✓</span></button>').join('') || '<div class="empty-state ml-empty"><svg class="ic" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg><h2>No files yet</h2><p class="muted">Drop some here.</p></div>';
       $('[data-more]', this.root).hidden = this.page >= this.pages;
     }
     select(id, additive) {

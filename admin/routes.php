@@ -1709,8 +1709,8 @@ function admin_users_table(array $users): \Slate\ListTable
         $views['suspended'] = ['Suspended', $sus];
     }
     $cols = [
-        'name' => ['label' => 'User', 'primary' => true, 'sort' => 'name', 'render' => static fn($u) => '<a class="user-cell" href="' . e(admin_url('users/' . $u['id'])) . '"><span class="avatar avatar-sm">'
-            . e(mb_strtoupper(mb_substr($u['display_name'] ?: $u['username'], 0, 1))) . '</span><span><strong>' . e($u['display_name'] ?: $u['username']) . '</strong><small class="muted">' . e($u['email']) . '</small></span></a>',
+        'name' => ['label' => 'User', 'primary' => true, 'sort' => 'name', 'render' => static fn($u) => '<div><a class="user-cell" href="' . e(admin_url('users/' . $u['id'])) . '"><span class="avatar avatar-sm">'
+            . e(mb_strtoupper(mb_substr($u['display_name'] ?: $u['username'], 0, 1))) . '</span><span><strong>' . e($u['display_name'] ?: $u['username']) . '</strong><small class="muted">' . e($u['email']) . '</small></span></a></div>',
             'export' => static fn($u) => (string)($u['display_name'] ?: $u['username'])],
         'username' => ['label' => 'Username', 'default' => false, 'render' => static fn($u) => e($u['username'])],
         'email' => ['label' => 'Email', 'default' => false, 'render' => static fn($u) => e($u['email'])],

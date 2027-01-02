@@ -10,6 +10,13 @@ final class App
     {
         // 0. Other addresses (old domain, www/non-www, http) go to the website address when that is switched on.
         SiteAddress::canonicalRedirect();
+        // Repeated slashes ("//us/", "/blog//post/") are one address: a permanent redirect, not a copy of another page.
+        $raw = (string)strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
+        if (str_contains($raw, '//') && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+            $qs = (string)($_SERVER['QUERY_STRING'] ?? '');
+            header('Location: ' . preg_replace('#/{2,}#', '/', $raw) . ($qs !== '' ? '?' . $qs : ''), true, 301);
+            exit;
+        }
         // 1. Static page cache: no DB connection at all for cached anonymous hits.
         PageCache::serve();
 

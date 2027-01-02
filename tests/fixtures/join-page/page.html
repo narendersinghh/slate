@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Joined files</title>
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="layout.css" media="all">
+  <link rel="stylesheet" href="theme.css">
+  <script src="lib.js"></script>
+  <script src="plugin.js"></script>
+  <script src="own.js"></script>
+  <script src="late-a.js" defer></script>
+</head>
+<body>
+  <header class="site-header"><strong>Joined</strong></header>
+  <section class="intro">
+    <h1>Fewer files, same page</h1>
+    <p class="dot">Background image from a stylesheet, by a relative address.</p>
+  </section>
+  <ul class="cards"><li>One</li><li>Two</li><li>Three</li></ul>
+  <p id="out">not run</p>
+  <script src="late-b.js" defer></script>
+</body>
+</html>

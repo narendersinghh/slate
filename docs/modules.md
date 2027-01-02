@@ -104,6 +104,7 @@ Hooks::add('module_updated_my-shop', fn(string $from, string $to) => null);
 | `html_lang`, `html_dir` | filter | `<html lang>` / `dir` (themes print `<html <?= html_attrs() ?>>`) |
 | `route_resolved` | action | `$kind, $vars`, the URL is resolved, nothing rendered yet: redirect or 404 here |
 | `frontend_vars` | filter | `$vars, $kind` → variables passed to the theme/template |
+| `listing_pages` | filter | `$pages, $kind, $vars` → number of pages of a listing (null = unknown); a page number past it answers 404. Set it when a module listing has its own page size |
 | `sitemap_posts`, `sitemap_entry`, `sitemap_urlset` | filter | rows of a sitemap page; lines of one `<url>` entry (return `[]` to drop it); the opening `<urlset>` tag |
 | `posts_query_args` | filter | change `Posts::query()` arguments (e.g. default filters) |
 | `posts_query_sql` | filter | `[$where, $params, $joins], $args` → add SQL conditions/joins to every `Posts::query()` |

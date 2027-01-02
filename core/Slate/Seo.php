@@ -221,6 +221,10 @@ final class Seo
             'archive' => (string)($c['seo']['description'] ?? ''),
             default => '',
         };
+        // Page 2 and later of a listing: its own description ("Page 2: …"), unless the text places %page% itself.
+        if (($c['page'] ?? 1) > 1 && $c['kind'] !== 'single' && trim($d) !== '' && !str_contains($d, '%page%')) {
+            $d = 'Page ' . (int)$c['page'] . ': ' . $d;
+        }
         return Hooks::filter('seo_description', self::vars($d), $c);
     }
 
@@ -716,7 +720,12 @@ final class Seo
                     $p = $p['parent_id'] ? Posts::find((int)$p['parent_id']) : null;
                 }
                 $crumbs = array_merge($crumbs, $chain);
-            } elseif (!empty($type['has_archive']) && $post['type'] !== 'post' && $type['rewrite'] !== '' && !str_contains($type['rewrite'], '%')) {
+            } elseif ($post['type'] === 'post') {
+                // Home › Blog › post, when a page lists the posts (Settings › Reading).
+                if (Options::get('front_page') === 'page' && ($pp = Posts::find((int)Options::get('posts_page_id'))) && $pp['status'] === 'publish') {
+                    $crumbs[] = ['label' => $pp['title'], 'url' => Posts::permalink($pp, true)];
+                }
+            } elseif (!empty($type['has_archive']) && $type['rewrite'] !== '' && !str_contains($type['rewrite'], '%')) {
                 // (an address base with a placeholder, e.g. "%nationality%/profile", has no archive page of its own)
                 $crumbs[] = ['label' => $type['plural'], 'url' => site_url(Posts::trail('/' . $type['rewrite']))];
             }
@@ -810,7 +819,10 @@ final class Seo
             return "User-agent: *\nDisallow: /\n";
         }
         $txt = (string)Options::get('seo_robots_txt');
-        $txt = str_replace('/admin/', '/' . admin_slug() . '/', $txt);
+        // A private dashboard address is not published here: the login page sends noindex itself. The default /admin/ stays.
+        if (admin_slug() !== 'admin') {
+            $txt = (string)preg_replace('#^\s*(?:Dis)?allow:\s*/admin(?:/.*)?\s*$\R?#mi', '', $txt);
+        }
         $sitemap = Options::get('seo_sitemap_enabled', true) ? site_url('sitemap.xml') : '';
         $txt = str_replace('{sitemap}', $sitemap, $txt);
         if (!$sitemap) {

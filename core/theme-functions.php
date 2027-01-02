@@ -208,14 +208,20 @@ function menu(string $location, string $class = 'menu'): string
     return Menus::render($location, $class);
 }
 
+/** URL of a media file; $size full, thumb, or a width (800: the smallest copy at least 800 wide). */
 function media_url(?int $id, string $size = 'full'): string
 {
-    return $id ? Media::url($id, $size) : '';
+    if (!$id) {
+        return '';
+    }
+    return ctype_digit($size) && ($m = Media::find($id)) ? Media::urlFor($m, (int)$size) : Media::url($id, $size);
 }
 
 /**
  * Responsive, lazy <img> with alt text (from the media library) and dimensions (prevents layout shift).
- * $attrs: size (full, thumb), priority (true for the main image above the fold: loads first, never lazy), any HTML attribute.
+ * $attrs: size (full, thumb, or a width such as 800: the smallest copy at least that wide), sizes (how wide it shows,
+ * default "(max-width: 800px) 100vw, 800px"), priority (true for the main image above the fold: loads first, never lazy),
+ * any HTML attribute. With AVIF copies (Settings) it becomes a <picture> with an AVIF source.
  */
 function image(?int $id, array $attrs = []): string
 {
@@ -230,16 +236,18 @@ function image(?int $id, array $attrs = []): string
         $attrs += ['loading' => null, 'fetchpriority' => 'high'];
     }
     $a = [
-        'src' => Media::url($m, $size),
+        'src' => is_numeric($size) ? Media::urlFor($m, (int)$size) : Media::url($m, $size),
         'alt' => $attrs['alt'] ?? $m['alt'],
         'width' => $m['width'] ?: null,
         'height' => $m['height'] ?: null,
         'loading' => Options::get('media_lazy', true) ? 'lazy' : null,
         'decoding' => 'async',
     ];
-    if ($m['thumb_path'] && $size === 'full' && $m['width']) {
-        $a['srcset'] = Media::url($m, 'thumb') . ' ' . Options::get('media_thumb_size', 400) . 'w, ' . Media::url($m) . ' ' . $m['width'] . 'w';
+    $avif = '';
+    if ($size !== 'thumb' && ($set = Media::srcset($m))) {
+        $a['srcset'] = $set;
         $a['sizes'] = $attrs['sizes'] ?? '(max-width: 800px) 100vw, 800px';
+        $avif = Media::srcset($m, true);
     }
     $a = array_merge($a, $attrs);
     $html = '<img';
@@ -248,7 +256,8 @@ function image(?int $id, array $attrs = []): string
             $html .= ' ' . e($k) . '="' . e($v) . '"';
         }
     }
-    return $html . '>';
+    $html .= '>';
+    return $avif ? '<picture><source type="image/avif" srcset="' . e($avif) . '" sizes="' . e((string)$a['sizes']) . '">' . $html . '</picture>' : $html;
 }
 
 function featured_image(?array $post = null, array $attrs = []): string

@@ -14,6 +14,7 @@ namespace Slate;
  *
  * Tags (all output is HTML-escaped unless written with triple braces {{{ }}}):
  *   {{title}} {{{content}}} {{excerpt}} {{url}} {{date}} {{date:Y-m-d}} {{modified}} {{author}} {{image}} {{image:thumb}} {{image_url}} {{id}} {{slug}} {{type}}
+ *   {{image:800|sizes:(max-width: 600px) 100vw, 50vw|priority}} {{image_url:1200}} (a width picks the smallest copy at least that wide)
  *   {{field:name}}  {{{field:name}}}  {{field:name|image}}  {{field:name|date:F j, Y}}  {{field:name|url}}  {{field:name|nl2br}}
  *   {{terms:taxonomy}} (linked list)   {{terms:taxonomy|plain}}
  *   {{form:contact}}  (a form from Content → Forms, by slug or id)
@@ -1077,8 +1078,9 @@ final class Templates
             case 'author':
                 return e(Authors::forPost($post)['name'] ?? '');
             case 'image':
-                // {{image:size}}; |priority for the main image above the fold (loads first, never lazy). Alt text comes from the media library.
-                return $post && $post['featured_media_id'] ? image((int)$post['featured_media_id'], ['size' => $arg ?: 'full', 'priority' => $filter === 'priority']) : '';
+                // {{image:size}} (full, thumb, or a width: {{image:800}} uses the smallest copy at least 800 wide); |priority for the main
+                // image above the fold (loads first, never lazy); |sizes:50vw how wide it shows (srcset). Alt text comes from the media library.
+                return $post && $post['featured_media_id'] ? image((int)$post['featured_media_id'], self::imageOpts($parts, $arg ?: 'full')) : '';
             case 'image_url':
                 return $post && $post['featured_media_id'] ? e(media_url((int)$post['featured_media_id'], $arg ?: 'full')) : '';
             case 'index':
@@ -1107,15 +1109,15 @@ final class Templates
             case 'field':
             case 'item':
                 $v = $name === 'field' ? ($post['fields'][(string)$arg] ?? null) : (is_array($ctx['item'] ?? null) ? ($ctx['item'][(string)$arg] ?? null) : null);
-                return self::format($v, $filter, $raw);
+                return self::format($v, $filter, $raw, $parts);
         }
         if (str_starts_with($key, 'item.')) {
-            return self::format(self::path($ctx['item'] ?? null, substr($key, 5)), $filter, $raw);
+            return self::format(self::path($ctx['item'] ?? null, substr($key, 5)), $filter, $raw, $parts);
         }
         if (str_starts_with($key, 'term.')) {
             $tk = substr($key, 5);
             $v = self::termValue($ctx['term'] ?? null, $tk);
-            return $tk === 'url' ? e((string)$v) : self::format($v, $filter, $raw);
+            return $tk === 'url' ? e((string)$v) : self::format($v, $filter, $raw, $parts);
         }
         if (str_starts_with($key, 'site.')) {
             return e(match (substr($key, 5)) {
@@ -1127,7 +1129,7 @@ final class Templates
             return $raw ? (string)$v : e($v);
         }
         if (str_starts_with($key, 'data.')) {
-            return self::format(self::path($ctx['data'] ?? null, substr($key, 5)), $filter, $raw);
+            return self::format(self::path($ctx['data'] ?? null, substr($key, 5)), $filter, $raw, $parts);
         }
         if (str_starts_with($key, 'author.')) {
             [$ak, $aarg] = array_pad(explode(':', substr($key, 7), 2), 2, null);
@@ -1154,11 +1156,26 @@ final class Templates
         return $pub && $mod && $mod - $pub >= 86400;
     }
 
-    private static function format(mixed $v, string $filter, bool $raw): string
+    /** Options of an image tag from its filters: |priority and |sizes:(max-width: 600px) 100vw, 50vw. */
+    private static function imageOpts(array $parts, string $size): array
+    {
+        $o = ['size' => $size];
+        foreach ($parts as $p) {
+            if ($p === 'priority') {
+                $o['priority'] = true;
+            } elseif (str_starts_with($p, 'sizes:') && ($v = trim(substr($p, 6))) !== '') {
+                $o['sizes'] = $v;
+            }
+        }
+        return $o;
+    }
+
+    /** $parts: all filters of the tag (for image options). */
+    private static function format(mixed $v, string $filter, bool $raw, array $parts = []): string
     {
         [$f, $farg] = array_pad(explode(':', $filter, 2), 2, null);
         if ($f === 'image') {
-            return is_numeric($v) ? image((int)$v, ['size' => $farg ?: 'full']) : '';
+            return is_numeric($v) ? image((int)$v, self::imageOpts($parts, $farg ?: 'full')) : '';
         }
         if ($f === 'terms' || $f === 'terms_plain') {
             $terms = array_filter(array_map(static fn($id) => Terms::find((int)$id), is_array($v) ? $v : []));

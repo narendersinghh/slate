@@ -18,10 +18,11 @@ $act = static fn(string $p): string => e(admin_url('design/fonts/' . $p));
     <div class="card-pad stack-sm">
       <p style="font-family:<?= e(Fonts::stack($name)) ?>;font-size:18px;margin:0">The quick brown fox jumps over the lazy dog 0123456789</p>
       <div class="table-wrap"><table class="table">
-        <thead><tr><th>Weight</th><th>Style</th><th>File</th><th></th></tr></thead>
+        <thead><tr><th>Weight</th><th>Style</th><th>File</th><th>Load early</th><th></th></tr></thead>
         <tbody><?php foreach ($f['faces'] as $face): ?>
           <tr><td><?= e($face['weight']) ?><?= str_contains($face['weight'], ' ') ? ' <span class="pill pill-soft">variable</span>' : '' ?></td><td><?= e($face['style']) ?></td>
             <td class="muted"><?= e(basename(\Slate\Media::url((int)$face['media_id']))) ?> (<?= e($face['format']) ?>)</td>
+            <td><?php $on = !empty($face['preload']); ?><button class="btn btn-sm<?= $on ? ' btn-primary' : ' btn-ghost' ?>" type="submit" formaction="<?= $act('preload') ?>" formnovalidate name="font_preload" value="<?= e($name . '|' . $face['weight'] . '|' . $face['style'] . '|' . ($on ? '0' : '1')) ?>" aria-pressed="<?= $on ? 'true' : 'false' ?>" title="Fetch this file with the page, so text set in it does not jump when it arrives"><?= $on ? 'On' : 'Off' ?></button></td>
             <td><button class="link link-danger" type="submit" formaction="<?= $act('remove') ?>" formnovalidate name="font_face" value="<?= e($name . '|' . $face['weight'] . '|' . $face['style']) ?>" data-confirm="Remove this file from <?= e($name) ?>?">Remove</button></td></tr>
         <?php endforeach; ?></tbody>
       </table></div>
@@ -51,7 +52,8 @@ $act = static fn(string $p): string => e(admin_url('design/fonts/' . $p));
       </div>
       <label class="small-label" for="font_file">WOFF2 or WOFF file</label>
       <input class="input" type="file" id="font_file" name="font_file" accept=".woff2,.woff,font/woff2,font/woff">
-      <p class="help">For a variable font, enter its weight range, e.g. 100 900. Upload one file per weight and style otherwise.</p>
+      <p class="help">For a variable font, enter its weight range, e.g. 100 900. Upload one file per weight and style otherwise.
+        The main upright file of the heading and body fonts loads early by itself; switch on "Load early" for other files used near the top of pages (an italic word in a heading), so the text does not jump when they arrive.</p>
       <div><button class="btn btn-primary" type="submit" formaction="<?= $act('add') ?>" formenctype="multipart/form-data" formnovalidate><?= icon('upload', 15) ?> Add to family</button></div>
     </div>
   </section>

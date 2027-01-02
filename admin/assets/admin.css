@@ -2423,3 +2423,4 @@ html:not([data-theme="light"]) .sidebar::before{display:block;opacity:1;width:au
 .tpl-add-icon{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent)}.tpl-add small{max-width:260px}
 .seg-block{display:flex;width:100%}.seg-block label{flex:1;justify-content:center;white-space:nowrap;padding:8px 10px;font-size:13px}
 .pop-conds{padding:12px}.pop-conds .tpe-cond{grid-template-columns:minmax(0,1fr) 32px;grid-template-areas:"r x" "v v"}.pop-conds [data-cr]{grid-area:r}.pop-conds .icon-btn{grid-area:x}.pop-conds .tpe-cv{grid-area:v}.pop-conds .tpe-cond:has(.tpe-cv:empty) [data-cr]{grid-column:auto}
+.ml-rights{border:1px solid var(--border);border-radius:var(--radius-sm,10px);padding:10px 12px}.ml-rights summary{cursor:pointer;font-weight:600;font-size:13px}.ml-rights[open] summary{margin-bottom:10px}

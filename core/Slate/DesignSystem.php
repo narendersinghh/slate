@@ -350,6 +350,45 @@ final class DesignSystem
         return '"' . $f . '", ' . ($serif ? 'Georgia, serif' : 'system-ui, -apple-system, "Segoe UI", sans-serif');
     }
 
+    /**
+     * Font families the active theme defines itself with @font-face (its own CSS files): [lowercase name => "file.css"].
+     * Read in the dashboard only (design system audit), kept in the cache folder until a theme file changes.
+     */
+    public static function themeFontFamilies(): array
+    {
+        $dir = Theme::path();
+        $files = [];
+        if (is_dir($dir)) {
+            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $f) {
+                if (count($files) >= 300) {
+                    break;
+                }
+                if ($f->isFile() && strtolower($f->getExtension()) === 'css' && $f->getSize() < 3_000_000) {
+                    $files[$f->getPathname()] = $f->getMTime();
+                }
+            }
+        }
+        ksort($files);
+        $sig = md5(Theme::active() . json_encode($files));
+        $cache = SLATE_CACHE . '/theme-fonts.json';
+        $c = is_file($cache) ? json_decode((string)file_get_contents($cache), true) : null;
+        if (is_array($c) && ($c['sig'] ?? '') === $sig) {
+            return (array)$c['families'];
+        }
+        $out = [];
+        foreach (array_keys($files) as $path) {
+            if (preg_match_all('/@font-face\s*\{[^}]*?font-family\s*:\s*([\'"]?)([^;\'"}]+)\1/i', (string)file_get_contents($path), $m)) {
+                foreach ($m[2] as $name) {
+                    $out[strtolower(trim($name))] ??= ltrim(substr($path, strlen($dir)), '/');
+                }
+            }
+        }
+        @mkdir(SLATE_CACHE, 0755, true);
+        @file_put_contents($cache, json_encode(['sig' => $sig, 'families' => $out]));
+        return $out;
+    }
+
     /** Google Fonts stylesheet URL for the chosen families. */
     public static function fontsUrl(?array $ds = null): ?string
     {

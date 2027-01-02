@@ -332,6 +332,17 @@ final class SitePlan
                 'Darken the primary colour or give .btn a dark text colour.');
         }
 
+        // ---- fonts loaded twice: from Google and from the theme's own @font-face files
+        if (!empty($ds['fonts']['google'])) {
+            $local = DesignSystem::themeFontFamilies();
+            foreach (array_unique(array_filter([$ds['fonts']['heading'], $ds['fonts']['body'], $ds['fonts']['accent'] ?? ''])) as $f) {
+                if (!isset(DesignSystem::SYSTEM_FONTS[$f]) && !Fonts::get($f) && isset($local[strtolower($f)])) {
+                    $add('warning', 'fonts', "“{$f}” is loaded from Google Fonts and is also defined in the theme ({$local[strtolower($f)]}): visitors download it twice.",
+                        'Turn off Google Fonts in Appearance › Styles when every page loads the theme\'s styles, or add the theme\'s files under Appearance › Fonts (the family is then never asked from Google).');
+                }
+            }
+        }
+
         // ---- type
         foreach (DesignSystem::TYPE_KEYS as $k => $label) {
             if (is_array($raw) && !isset($raw['type'][$k])) {

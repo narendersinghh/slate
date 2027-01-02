@@ -17,6 +17,7 @@
 /wp-includes/
 /content/wpm/
 /content/assets/
+/content/joined/
 /content/safe-mode
 
 # Installed modules live outside the core repository (see docs/modules.md).

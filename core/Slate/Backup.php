@@ -249,10 +249,10 @@ final class Backup
         return $file;
     }
 
-    /** Files never backed up or restored: backups themselves, the page cache and live SQLite database files. */
+    /** Files never backed up or restored: backups themselves, the caches (joined files too) and live SQLite database files. */
     private static function skipped(string $rel): bool
     {
-        return str_starts_with($rel, 'content/backups/') || str_starts_with($rel, 'content/cache/')
+        return str_starts_with($rel, 'content/backups/') || str_starts_with($rel, 'content/cache/') || str_starts_with($rel, 'content/joined/')
             || (bool)preg_match('#^content/[^/]+\.sqlite(-wal|-shm|-journal)?$#', $rel);
     }
 

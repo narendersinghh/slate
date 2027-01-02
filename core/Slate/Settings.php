@@ -99,7 +99,10 @@ final class Settings
                     ['key' => 'media_quality', 'type' => 'number', 'label' => 'Quality (%)', 'default' => 87, 'min' => 40, 'max' => 100],
                     ['key' => 'media_max_edge', 'type' => 'number', 'label' => 'Maximum size of the longest edge (px)', 'default' => 1600, 'min' => 320, 'max' => 8000],
                     ['key' => 'media_keep_transparency', 'type' => 'toggle', 'label' => 'Keep transparency (PNG/GIF/WebP)', 'default' => true],
-                    ['key' => 'media_thumb_size', 'type' => 'number', 'label' => 'Thumbnail size (px)', 'default' => 400, 'min' => 100, 'max' => 1000],
+                    ['key' => 'media_sizes', 'type' => 'text', 'label' => 'Picture sizes (px, longest side)', 'default' => '400, 800, 1200',
+                        'help' => 'Smaller copies made of each picture, used in srcset so phones load a small file. The first is the thumbnail. Older pictures are brought up to date in the background.'],
+                    ['key' => 'media_avif', 'type' => 'toggle', 'label' => 'Also make AVIF copies', 'default' => false,
+                        'help' => 'Smaller files for browsers that read AVIF; the others get WebP. Needs PHP with AVIF support.'],
                 ]],
                 'uploads' => ['label' => 'Uploads', 'fields' => [
                     ['key' => 'media_max_upload_mb', 'type' => 'number', 'label' => 'Maximum upload size (MB)', 'default' => 20, 'min' => 1, 'max' => 2048],
@@ -275,8 +278,10 @@ final class Settings
                         'placeholder' => 'cart_id, member_*', 'help' => 'Comma-separated, * as wildcard. Signed-in team members always bypass the cache.'],
                     ['key' => 'cache_browser_assets', 'type' => 'toggle', 'label' => 'Long browser cache for theme assets & uploads', 'default' => true, 'help' => 'Handled by the bundled .htaccess / nginx config.'],
                 ]],
-                'output' => ['label' => 'HTML output', 'fields' => [
+                'output' => ['label' => 'HTML output', 'render' => 'asset-join', 'fields' => [
                     ['key' => 'html_minify', 'type' => 'toggle', 'label' => 'Minify HTML', 'default' => true],
+                    ['key' => 'perf_join_assets', 'type' => 'toggle', 'label' => 'Join style and script files', 'default' => false,
+                        'help' => 'Pages load fewer files, which helps most on phones: the site\'s own stylesheets and scripts that follow each other are sent as one file each (in the same order; files from other sites stay as they are, and nothing is left out). Signed-in team members still get the original files, so check your pages in a private window after turning this on.'],
                     ['key' => 'perf_preconnect', 'type' => 'textarea', 'label' => 'Preconnect to origins', 'help' => 'One origin per line, e.g. https://fonts.gstatic.com', 'default' => '', 'rows' => 3],
                 ]],
             ]],

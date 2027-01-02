@@ -120,18 +120,14 @@ final class Media
         }
         @chmod($finalPath, 0644);
 
-        $thumb = null;
-        if (str_starts_with($finalMime, 'image/') && $width && max($width, $height) > (int)Options::get('media_thumb_size', 400)) {
-            $thumbFile = $dir . '/' . $baseName . '-thumb.' . (function_exists('imagewebp') ? 'webp' : 'jpg');
-            if (ImageOptimizer::thumbnail($finalPath, $thumbFile, (int)Options::get('media_thumb_size', 400))) {
-                $thumb = $sub . '/' . basename($thumbFile);
-            }
-        }
+        [$thumb, $sizes] = str_starts_with($finalMime, 'image/') && $finalMime !== 'image/svg+xml' && $width
+            ? self::makeSizes($sub . '/' . basename($finalPath), (int)$width, (int)$height) : [null, null];
 
         $title = ucfirst(trim(str_replace(['-', '_'], ' ', pathinfo($original, PATHINFO_FILENAME))));
         $id = DB::insert('media', [
             'path' => $sub . '/' . basename($finalPath),
             'thumb_path' => $thumb,
+            'sizes' => $sizes,
             'original_name' => mb_substr($original, 0, 255),
             'mime' => $finalMime,
             'size' => (int)filesize($finalPath),
@@ -190,6 +186,9 @@ final class Media
             'title' => mb_substr(trim(strip_tags((string)($data['title'] ?? $m['title']))), 0, 255),
             'caption' => trim(strip_tags((string)($data['caption'] ?? $m['caption']))),
         ];
+        if (array_key_exists('rights', $data)) {
+            $row['rights'] = self::cleanRights($data['rights'], self::rights($m));
+        }
         $newName = isset($data['filename']) ? slugify((string)$data['filename']) : '';
         $currentName = pathinfo($m['path'], PATHINFO_FILENAME);
         if ($newName !== '' && $newName !== $currentName) {
@@ -202,11 +201,23 @@ final class Media
             }
             $oldUrl = url('content/uploads/' . $m['path']);
             $row['path'] = $sub . '/' . $newName . '.' . $ext;
+            // The smaller copies follow: "old-800.webp" becomes "new-800.webp".
+            $move = static function (string $p) use ($dir, $sub, $currentName, $newName): string {
+                $to = $newName . substr(basename($p), strlen($currentName));
+                return str_starts_with(basename($p), $currentName) && @rename(SLATE_UPLOADS . '/' . $p, $dir . '/' . $to) ? $sub . '/' . $to : $p;
+            };
             if ($m['thumb_path']) {
-                $text = pathinfo($m['thumb_path'], PATHINFO_EXTENSION);
-                if (@rename(SLATE_UPLOADS . '/' . $m['thumb_path'], $dir . '/' . $newName . '-thumb.' . $text)) {
-                    $row['thumb_path'] = $sub . '/' . $newName . '-thumb.' . $text;
+                $row['thumb_path'] = $move($m['thumb_path']);
+            }
+            if ($s = self::sizeRecord($m)) {
+                foreach ($s['list'] as &$c) {
+                    $c['path'] = $c['path'] === $m['thumb_path'] ? $row['thumb_path'] : $move($c['path']);
+                    if (!empty($c['avif'])) {
+                        $c['avif'] = $move($c['avif']);
+                    }
                 }
+                unset($c);
+                $row['sizes'] = json_encode($s, JSON_UNESCAPED_SLASHES);
             }
             // Update references inside content so nothing breaks.
             DB::query('UPDATE {{posts}} SET content = REPLACE(content, :old, :new) WHERE content LIKE :like', [
@@ -225,7 +236,7 @@ final class Media
         if (!$m) {
             return;
         }
-        foreach ([$m['path'], $m['thumb_path']] as $p) {
+        foreach (self::files($m) as $p) {
             if ($p) {
                 $full = realpath(SLATE_UPLOADS . '/' . $p);
                 if ($full && str_starts_with($full, realpath(SLATE_UPLOADS))) {
@@ -358,9 +369,221 @@ final class Media
         return $zip->close() ? $file : false;
     }
 
+    // ------------------------------------------------------------------ picture sizes
+
+    /** Longest sides of the smaller copies made of each picture (Settings → Content & media), smallest first. */
+    public static function sizeList(): array
+    {
+        $l = Options::get('media_sizes', '400, 800, 1200');
+        $l = array_map('intval', is_array($l) ? $l : (preg_split('/[\s,]+/', (string)$l) ?: []));
+        $l = array_values(array_unique(array_filter($l, static fn($n) => $n >= 100 && $n <= 4000)));
+        sort($l);
+        return array_slice($l, 0, 6) ?: [400];
+    }
+
+    /** Which copies the settings ask for: stored with each picture, so older pictures can be brought up to date. */
+    public static function sizeSignature(): string
+    {
+        return implode(',', self::sizeList()) . (Options::get('media_avif', false) && ImageOptimizer::avif() ? ',avif' : '');
+    }
+
+    /** The stored record of a picture's copies: ['set' => signature, 'list' => [['w','h','path','avif'?], …]] or null. */
+    private static function sizeRecord(array $m): ?array
+    {
+        $s = is_string($m['sizes'] ?? null) ? json_decode($m['sizes'], true) : null;
+        return is_array($s) && is_array($s['list'] ?? null) ? $s : null;
+    }
+
+    /**
+     * The smaller copies of a picture, narrowest first: [['w' => 267, 'h' => 400, 'path' => …, 'avif' => …?], …].
+     * Pictures from before sizes were stored have only their thumbnail, with its real width worked out.
+     */
+    public static function sizes(array $m): array
+    {
+        if ($s = self::sizeRecord($m)) {
+            return $s['list'];
+        }
+        if (!empty($m['thumb_path']) && $m['width'] && $m['height']) {
+            $edge = (int)Options::get('media_thumb_size', 400);
+            $k = min(1, $edge / max((int)$m['width'], (int)$m['height']));
+            return [['w' => (int)round($m['width'] * $k), 'h' => (int)round($m['height'] * $k), 'path' => $m['thumb_path']]];
+        }
+        return [];
+    }
+
+    /** Every file of a media item: the picture, its thumbnail and copies. */
+    public static function files(array $m): array
+    {
+        $out = [$m['path'], $m['thumb_path'] ?? null];
+        foreach (self::sizeRecord($m)['list'] ?? [] as $c) {
+            $out[] = $c['path'] ?? null;
+            $out[] = $c['avif'] ?? null;
+        }
+        return array_values(array_unique(array_filter($out)));
+    }
+
+    /**
+     * Make the copies of a picture (stored at $rel, under uploads) that are smaller than it: WebP (or JPEG), plus AVIF when
+     * turned on. The smallest is the thumbnail. @return array{0: ?string, 1: ?string} thumbnail path and the JSON record
+     */
+    private static function makeSizes(string $rel, int $w, int $h): array
+    {
+        $file = SLATE_UPLOADS . '/' . $rel;
+        $base = dirname($file) . '/' . pathinfo($file, PATHINFO_FILENAME);
+        $avif = Options::get('media_avif', false) && ImageOptimizer::avif();
+        $ext = function_exists('imagewebp') ? 'webp' : 'jpg';
+        $jobs = [];
+        foreach (self::sizeList() as $i => $edge) {
+            if ($edge >= max($w, $h)) {
+                break; // no copy as large as the picture itself
+            }
+            $jobs["$edge"] = ['path' => $base . ($i === 0 ? '-thumb' : '-' . $edge) . '.' . $ext, 'edge' => $edge];
+            if ($avif) {
+                $jobs["$edge-a"] = ['path' => $base . '-' . $edge . '.avif', 'edge' => $edge, 'mime' => 'image/avif'];
+            }
+        }
+        $done = $jobs ? (ImageOptimizer::copies($file, $jobs, min(80, (int)Options::get('media_quality', 87))) ?? []) : [];
+        $list = [];
+        $dir = dirname($rel);
+        foreach ($jobs as $k => $j) {
+            if (!isset($done[$k]) || str_ends_with((string)$k, '-a')) {
+                continue;
+            }
+            $c = ['w' => $done[$k]['w'], 'h' => $done[$k]['h'], 'path' => $dir . '/' . basename($j['path'])];
+            if (isset($done["$k-a"])) {
+                $c['avif'] = $dir . '/' . basename($jobs["$k-a"]['path']);
+            }
+            $list[] = $c;
+        }
+        return [$list[0]['path'] ?? null, json_encode(['set' => self::sizeSignature(), 'list' => $list], JSON_UNESCAPED_SLASHES)];
+    }
+
+    /** Make a picture's copies again (after the settings changed, or for pictures from before sizes existed). */
+    public static function rebuildSizes(int $id): bool
+    {
+        $m = self::find($id);
+        if (!$m || !str_starts_with((string)$m['mime'], 'image/') || $m['mime'] === 'image/svg+xml' || !$m['width'] || !is_file(SLATE_UPLOADS . '/' . $m['path'])) {
+            return false;
+        }
+        $old = array_diff(self::files($m), [$m['path']]);
+        [$thumb, $sizes] = self::makeSizes($m['path'], (int)$m['width'], (int)$m['height']);
+        $new = [];
+        foreach (json_decode((string)$sizes, true)['list'] ?? [] as $c) {
+            $new[] = $c['path'];
+            $new[] = $c['avif'] ?? null;
+        }
+        foreach (array_diff($old, array_filter($new)) as $p) {
+            $full = realpath(SLATE_UPLOADS . '/' . $p);
+            if ($full && str_starts_with($full, (string)realpath(SLATE_UPLOADS))) {
+                @unlink($full);
+            }
+        }
+        DB::update('media', ['thumb_path' => $thumb, 'sizes' => $sizes], ['id' => $id]);
+        unset(self::$cache[$id]);
+        return true;
+    }
+
+    /** How many pictures do not have the copies the settings ask for. */
+    public static function missingSizes(): int
+    {
+        return (int)DB::val("SELECT COUNT(*) FROM {{media}} WHERE mime LIKE 'image/%' AND mime <> 'image/svg+xml' AND width IS NOT NULL AND (sizes IS NULL OR sizes NOT LIKE :s)",
+            ['s' => '{"set":"' . self::sizeSignature() . '"%']);
+    }
+
+    /** Scheduled: bring older pictures up to date, a few at a time (about 20 seconds a run). */
+    public static function cronSizes(): void
+    {
+        $until = microtime(true) + 20;
+        $done = 0;
+        $last = 0;
+        do {
+            $ids = DB::col("SELECT id FROM {{media}} WHERE id > :last AND mime LIKE 'image/%' AND mime <> 'image/svg+xml' AND width IS NOT NULL AND (sizes IS NULL OR sizes NOT LIKE :s) ORDER BY id LIMIT 20",
+                ['last' => $last, 's' => '{"set":"' . self::sizeSignature() . '"%']);
+            foreach ($ids as $id) {
+                $last = (int)$id;
+                if (!self::rebuildSizes((int)$id)) {
+                    // A missing or broken file: mark it done so it is not tried again every run.
+                    DB::update('media', ['sizes' => json_encode(['set' => self::sizeSignature(), 'list' => []])], ['id' => (int)$id]);
+                }
+                $done++;
+                if (microtime(true) > $until) {
+                    break 2;
+                }
+            }
+        } while (count($ids) === 20);
+        if ($done) {
+            PageCache::clear();
+        }
+    }
+
+    /**
+     * srcset of a picture: its copies and the picture itself, each with its real width. '' when it has no copies.
+     * $avif: the AVIF copies instead (for a <source type="image/avif">).
+     */
+    public static function srcset(array $m, bool $avif = false): string
+    {
+        $out = [];
+        foreach (self::sizes($m) as $c) {
+            if ($avif ? !empty($c['avif']) : true) {
+                $out[] = url('content/uploads/' . ($avif ? $c['avif'] : $c['path'])) . ' ' . (int)$c['w'] . 'w';
+            }
+        }
+        if (!$out || !$m['width']) {
+            return '';
+        }
+        return implode(', ', $out) . ($avif ? '' : ', ' . self::url($m) . ' ' . (int)$m['width'] . 'w');
+    }
+
+    /** The URL of the copy that is at least $width wide (the picture itself when none is). */
+    public static function urlFor(array $m, int $width): string
+    {
+        foreach (self::sizes($m) as $c) {
+            if ((int)$c['w'] >= $width) {
+                return url('content/uploads/' . $c['path']);
+            }
+        }
+        return self::url($m);
+    }
+
+    // ------------------------------------------------------------------ copyright record (private)
+
+    public const RIGHTS = ['source' => 'Source', 'author' => 'Photographer or creator', 'license' => 'License', 'checked' => 'Checked on', 'notes' => 'Notes'];
+
+    /**
+     * The private copyright record of a media item: where it came from, who made it, the license and when it was checked.
+     * Seen only in the dashboard and through AI tools with media rights; never in the REST API, feeds or pages.
+     */
+    public static function rights(array $m): array
+    {
+        $r = is_string($m['rights'] ?? null) ? json_decode($m['rights'], true) : null;
+        return array_merge(array_fill_keys(array_keys(self::RIGHTS), ''), is_array($r) ? array_intersect_key($r, self::RIGHTS) : []);
+    }
+
+    /** Clean a copyright record; keys not sent keep their value in $current. Stored as JSON, null when empty. */
+    public static function cleanRights(mixed $in, array $current = []): ?string
+    {
+        $in = is_string($in) ? (json_decode($in, true) ?? []) : (array)$in;
+        $r = array_merge(array_fill_keys(array_keys(self::RIGHTS), ''), $current);
+        foreach (self::RIGHTS as $k => $_) {
+            if (array_key_exists($k, $in)) {
+                $v = trim(strip_tags((string)$in[$k]));
+                $r[$k] = $k === 'checked' ? (self::validDate($v) ? $v : '') : mb_substr($v, 0, $k === 'notes' ? 2000 : 500);
+            }
+        }
+        return array_filter($r, 'strlen') ? json_encode($r, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+    }
+
+    /** A real calendar date written YYYY-MM-DD. */
+    public static function validDate(string $v): bool
+    {
+        return (bool)preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $d) && checkdate((int)$d[2], (int)$d[3], (int)$d[1]);
+    }
+
     public static function toJson(array $m): array
     {
         return [
+            'rights' => self::rights($m),
+            'copies' => array_map(static fn($c) => ['w' => (int)$c['w'], 'h' => (int)$c['h']], self::sizes($m)),
             'id' => (int)$m['id'],
             'url' => self::url($m),
             'absolute_url' => site_url('content/uploads/' . $m['path']),

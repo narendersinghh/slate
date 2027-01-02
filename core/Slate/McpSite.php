@@ -330,7 +330,8 @@ final class McpSite
             'inputSchema' => self::obj(['name' => $str(60, 'Family name used in CSS, e.g. "Syne".'),
                 'faces' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 24, 'items' => self::obj(['media_id' => ['type' => 'integer', 'minimum' => 1],
                     'weight' => ['type' => 'string', 'pattern' => '^[0-9]{1,4}( [0-9]{1,4})?$', 'description' => '"400", "700", or "100 900" for a variable font.'],
-                    'style' => ['type' => 'string', 'enum' => Fonts::STYLES]], ['media_id'])],
+                    'style' => ['type' => 'string', 'enum' => Fonts::STYLES],
+                    'preload' => ['type' => 'boolean', 'description' => 'Load early: fetch this file with the page (an italic or bold file used above the fold), so text does not jump. The main upright file of the heading and body fonts always loads early.']], ['media_id'])],
                 'fallback' => ['type' => 'string', 'enum' => array_keys(Fonts::FALLBACKS), 'description' => 'Generic family used until the file loads (default sans-serif).'],
                 'use_as' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['heading', 'body', 'accent']]]], ['name', 'faces'])];
         $t['delete_font_family'] = ['group' => 'Design system', 'title' => 'Remove a self-hosted font family', 'write' => true, 'cap' => 'manage_settings',
@@ -368,7 +369,8 @@ final class McpSite
             'inputSchema' => self::obj(['type' => $str(39), 'schema' => ['type' => 'string', 'enum' => array_keys(Seo::SCHEMA_TYPES)]], ['type'])];
         $t['set_schema_mapping'] = ['group' => 'SEO', 'title' => 'Map schema properties', 'write' => true, 'cap' => 'manage_settings',
             'description' => 'Set the schema type of a content type and where its properties come from: map {"offers.price": "field:price", "name": "@title", "brand.name": "=Acme"} '
-                . '(sources from get_schema_mapping; "=text" is a fixed value; "" clears). Properties not sent keep their mapping. The JSON-LD of every item of the type follows.',
+                . '(sources from get_schema_mapping; "=text" is a fixed value; "" clears). A fixed value may be a pattern with sources in braces and several values split by " | ", '
+                . 'e.g. "sameAs": "=https://www.wikidata.org/wiki/{field:wikidata_id} | {field:website}" (a value whose source is empty is left out). Properties not sent keep their mapping. The JSON-LD of every item of the type follows.',
             'inputSchema' => self::obj(['type' => $str(39), 'schema' => ['type' => 'string', 'enum' => array_keys(Seo::SCHEMA_TYPES)],
                 'map' => ['type' => 'object', 'additionalProperties' => ['type' => 'string', 'maxLength' => 500]]], ['type', 'schema'])];
         $t['list_redirects'] = ['group' => 'SEO', 'title' => 'List redirects', 'cap' => 'manage_settings',
@@ -458,10 +460,19 @@ final class McpSite
             'inputSchema' => self::obj(['ids' => ['type' => 'array', 'maxItems' => 100, 'items' => ['type' => 'integer', 'minimum' => 1]],
                 'urls' => ['type' => 'array', 'maxItems' => 100, 'items' => ['type' => 'string', 'maxLength' => 2000]]])];
         // -------------------------------------------------------------- media
+        $rights = ['type' => 'object', 'additionalProperties' => false, 'properties' => ['source' => $str(500, 'Where it came from (link, agency, archive).'),
+            'author' => $str(500, 'Photographer or creator.'), 'license' => $str(500, 'e.g. "CC BY 4.0", "bought from …", "own photo".'),
+            'checked' => $str(10, 'Date the rights were checked, YYYY-MM-DD ("" clears).'), 'notes' => $str(2000)],
+            'description' => 'Private copyright record: only in the dashboard and these tools, never on pages, in feeds or the REST API; deleted with the file. Keys not sent keep their value; "" clears one.'];
+        $mediaEdit = ['alt' => $str(255), 'title' => $str(255), 'caption' => $str(1000), 'filename' => $str(100, 'New file name without extension.'), 'rights' => $rights];
         $t['update_media'] = ['group' => 'Media', 'title' => 'Change media details', 'write' => true, 'cap' => 'upload_media',
-            'description' => 'Set the alt text, title or caption of a media item, or rename its file (SEO-friendly name; links in content follow).',
-            'inputSchema' => self::obj(['id' => ['type' => 'integer', 'minimum' => 1], 'alt' => $str(255), 'title' => $str(255), 'caption' => $str(1000),
-                'filename' => $str(100, 'New file name without extension.')], ['id'])];
+            'description' => 'Set the alt text, title, caption or private copyright record (rights) of a media item, or rename its file (SEO-friendly name; links in content follow).',
+            'inputSchema' => self::obj(['id' => ['type' => 'integer', 'minimum' => 1]] + $mediaEdit, ['id'])];
+        $t['bulk_media'] = ['group' => 'Media', 'title' => 'Change many media items', 'write' => true, 'cap' => 'upload_media',
+            'description' => 'Like update_media for up to 200 items in one call: [{"id": 12, "alt": "…", "rights": {"license": "CC BY 4.0", "checked": "2027-01-02"}}, …]. '
+                . 'Each item is saved on its own: the result lists the ids updated and an error for each one that failed.',
+            'inputSchema' => self::obj(['items' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 200,
+                'items' => self::obj(['id' => ['type' => 'integer', 'minimum' => 1]] + $mediaEdit, ['id'])]], ['items'])];
         // -------------------------------------------------------------- settings
         $t['get_settings'] = ['group' => 'Settings', 'title' => 'Read settings',
             'description' => 'Site settings this key may see, grouped: site identity, homepage & reading, permalinks, date & language, revisions, image optimisation, uploads, theme, SEO, analytics IDs, site verification, '
@@ -1875,6 +1886,31 @@ final class McpSite
 
     public static function toolUpdateMedia(array $a): array
     {
+        $m = self::mediaChange($a);
+        log_activity('mcp_media_updated', basename((string)$m['path']));
+        return ['updated' => true] + Mcp::media((array)Media::find((int)$m['id']), true);
+    }
+
+    public static function toolBulkMedia(array $a): array
+    {
+        $done = [];
+        $errors = [];
+        foreach ((array)$a['items'] as $i => $item) {
+            try {
+                $done[] = (int)self::mediaChange((array)$item)['id'];
+            } catch (ToolError $e) {
+                $errors[] = ['index' => $i, 'id' => (int)($item['id'] ?? 0), 'error' => $e->getMessage()];
+            }
+        }
+        if ($done) {
+            log_activity('mcp_media_bulk', count($done) . ' media items updated');
+        }
+        return ['updated' => $done, 'count' => count($done)] + ($errors ? ['errors' => $errors] : []);
+    }
+
+    /** One media change of update_media / bulk_media. @return array the item before the change */
+    private static function mediaChange(array $a): array
+    {
         $m = Media::find((int)$a['id']);
         if (!$m) {
             throw new ToolError("No media item with id {$a['id']}.");
@@ -1882,15 +1918,17 @@ final class McpSite
         if ((int)$m['uploaded_by'] !== Auth::id()) {
             Mcp::requireCap('manage_media', 'change media uploaded by others');
         }
-        $data = array_intersect_key($a, array_flip(['alt', 'title', 'caption', 'filename']));
+        $data = array_intersect_key($a, array_flip(['alt', 'title', 'caption', 'filename', 'rights']));
         if (!$data) {
-            throw new ToolError('Send alt, title, caption or filename.');
+            throw new ToolError('Send alt, title, caption, rights or filename.');
+        }
+        if (isset($data['rights']['checked']) && $data['rights']['checked'] !== '' && !Media::validDate((string)$data['rights']['checked'])) {
+            throw new ToolError('rights.checked must be a real date: YYYY-MM-DD.');
         }
         if ($err = Media::update((int)$m['id'], $data)) {
             throw new ToolError($err);
         }
-        log_activity('mcp_media_updated', basename((string)$m['path']));
-        return ['updated' => true] + Mcp::media((array)Media::find((int)$m['id']));
+        return $m;
     }
 
     // ------------------------------------------------------------------ settings

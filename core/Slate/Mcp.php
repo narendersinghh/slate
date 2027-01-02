@@ -418,7 +418,7 @@ final class Mcp
                 'description' => 'HTML and CSS of one template (template tags such as {{title}}, {{{content}}}, {{field:name}}, {{#query}}, {{menu:primary}}, {{link:123}}). Read-only.',
                 'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['id'], 'properties' => ['id' => ['type' => 'string', 'maxLength' => 40, 'description' => 'Template id from list_templates.']]]],
             'list_media' => ['title' => 'List media', 'annotations' => $ro,
-                'description' => 'Files in the media library (newest first) with URL, size and alt text.',
+                'description' => 'Files in the media library (newest first) with URL, size, alt text, caption and the private copyright record (rights: source, author, license, checked, notes; change it with update_media or bulk_media).',
                 'inputSchema' => ['type' => 'object', 'additionalProperties' => false, 'properties' => [
                     'search' => ['type' => 'string', 'maxLength' => 100, 'description' => 'Title, file name or alt text.'],
                     'kind' => ['type' => 'string', 'enum' => ['image', 'video', 'document', 'noalt', 'unused'],
@@ -758,12 +758,13 @@ final class Mcp
         return $out;
     }
 
-    public static function media(array $m): array
+    /** A media item for tools; $details adds the caption and, for users who may upload media, the private copyright record. */
+    public static function media(array $m, bool $details = false): array
     {
         return ['id' => (int)$m['id'], 'url' => site_url('content/uploads/' . $m['path']), 'mime' => $m['mime'],
             'width' => $m['width'] ? (int)$m['width'] : null, 'height' => $m['height'] ? (int)$m['height'] : null,
             'alt' => (string)$m['alt'], 'title' => (string)$m['title'], 'filename' => basename((string)$m['path']),
-            'size' => (int)$m['size']];
+            'size' => (int)$m['size']] + ($details ? ['caption' => (string)($m['caption'] ?? '')] + (Auth::can('upload_media') ? ['rights' => Media::rights($m)] : []) : []);
     }
 
     // ------------------------------------------------------------------ tools: site
@@ -1251,9 +1252,10 @@ final class Mcp
         self::requireCap('edit_posts', 'browse the media library');
         $limit = (int)($a['limit'] ?? 30);
         $res = Media::list((int)($a['page'] ?? 1), trim((string)($a['search'] ?? '')), (string)($a['kind'] ?? ''), $limit);
+        $rights = Auth::can('upload_media');
         $items = array_map(static fn($m) => ['id' => $m['id'], 'url' => $m['absolute_url'], 'mime' => $m['mime'], 'width' => $m['width'],
-            'height' => $m['height'], 'alt' => (string)$m['alt'], 'title' => (string)$m['title'], 'filename' => $m['filename'] . '.' . $m['ext'],
-            'size' => $m['size_h']], $res['items']);
+            'height' => $m['height'], 'alt' => (string)$m['alt'], 'title' => (string)$m['title'], 'caption' => (string)($m['caption'] ?? ''),
+            'filename' => $m['filename'] . '.' . $m['ext'], 'size' => $m['size_h']] + ($rights ? ['rights' => $m['rights']] : []), $res['items']);
         return ['items' => $items, 'total' => $res['total'], 'pages' => $res['pages']];
     }
 

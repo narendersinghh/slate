@@ -46,33 +46,62 @@ final class ImageOptimizer
         if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
             $img = self::fixOrientation($img, $src);
         }
+        $resized = max(imagesx($img), imagesy($img)) > $opts['max_edge'];
         $out = self::resize($img, $opts['max_edge'], $opts['transparency'] && $mime !== 'image/jpeg');
-        // (freed automatically since PHP 8)
 
         $targetMime = $opts['webp'] && function_exists('imagewebp') ? 'image/webp' : ($mime === 'image/avif' ? 'image/webp' : $mime);
         $path = $destNoExt . '.' . self::ext($targetMime);
         $ok = self::write($out, $path, $targetMime, $opts['quality']);
         $w = imagesx($out);
         $h = imagesy($out);
-        // (freed automatically since PHP 8)
-        return $ok ? ['path' => $path, 'width' => $w, 'height' => $h, 'mime' => $targetMime] : null;
+        if (!$ok) {
+            return null;
+        }
+        // Already WebP or AVIF, within the size limit and smaller than the new file (drawings and logos with few colours often
+        // grow when saved again): keep the original.
+        clearstatcache(true, $path);
+        if (!$resized && in_array($mime, ['image/webp', 'image/avif'], true) && filesize($src) <= filesize($path)) {
+            $keep = $destNoExt . '.' . self::ext($mime);
+            @unlink($path);
+            if (copy($src, $keep)) {
+                return ['path' => $keep, 'width' => $w, 'height' => $h, 'mime' => $mime];
+            }
+            return null;
+        }
+        return ['path' => $path, 'width' => $w, 'height' => $h, 'mime' => $targetMime];
     }
 
     /** Create a thumbnail (longest edge = $size). */
     public static function thumbnail(string $src, string $dest, int $size, int $quality = 80): bool
     {
-        if (!self::supported()) {
-            return false;
+        return (bool)self::copies($src, [['path' => $dest, 'edge' => $size]], $quality);
+    }
+
+    /**
+     * Smaller copies of one picture, decoded once: each ['path' => …, 'edge' => longest side, 'mime' => optional].
+     * @return array<int, array{w:int, h:int}>|null  real width and height of each copy written (same keys), null = none
+     */
+    public static function copies(string $src, array $list, int $quality = 80): ?array
+    {
+        if (!self::supported() || !($img = @imagecreatefromstring((string)file_get_contents($src)))) {
+            return null;
         }
-        $img = @imagecreatefromstring((string)file_get_contents($src));
-        if (!$img) {
-            return false;
+        $done = [];
+        foreach ($list as $k => $c) {
+            $out = self::resize($img, (int)$c['edge'], true);
+            $mime = $c['mime'] ?? (function_exists('imagewebp') ? 'image/webp' : 'image/jpeg');
+            if (self::write($out, (string)$c['path'], $mime, $quality)) {
+                @chmod((string)$c['path'], 0644);
+                $done[$k] = ['w' => imagesx($out), 'h' => imagesy($out)];
+            }
         }
-        $out = self::resize($img, $size, true);
-        // (freed automatically since PHP 8)
-        $ok = self::write($out, $dest, function_exists('imagewebp') ? 'image/webp' : 'image/jpeg', $quality);
-        // (freed automatically since PHP 8)
-        return $ok;
+        return $done ?: null;
+    }
+
+    /** Can this server write AVIF files? */
+    public static function avif(): bool
+    {
+        return self::supported() && function_exists('imageavif');
     }
 
     private static function resize(\GdImage $img, int $maxEdge, bool $alpha): \GdImage

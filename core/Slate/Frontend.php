@@ -50,6 +50,9 @@ final class Frontend
         self::$page = $page;
 
         // Virtual files.
+        if ($path === '/favicon.ico') {
+            self::favicon(); // browsers, feed readers and search tools ask for it directly
+        }
         if ($path === '/robots.txt') {
             self::send(Seo::robotsTxt(), 'text/plain');
         }
@@ -368,6 +371,16 @@ final class Frontend
                 Seo::$ctx['per_page'] = (int)($pa['limit'] ?? Seo::$ctx['per_page'] ?? 10);
             }
         }
+        // A page number past the last page is not a page: /blog/page/99/ answers 404, not an endless copy for search engines.
+        // Listings report their pages through $vars['result']; a module with its own page size answers the "listing_pages" filter.
+        if (self::$page > 1 && $kind !== '404') {
+            $pages = Hooks::filter('listing_pages', isset($vars['result']['pages']) ? (int)$vars['result']['pages'] : ($kind === 'single' ? 1 : null), $kind, $vars);
+            if ($pages !== null && self::$page > max(1, (int)$pages)) {
+                self::$page = 1;
+                self::notFound();
+                return;
+            }
+        }
         if ($kind === 'single' && isset($vars['post']) && HtmlPages::active($vars['post'])) {
             // Imported or AI-written page: served as its own document with its own design.
             $html = HtmlPages::render($vars['post'], self::templateContext($kind, $vars));
@@ -387,6 +400,7 @@ final class Frontend
             $html = self::minify($html);
         }
         $html = Hooks::filter('html_output', $html);
+        $html = AssetJoin::apply($html); // fewer style and script files (Settings › Performance, off by default)
         header('Content-Type: text/html; charset=utf-8');
         echo $html;
         PageCache::store($html);
@@ -457,6 +471,45 @@ final class Frontend
         header("Content-Type: $type; charset=utf-8");
         header('X-Robots-Tag: noindex, follow');
         echo $body;
+        exit;
+    }
+
+    /**
+     * /favicon.ico: the site icon (Settings › General) as a 48 × 48 PNG, made once and kept in the cache folder. Without
+     * an image library it redirects to the icon; without a site icon it is a 404.
+     */
+    private static function favicon(): void
+    {
+        $m = ($id = (int)Options::get('site_icon')) ? Media::find($id) : null;
+        $src = $m ? SLATE_UPLOADS . '/' . $m['path'] : '';
+        if (!$m || !is_file($src)) {
+            http_response_code(404);
+            header('Content-Type: text/plain; charset=utf-8');
+            exit('Not found');
+        }
+        $file = SLATE_CACHE . '/favicon-' . $id . '-' . filemtime($src) . '.png';
+        if (!is_file($file) && ImageOptimizer::supported() && $m['mime'] !== 'image/svg+xml' && ($img = @imagecreatefromstring((string)file_get_contents($src)))) {
+            $w = imagesx($img);
+            $h = imagesy($img);
+            $side = min($w, $h); // the middle square, for an icon that is not square
+            $out = imagecreatetruecolor(48, 48);
+            imagealphablending($out, false);
+            imagesavealpha($out, true);
+            imagefilledrectangle($out, 0, 0, 48, 48, imagecolorallocatealpha($out, 0, 0, 0, 127));
+            imagecopyresampled($out, $img, 0, 0, (int)(($w - $side) / 2), (int)(($h - $side) / 2), 48, 48, $side, $side);
+            @mkdir(SLATE_CACHE, 0755, true);
+            foreach (glob(SLATE_CACHE . '/favicon-*.png') ?: [] as $old) {
+                @unlink($old);
+            }
+            imagepng($out, $file, 9);
+        }
+        if (!is_file($file)) {
+            redirect(Media::url($m), 302);
+        }
+        header('Content-Type: image/png');
+        header('Cache-Control: public, max-age=86400');
+        header('Content-Length: ' . filesize($file));
+        readfile($file);
         exit;
     }
 

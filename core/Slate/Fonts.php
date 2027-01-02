@@ -47,7 +47,9 @@ final class Fonts
     }
 
     /**
-     * Create or replace a family. $faces: [{media_id, weight: "400" | "100 900" (variable), style: normal|italic}].
+     * Create or replace a family. $faces: [{media_id, weight: "400" | "100 900" (variable), style: normal|italic, preload: bool}].
+     * preload ("Load early"): the browser fetches the file with the page, so text set in it does not jump when it arrives
+     * (an italic word in a heading, a bold font used above the fold). The main upright file of the heading and body fonts always is.
      * @return array{ok:bool, error?:string, family?:array, warnings?:array}
      */
     public static function save(string $name, array $faces, string $fallback = 'sans-serif'): array
@@ -75,7 +77,7 @@ final class Fonts
                 $w = '400';
             }
             $style = in_array($f['style'] ?? 'normal', self::STYLES, true) ? (string)($f['style'] ?? 'normal') : 'normal';
-            $clean[$w . '|' . $style] = ['media_id' => (int)$m['id'], 'weight' => $w, 'style' => $style, 'format' => $format];
+            $clean[$w . '|' . $style] = ['media_id' => (int)$m['id'], 'weight' => $w, 'style' => $style, 'format' => $format] + (!empty($f['preload']) ? ['preload' => true] : []);
         }
         if (!$clean) {
             return ['ok' => false, 'error' => 'No usable font file: upload WOFF2 (or WOFF) files first and pass their media ids.', 'warnings' => $warnings];
@@ -153,15 +155,36 @@ final class Fonts
                 $css .= '@font-face{font-family:"' . $name . '";src:url("' . str_replace('"', '%22', $url) . '") format("' . $face['format'] . '");font-weight:' . $face['weight']
                     . ';font-style:' . $face['style'] . ';font-display:swap}';
             }
-            // The main file of the heading and body fonts: regular weight (or the variable file), upright.
-            if (in_array($name, [$ds['fonts']['heading'] ?? '', $ds['fonts']['body'] ?? ''], true)) {
-                $main = self::mainFace($f);
-                if ($main && ($u = Media::url((int)$main['media_id'])) !== '') {
-                    $preload[$u] = '<link rel="preload" href="' . e($u) . '" as="font" type="font/' . $main['format'] . '" crossorigin>';
+            // The main file of the heading and body fonts: regular weight (or the variable file), upright; then files marked "Load early".
+            $early = in_array($name, [$ds['fonts']['heading'] ?? '', $ds['fonts']['body'] ?? ''], true) && ($main = self::mainFace($f)) ? [$main] : [];
+            foreach ($inUse ? $f['faces'] : [] as $face) {
+                if (!empty($face['preload'])) {
+                    $early[] = $face;
+                }
+            }
+            foreach ($early as $face) {
+                if (($u = Media::url((int)$face['media_id'])) !== '' && count($preload) < 6) {
+                    $preload[$u] = '<link rel="preload" href="' . e($u) . '" as="font" type="font/' . $face['format'] . '" crossorigin>';
                 }
             }
         }
-        return implode('', array_slice($preload, 0, 2)) . ($css !== '' ? '<style id="slate-fonts">' . $css . '</style>' : '');
+        return implode('', $preload) . ($css !== '' ? '<style id="slate-fonts">' . $css . '</style>' : '');
+    }
+
+    /** Switch "Load early" for one file of a family ($faceKey "400|italic"). */
+    public static function setPreload(string $name, string $faceKey, bool $on): bool
+    {
+        $f = self::get($name);
+        if (!$f) {
+            return false;
+        }
+        foreach ($f['faces'] as &$face) {
+            if ($face['weight'] . '|' . $face['style'] === $faceKey) {
+                $face['preload'] = $on;
+            }
+        }
+        unset($face);
+        return self::save($f['name'], $f['faces'], $f['fallback'])['ok'];
     }
 
     /** @font-face rules of every family (dashboard previews). */

@@ -12,6 +12,9 @@ namespace Slate;
  *
  * Sources: "" not used, "@title", "@excerpt", "@description", "@content", "@image", "@url", "@published", "@modified",
  * "@author", "@site", "field:{name}", "tax:{taxonomy}", "={fixed text}".
+ * Fixed text may be a pattern with other sources in braces, and several values separated by " | " (or new lines), e.g. for
+ * sameAs: "=https://www.wikidata.org/wiki/{field:wikidata_id} | {field:website} | {field:social}". A value whose source is
+ * empty is left out.
  *
  * Compatibility: a schema type that existed before mappings (see LEGACY) keeps its exact previous output until a
  * mapping is saved for it. New schema types use smart suggestions until a mapping is saved.
@@ -423,7 +426,7 @@ final class StructuredData
             return null;
         }
         if ($source[0] === '=') {
-            return substr($source, 1);
+            return self::pattern(substr($source, 1), $post, $fieldDefs);
         }
         $utc = static fn(?string $d) => $d ? gmdate('c', (int)strtotime($d . ' UTC')) : null;
         switch ($source) {
@@ -543,6 +546,42 @@ final class StructuredData
             $s = 'https://' . $s; // "example.com/x"
         }
         return preg_match('#^https?://[^\s/$.?\#].[^\s]*$#i', $s) ? $s : null;
+    }
+
+    /**
+     * A fixed value, or a pattern: {title}, {url}, {site}, {author}, {field:name}, {tax:taxonomy} … are replaced with that
+     * source's value (in an address, URL-encoded). Several values separated by " | " or new lines give a list; a value
+     * with an empty source is dropped (no "https://www.wikidata.org/wiki/" without an id).
+     */
+    private static function pattern(string $text, array $post, array $fieldDefs): mixed
+    {
+        if (!str_contains($text, '{')) {
+            return $text;
+        }
+        $out = [];
+        foreach (preg_split('/\s+\|\s+|\R/', $text) ?: [] as $part) {
+            $part = trim($part);
+            $empty = false;
+            $url = (bool)preg_match('#^https?://#i', $part);
+            $val = (string)preg_replace_callback('/\{(@?[a-z_]+(?::[A-Za-z0-9_-]+)?)\}/', static function ($m) use ($post, $fieldDefs, $url, &$empty) {
+                $src = str_contains($m[1], ':') || $m[1][0] === '@' ? $m[1] : '@' . $m[1];
+                $v = self::resolve($src, $post, $fieldDefs);
+                if (is_array($v)) {
+                    $v = array_values(array_filter(array_map(static fn($x) => is_scalar($x) ? (string)$x : '', $v), 'strlen'))[0] ?? '';
+                }
+                $v = trim(is_scalar($v) ? (string)$v : '');
+                if ($v === '') {
+                    $empty = true;
+                }
+                // A whole address from a field stays as it is; a value placed inside an address is encoded.
+                return $url && !preg_match('#^https?://#i', $v) ? str_replace('%2F', '/', rawurlencode($v)) : $v;
+            }, $part);
+            if ($part !== '' && !$empty && $val !== '') {
+                $out[] = $val;
+            }
+        }
+        $out = array_values(array_unique($out));
+        return count($out) > 1 ? $out : ($out[0] ?? null);
     }
 
     /** Format a raw value for a property kind. Null when empty or invalid. */

@@ -136,7 +136,7 @@ $richTest = static fn(string $url) => 'https://search.google.com/test/rich-resul
                 <?php endforeach; ?>
                 <option value="="<?= $fixed ? ' selected' : '' ?>>Fixed value…</option>
               </select>
-              <input class="input input-sm" name="sd[fixed][<?= e($path) ?>]" value="<?= e($fixed ? substr($cur, 1) : '') ?>" placeholder="Same for every item" data-sd-fixed<?= $fixed ? '' : ' hidden' ?> aria-label="Fixed value for <?= e($p['label']) ?>">
+              <input class="input input-sm" name="sd[fixed][<?= e($path) ?>]" value="<?= e($fixed ? substr($cur, 1) : '') ?>" placeholder="Same for every item, or a pattern: https://…/{field:id}" title="Fixed text, or a pattern with {title}, {url}, {field:name} or {tax:taxonomy}. Separate several values with |" data-sd-fixed<?= $fixed ? '' : ' hidden' ?> aria-label="Fixed value for <?= e($p['label']) ?>">
             </div>
             <?php if ($saved !== null && ($suggested[$path] ?? '') !== '' && $suggested[$path] !== $cur && str_starts_with((string)$suggested[$path], 'field:')): ?>
               <small class="help">Suggestion: <?= e(substr((string)$suggested[$path], 6)) ?></small>

@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased: SEO fixes from a full site check
+- **Page numbers past the last page answer 404.** /blog/page/99/ was a normal, indexable copy of the blog; now posts
+  pages, content type and term archives, the blog home and search stop at their last page, and a single item with
+  /page/2/ is a 404 too. Module listings with their own page size report it with the `listing_pages` filter.
+- **Sitemap dates for scheduled content.** lastmod is the later of the last edit and the moment an item went live, in
+  the sitemap index and the sitemaps; category and tag sitemaps now have dates (the newest item of each term).
+- **Picture sizes: 400, 800 and 1200.** Each picture gets smaller copies (Settings › Content & media › Picture sizes),
+  optionally AVIF too, and srcset lists them with their real widths (a portrait's 400 copy is 267 wide, no longer
+  claimed as 400w). Older pictures are brought up to date in the background. `{{image:800|sizes:50vw}}`,
+  `{{field:photo|image:800|sizes:…}}` and `{{image_url:1200}}` pick a size.
+- **Uploads never grow.** A WebP or AVIF within the size limit that would get bigger when saved again (drawings, logos)
+  is kept as uploaded.
+- **Breadcrumbs of blog posts** include the posts page: Home › Blog › post.
+- **Page 2 and later have their own description** ("Page 2: …"), unless the description places %page% itself.
+- **/favicon.ico** serves the site icon as a 48 × 48 PNG.
+- **Module check:** JavaScript inside PHP strings (such as /re/.exec(text)) is no longer reported as shell commands.
+- **Repeated slashes** (//us/) redirect to the single-slash address instead of showing the home page.
+- **robots.txt no longer publishes a private dashboard address**; the default /admin/ line stays.
+- **Fonts: Load early.** Any font file can be preloaded (Appearance › Fonts, or `preload` in save_font_family), so an
+  italic word in a heading no longer makes the layout jump when its file arrives.
+- **Private copyright record for media:** source, photographer, license, date checked and notes on each file, in the
+  media library and through AI tools (list_media, update_media), never on pages, in feeds or the REST API, and deleted
+  with the file. list_media also returns captions.
+- **bulk_media** AI tool: change up to 200 media items in one call.
+- **Structured data from patterns:** a fixed value may include sources, e.g.
+  `https://www.wikidata.org/wiki/{field:wikidata_id}`, and several values separated by " | " (for sameAs); a value whose
+  source is empty is left out.
+- **Fonts loaded twice:** the design system audit warns when a Google font is also defined by the theme's own CSS.
+- **Join style and script files** (Settings › Performance › HTML output, off by default): on designed pages and
+  converted themes, the site's own stylesheets and scripts that follow each other load as one file each, in the same
+  order, from content/joined (long browser cache; a changed file gives a new address). Files from other sites, tags
+  with integrity or other attributes, and scripts that look for their own tag stay as they are; nothing is left out.
+
 ## Unreleased: dashboard redesign, three themes, Build with AI
 - **New dashboard look.** Rounded white cards, pill buttons, round icon buttons, a calmer type scale with Inter headings
   and a profile card at the foot of the sidebar. Every screen, dialog, menu and module page uses the same parts, at

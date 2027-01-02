@@ -49,7 +49,7 @@ final class MediaUsage
     {
         $scan ??= self::scan();
         $where = $scan['ids'][(int)$media['id']] ?? [];
-        foreach (array_filter([$media['path'], $media['thumb_path'] ?? null]) as $p) {
+        foreach (Media::files($media) as $p) {
             $where = array_merge($where, $scan['paths'][$p] ?? []);
         }
         return array_values(array_unique($where));
@@ -72,7 +72,7 @@ final class MediaUsage
         $unused = [];
         $last = 0;
         do {
-            $rows = DB::all("SELECT id, path, thumb_path FROM {{media}} WHERE id > :last AND mime LIKE 'image/%' ORDER BY id LIMIT 1000", ['last' => $last]);
+            $rows = DB::all("SELECT id, path, thumb_path, sizes FROM {{media}} WHERE id > :last AND mime LIKE 'image/%' ORDER BY id LIMIT 1000", ['last' => $last]);
             foreach ($rows as $m) {
                 $last = (int)$m['id'];
                 if (!self::whereUsed($m, $scan)) {

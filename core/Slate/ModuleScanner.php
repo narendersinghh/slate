@@ -16,6 +16,9 @@ final class ModuleScanner
     private const MAX_FILES = 2000;
     private const MAX_BYTES = 2_000_000;
 
+    /** Rules about function calls: checked with the text of quoted strings blanked (JavaScript such as /re/.exec(s) in a PHP string is not a call). */
+    private const CALLS = ['shell', 'files', 'mail'];
+
     /** Capability => [label, risk (high|medium|info), regex]. */
     private const RULES = [
         'shell' => ['Runs shell commands on the server', 'high',
@@ -89,7 +92,7 @@ final class ModuleScanner
         $files = self::phpFiles($dir);
         foreach ($files as $rel) {
             $code = (string)@file_get_contents($dir . '/' . $rel, false, null, 0, self::MAX_BYTES);
-            [$code, $backticks] = self::stripComments($code);
+            [$code, $backticks, $noStrings] = self::stripComments($code);
             if ($backticks) {
                 $findings['shell'] ??= ['label' => self::RULES['shell'][0], 'risk' => 'high', 'where' => []];
                 foreach (array_slice($backticks, 0, 3) as $ln) {
@@ -97,13 +100,14 @@ final class ModuleScanner
                 }
             }
             foreach (self::RULES as $key => [$label, $risk, $re]) {
-                if (!preg_match_all($re, $code, $m, PREG_OFFSET_CAPTURE)) {
+                $src = in_array($key, self::CALLS, true) ? $noStrings : $code;
+                if (!preg_match_all($re, $src, $m, PREG_OFFSET_CAPTURE)) {
                     continue;
                 }
                 $findings[$key] ??= ['label' => $label, 'risk' => $risk, 'where' => []];
                 foreach (array_slice($m[0], 0, 3) as [$hit, $offset]) {
                     if (count($findings[$key]['where']) < 6) {
-                        $findings[$key]['where'][] = $rel . ':' . (substr_count($code, "\n", 0, $offset) + 1);
+                        $findings[$key]['where'][] = $rel . ':' . (substr_count($src, "\n", 0, $offset) + 1);
                     }
                 }
             }
@@ -129,7 +133,7 @@ final class ModuleScanner
     private static function stripComments(string $code): array
     {
         try {
-            $out = '';
+            $out = $bare = '';
             $line = 1;
             $backticks = [];
             $open = false;
@@ -143,14 +147,18 @@ final class ModuleScanner
                 }
                 if (is_array($t) && in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true)) {
                     $out .= str_repeat("\n", substr_count($text, "\n"));
+                    $bare .= str_repeat("\n", substr_count($text, "\n"));
                 } else {
                     $out .= $text;
+                    // Strings and HTML outside PHP: same lines, no text (only the quotes stay).
+                    $bare .= is_array($t) && in_array($t[0], [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE, T_INLINE_HTML], true)
+                        ? (string)preg_replace('/[^\n\'"]/', ' ', $text) : $text;
                 }
                 $line += substr_count($text, "\n");
             }
-            return [$out, $backticks];
+            return [$out, $backticks, $bare];
         } catch (\Throwable) {
-            return [$code, []];
+            return [$code, [], $code];
         }
     }
 }

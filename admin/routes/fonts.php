@@ -40,6 +40,14 @@ return static function (Router $r): void {
         }
         $back();
     });
+    $r->post('/design/fonts/preload', static function () use ($back) {
+        admin_require_settings('appearance');
+        if (count($p = explode('|', (string)input('font_preload', ''))) === 4) {
+            Fonts::setPreload($p[0], $p[1] . '|' . $p[2], $p[3] === '1');
+            Session::flash('success', $p[3] === '1' ? 'That file now loads early, with the page.' : 'That file no longer loads early.');
+        }
+        $back();
+    });
     $r->post('/design/fonts/remove', static function () use ($back) {
         admin_require_settings('appearance');
         if (($fam = (string)input('font_family', '')) !== '') {

@@ -90,6 +90,8 @@ final class Schema
                 alt VARCHAR(255) NOT NULL DEFAULT '',
                 title VARCHAR(255) NOT NULL DEFAULT '',
                 caption TEXT NULL,
+                sizes TEXT NULL,
+                rights TEXT NULL,
                 uploaded_by $int NULL,
                 created_at DATETIME NOT NULL
             )$tail",
@@ -251,6 +253,16 @@ final class Schema
                 // Earlier entries: the role their user has now.
                 DB::exec("UPDATE {{activity_log}} SET role = COALESCE((SELECT u.role FROM {{users}} u WHERE u.id = {{activity_log}}.user_id), '') WHERE role = ''");
                 self::install(); // adds error_log and the activity indexes
+            },
+            6 => static function (): void {
+                // Media: the smaller copies made of each picture (400, 800, 1200 …) and a private copyright record.
+                foreach (['sizes', 'rights'] as $col) {
+                    try {
+                        DB::exec("ALTER TABLE {{media}} ADD COLUMN $col TEXT NULL");
+                    } catch (\PDOException) {
+                        // Column already there.
+                    }
+                }
             },
         ];
         foreach ($migrations as $version => $fn) {

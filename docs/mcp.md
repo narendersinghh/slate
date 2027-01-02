@@ -280,7 +280,8 @@ organisation schema, social) are settings keys starting with `seo_` (`update_set
 | `upload_media_from_url` | Import a public file into the media library (optimised like any upload), with alt text and file name. | write, `upload_media` | `{"url": "https://images.example.com/team.jpg", "filename": "team-photo", "alt": "Our team"}` |
 | `create_media_upload` | For a file on the user's computer: a one-time upload link (single use, 15 minutes by default, `expires_minutes` up to 60). Send the file with `curl -F "file=@photo.jpg" LINK`; the JSON answer has the new id and URL. | write, `upload_media` | `{"filename": "clinic-reception", "alt": "Reception lounge"}` |
 | `upload_media` | Upload a file sent inline as base64 (or a `data:` URL), up to 8 MB, for apps that cannot run curl. | write, `upload_media` | `{"data": "iVBORw0KGgo…", "filename": "clinic-reception.jpg", "alt": "Reception lounge"}` |
-| `update_media` | Alt text, title, caption, or rename the file (links in content follow). | write, `upload_media` (`manage_media` for others' files) | `{"id": 31, "alt": "Garden with a pond"}` |
+| `update_media` | Alt text, title, caption, private copyright record (`rights`: source, author, license, checked, notes), or rename the file (links in content follow). | write, `upload_media` (`manage_media` for others' files) | `{"id": 31, "alt": "Garden with a pond", "rights": {"license": "CC BY 4.0"}}` |
+| `bulk_media` | Like `update_media` for up to 200 items in one call; each saved on its own, errors listed per item. | write, `upload_media` | `{"items": [{"id": 31, "alt": "…"}, {"id": 32, "rights": {"checked": "2027-01-02"}}]}` |
 
 Every upload, whichever tool brings it in, goes through the same pipeline as the dashboard: allowed file types, the
 size limit (Settings › Content › Uploads), SEO file names, WebP conversion, resizing and a thumbnail.

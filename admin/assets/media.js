@@ -209,10 +209,17 @@
         '<div class="ml-meta"><b>File</b><span>' + esc(m.filename + '.' + m.ext) + '</span>' +
         '<b>Size</b><span>' + esc(m.size_h) + (m.saved > 0 ? ' <span class="ml-saved">−' + m.saved + '%</span> <small>(was ' + esc(m.original_size_h) + ')</small>' : '') + '</span>' +
         (m.width ? '<b>Dimensions</b><span>' + m.width + ' × ' + m.height + '</span>' : '') +
+        (m.copies && m.copies.length ? '<b>Copies</b><span>' + m.copies.map((c) => c.w + ' × ' + c.h).join(', ') + '</span>' : '') +
         '<b>Type</b><span>' + esc(m.mime) + '</span><b>Uploaded</b><span>' + esc(m.date) + '</span></div>' +
         (m.is_image ? '<label class="field"><span>Alt text ' + (S.ai ? '<button type="button" class="link" data-ai-alt><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg> Generate</button>' : '') + '</span><textarea class="input" rows="2" data-m="alt" placeholder="Describe the image for screen readers & SEO">' + esc(m.alt) + '</textarea></label>' : '') +
         '<label class="field"><span>Title</span><input class="input" data-m="title" value="' + esc(m.title) + '"></label>' +
         '<label class="field"><span>Caption</span><textarea class="input" rows="2" data-m="caption">' + esc(m.caption || '') + '</textarea></label>' +
+        '<details class="ml-rights"' + (Object.values(m.rights || {}).some(Boolean) ? ' open' : '') + '><summary>Copyright record <small class="muted">private</small></summary><div class="stack-sm">' +
+        '<p class="help">Only for your team: never shown on pages, in feeds or in the REST API, and deleted with the file.</p>' +
+        [['source', 'Source', 'Where it came from, e.g. a link or an agency'], ['author', 'Photographer or creator', ''], ['license', 'License', 'e.g. CC BY 4.0, bought from …, own photo']]
+          .map(([k, l, ph]) => '<label class="field"><span>' + l + '</span><input class="input input-sm" data-r="' + k + '" maxlength="500" placeholder="' + esc(ph) + '" value="' + esc((m.rights || {})[k] || '') + '"></label>').join('') +
+        '<label class="field"><span>Checked on</span><input class="input input-sm" type="date" data-r="checked" value="' + esc((m.rights || {}).checked || '') + '"></label>' +
+        '<label class="field"><span>Notes</span><textarea class="input input-sm" rows="2" data-r="notes" maxlength="2000">' + esc((m.rights || {}).notes || '') + '</textarea></label></div></details>' +
         '<label class="field"><span>File name (URL slug)</span><span class="input-group"><input class="input" data-m="filename" value="' + esc(m.filename) + '"><code>.' + esc(m.ext) + '</code></span><small class="help">Renaming updates links inside your content automatically.</small></label>' +
         '<label class="field"><span>File URL</span><span class="input-group"><input class="input input-sm" readonly value="' + esc(m.absolute_url) + '"><button type="button" class="btn btn-sm" data-copy="' + esc(m.absolute_url) + '">Copy</button></span></label>' +
         '<div class="row-between"><button type="button" class="btn btn-primary btn-sm" data-save>Save</button><button type="button" class="btn btn-ghost btn-danger btn-sm" data-del>Delete</button></div></div>';
@@ -220,6 +227,8 @@
         const b = e.currentTarget;
         const body = {};
         $$('[data-m]', d).forEach((i) => { body[i.dataset.m] = i.value; });
+        body.rights = {};
+        $$('[data-r]', d).forEach((i) => { body.rights[i.dataset.r] = i.value; });
         b.classList.add('is-loading');
         const r = await api('/media/' + m.id, { body });
         b.classList.remove('is-loading');

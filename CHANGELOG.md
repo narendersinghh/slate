@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased: SEO fixes from a full site check
+- **Fix: the update notice could offer an older commit.** A saved check result is dropped as soon as the installed
+  commit or version changes (a Git deploy, an update by hand), and Beta only offers a commit that GitHub reports as
+  coming after the installed one, never an older or unrelated one. The check runs again within 10 minutes of such a
+  change, otherwise every 6 hours as before.
+- **/favicon.ico as a real file.** Some servers (LiteSpeed on shared hosting) answer a missing .ico themselves and never
+  pass it to Slate. Saving the site icon now writes favicon.ico (48 × 48) to the site folder, and removes it again when
+  the icon is cleared; a favicon.ico that Slate did not write is left alone. Sites with a saved icon get the file with
+  this update. Slate still answers /favicon.ico where the server passes it on.
+- **Docs:** docs/modules.md explains `listing_pages` for listings that count more than Slate's query, such as a term
+  archive that also lists the items of its sub-terms.
 - **Page numbers past the last page answer 404.** /blog/page/99/ was a normal, indexable copy of the blog; now posts
   pages, content type and term archives, the blog home and search stop at their last page, and a single item with
   /page/2/ is a 404 too. Module listings with their own page size report it with the `listing_pages` filter.

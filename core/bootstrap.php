@@ -6,7 +6,7 @@
 declare(strict_types=1);
 
 const SLATE_VERSION = '0.35.0';
-const SLATE_DB_VERSION = 6;
+const SLATE_DB_VERSION = 7;
 const SLATE_MIN_PHP = '8.2.0';
 
 define('SLATE_ROOT', dirname(__DIR__));

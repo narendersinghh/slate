@@ -189,7 +189,7 @@ final class Integrity
     private static function isCode(string $rel): bool
     {
         if (!str_contains($rel, '/')) {
-            return true; // files in the site root
+            return $rel !== 'favicon.ico'; // files in the site root (favicon.ico is written from the site icon)
         }
         return in_array(explode('/', $rel)[0], self::CODE_DIRS, true);
     }

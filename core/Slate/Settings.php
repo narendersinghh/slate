@@ -579,6 +579,9 @@ final class Settings
         if (isset($renamed)) {
             SiteAddress::renameSite(...$renamed); // stored SEO titles, descriptions and schema follow the new name
         }
+        if (array_key_exists('site_icon', $input)) {
+            SiteIcon::write(); // a real /favicon.ico in the site folder (servers that never pass .ico requests on)
+        }
         Hooks::action('settings_saved', $tab, $section);
         PageCache::clear();
         return $errors;

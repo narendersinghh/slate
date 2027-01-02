@@ -18,6 +18,7 @@
 /content/wpm/
 /content/assets/
 /content/joined/
+/favicon.ico
 /content/safe-mode
 
 # Installed modules live outside the core repository (see docs/modules.md).

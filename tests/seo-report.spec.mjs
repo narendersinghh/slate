@@ -425,7 +425,7 @@ test('media rights: update_media, bulk_media and list_media; never in the REST A
 
 // ---------------------------------------------------------------- 6, 7: favicon and repeated slashes
 
-test('/favicon.ico: the site icon as a PNG, a 404 without one', async ({ request }) => {
+test('/favicon.ico: the site icon as a 48 × 48 icon, a 404 without one', async ({ request }) => {
   const before = (await settings(request, ['site_icon'])).site_icon;
   const icon = await upload(request, png(96, 64, 90), `report-icon-${rid}.png`);
   try {
@@ -433,10 +433,14 @@ test('/favicon.ico: the site icon as a PNG, a 404 without one', async ({ request
     expect(saved.saved, JSON.stringify(saved.errors)).toBe(true);
     const r = await visit(request, '/favicon.ico');
     expect(r.status).toBe(200);
-    expect(r.headers['content-type']).toBe('image/png');
-    expect(r.body.subarray(1, 4).toString('ascii')).toBe('PNG');
-    expect(r.body.readUInt32BE(16)).toBe(48); // 48 × 48, the middle square of the icon
-    expect(r.body.readUInt32BE(20)).toBe(48);
+    // A real favicon.ico (written to the site folder, or answered by Slate): an ICO holding one 48 × 48 PNG.
+    expect(r.headers['content-type']).toMatch(/^image\/(x-icon|vnd\.microsoft\.icon)/);
+    expect([r.body.readUInt16LE(0), r.body.readUInt16LE(2), r.body.readUInt16LE(4)]).toEqual([0, 1, 1]);
+    expect([r.body[6], r.body[7]]).toEqual([48, 48]);
+    const img = r.body.subarray(r.body.readUInt32LE(18));
+    expect(img.subarray(1, 4).toString('ascii')).toBe('PNG');
+    expect(img.readUInt32BE(16)).toBe(48); // the middle square of the icon
+    expect(img.readUInt32BE(20)).toBe(48);
     await ok(request, 'update_settings', { values: { site_icon: '' } });
     expect((await visit(request, '/favicon.ico')).status).toBe(404);
   } finally {

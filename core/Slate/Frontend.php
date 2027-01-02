@@ -474,42 +474,24 @@ final class Frontend
         exit;
     }
 
-    /**
-     * /favicon.ico: the site icon (Settings › General) as a 48 × 48 PNG, made once and kept in the cache folder. Without
-     * an image library it redirects to the icon; without a site icon it is a 404.
-     */
+    /** /favicon.ico when the server passes it to Slate: the site icon as a 48 × 48 icon (SiteIcon); a 404 without one. */
     private static function favicon(): void
     {
         $m = ($id = (int)Options::get('site_icon')) ? Media::find($id) : null;
-        $src = $m ? SLATE_UPLOADS . '/' . $m['path'] : '';
-        if (!$m || !is_file($src)) {
+        if (!$m || !is_file(SLATE_UPLOADS . '/' . $m['path'])) {
             http_response_code(404);
             header('Content-Type: text/plain; charset=utf-8');
             exit('Not found');
         }
-        $file = SLATE_CACHE . '/favicon-' . $id . '-' . filemtime($src) . '.png';
-        if (!is_file($file) && ImageOptimizer::supported() && $m['mime'] !== 'image/svg+xml' && ($img = @imagecreatefromstring((string)file_get_contents($src)))) {
-            $w = imagesx($img);
-            $h = imagesy($img);
-            $side = min($w, $h); // the middle square, for an icon that is not square
-            $out = imagecreatetruecolor(48, 48);
-            imagealphablending($out, false);
-            imagesavealpha($out, true);
-            imagefilledrectangle($out, 0, 0, 48, 48, imagecolorallocatealpha($out, 0, 0, 0, 127));
-            imagecopyresampled($out, $img, 0, 0, (int)(($w - $side) / 2), (int)(($h - $side) / 2), 48, 48, $side, $side);
-            @mkdir(SLATE_CACHE, 0755, true);
-            foreach (glob(SLATE_CACHE . '/favicon-*.png') ?: [] as $old) {
-                @unlink($old);
-            }
-            imagepng($out, $file, 9);
-        }
-        if (!is_file($file)) {
+        $png = SiteIcon::png($m);
+        if ($png === null) {
             redirect(Media::url($m), 302);
         }
-        header('Content-Type: image/png');
+        $ico = SiteIcon::ico($png);
+        header('Content-Type: image/x-icon');
         header('Cache-Control: public, max-age=86400');
-        header('Content-Length: ' . filesize($file));
-        readfile($file);
+        header('Content-Length: ' . strlen($ico));
+        echo $ico;
         exit;
     }
 

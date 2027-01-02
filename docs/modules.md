@@ -141,6 +141,24 @@ Hooks::add('module_updated_my-shop', fn(string $from, string $to) => null);
 | `backup_paths` | filter | extra paths to include in files backups |
 | `cli_commands` | filter | `['name' => ['Help text', fn(array $opts, string $arg, callable $out, callable $fail)]]`: add `php bin/slate <name>` commands |
 
+### Listings with their own page count
+
+Slate answers 404 for a page number past the last page of a listing (`/blog/page/99/`), counting pages from the
+`result` the view gets (`Posts::query`). When a module shows more, or other, items than that query (a term archive that
+also lists the items of its sub-terms, a listing with its own page size, items from another table), its pages go past
+Slate's count and real pages would answer 404. Report the real number with `listing_pages`:
+
+```php
+Hooks::add('listing_pages', function (?int $pages, string $kind, array $vars): ?int {
+    if ($kind === 'taxonomy' && ($vars['term']['taxonomy'] ?? '') === 'region') {
+        $ids = array_merge([(int)$vars['term']['id']], MyModule::childTermIds((int)$vars['term']['id']));
+        $total = Posts::query(['type' => 'person', 'term' => $ids, 'limit' => 1])['total'];
+        return max(1, (int)ceil($total / MyModule::PER_PAGE));
+    }
+    return $pages; // null = unknown: no page number is refused
+});
+```
+
 ### Core APIs
 
 ```php

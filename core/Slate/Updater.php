@@ -69,13 +69,23 @@ final class Updater
     public static function available(?array $info = null): bool
     {
         $info ??= self::info();
-        if (!is_array($info) || empty($info['ok']) || ($info['channel'] ?? 'stable') !== self::channel()) {
+        if (!is_array($info) || empty($info['ok']) || ($info['channel'] ?? 'stable') !== self::channel() || self::stale($info)) {
             return false;
         }
         if (($info['channel'] ?? 'stable') === 'beta') {
-            return !empty($info['commit']) && $info['commit'] !== self::installedCommit();
+            // Only a commit that comes after the installed one (GitHub "ahead"), never an older or unrelated one.
+            return !empty($info['commit']) && $info['commit'] !== self::installedCommit() && ($info['ahead'] ?? false) === true;
         }
         return version_compare((string)($info['latest'] ?? '0'), SLATE_VERSION, '>');
+    }
+
+    /**
+     * A stored check made for other code than what runs now (updated with Git, by hand or by an older check): its answer
+     * no longer applies, so nothing is offered until the next check.
+     */
+    private static function stale(array $info): bool
+    {
+        return ($info['installed'] ?? null) !== self::installedCommit() || ($info['version'] ?? null) !== SLATE_VERSION;
     }
 
     /** Last check result (no network). */
@@ -92,11 +102,11 @@ final class Updater
         return ($info['channel'] ?? '') === 'beta' ? ($info['latest'] ?? '') . ' · ' . substr((string)($info['commit'] ?? ''), 0, 7) : (string)($info['latest'] ?? '');
     }
 
-    /** Scheduled task: look for updates, never install. */
+    /** Scheduled task (every 10 minutes): look for updates when the last check is old or was made for other code; never install. */
     public static function cron(): void
     {
         if (Options::get('update_auto_check', true)) {
-            self::check(true);
+            self::check();
         }
     }
 
@@ -105,14 +115,14 @@ final class Updater
     {
         $cached = self::info();
         $channel = self::channel();
-        if (!$force && $cached && ($cached['channel'] ?? 'stable') === $channel && time() - (int)($cached['checked_at'] ?? 0) < self::CHECK_EVERY) {
+        if (!$force && $cached && ($cached['channel'] ?? 'stable') === $channel && !self::stale($cached) && time() - (int)($cached['checked_at'] ?? 0) < self::CHECK_EVERY) {
             return $cached + ['current' => SLATE_VERSION, 'available' => self::available($cached)];
         }
         $info = $channel === 'beta' ? self::checkBeta() : self::checkRelease();
         if (!$info['ok']) {
             return $info + ['current' => SLATE_VERSION];
         }
-        $info += ['channel' => $channel, 'checked_at' => time()];
+        $info += ['channel' => $channel, 'checked_at' => time(), 'installed' => self::installedCommit(), 'version' => SLATE_VERSION];
         $was = $cached && self::available($cached) ? self::label($cached) : '';
         Options::set('update_info', $info, false);
         $now = self::available($info);
@@ -150,9 +160,12 @@ final class Updater
         }
         $lines = [];
         $commits = [];
+        $ahead = $installed === ''; // unknown installed commit (zip installed by hand): the branch head is the way forward
         if ($installed !== '' && $installed !== $sha) {
             $cmp = self::api('/compare/' . $installed . '...' . $sha);
-            $commits = isset($cmp['error']) ? [] : array_reverse((array)($cmp['commits'] ?? []));
+            // "ahead": the head comes after the installed commit. "behind" (an older commit), "diverged" or no answer: not offered.
+            $ahead = !isset($cmp['error']) && ($cmp['status'] ?? '') === 'ahead';
+            $commits = $ahead ? array_reverse((array)($cmp['commits'] ?? [])) : [];
         } elseif ($installed === '') {
             $list = self::api('/commits?sha=' . rawurlencode($branch) . '&per_page=10');
             $commits = isset($list['error']) ? [] : $list;
@@ -160,7 +173,7 @@ final class Updater
         foreach (array_slice($commits, 0, 30) as $c) {
             $lines[] = '• ' . strtok((string)($c['commit']['message'] ?? ''), "\n") . ' (' . substr((string)($c['sha'] ?? ''), 0, 7) . ')';
         }
-        return ['ok' => true, 'latest' => $version, 'commit' => $sha, 'name' => "Beta · $branch @ " . substr($sha, 0, 7),
+        return ['ok' => true, 'latest' => $version, 'commit' => $sha, 'ahead' => $ahead, 'name' => "Beta · $branch @ " . substr($sha, 0, 7),
             'notes' => $lines ? implode("\n", $lines) : strtok((string)($head['commit']['message'] ?? ''), "\n"),
             'url' => $installed !== '' && $installed !== $sha ? 'https://github.com/' . self::repo() . "/compare/$installed...$sha" : (string)($head['html_url'] ?? ''),
             'published' => (string)($head['commit']['committer']['date'] ?? ''), 'zip' => 'https://api.github.com/repos/' . self::repo() . '/zipball/' . $sha];

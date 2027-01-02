@@ -264,6 +264,9 @@ final class Schema
                     }
                 }
             },
+            7 => static function (): void {
+                SiteIcon::write(); // favicon.ico in the site folder for a site icon saved before this existed
+            },
         ];
         foreach ($migrations as $version => $fn) {
             if ($version > $current) {
